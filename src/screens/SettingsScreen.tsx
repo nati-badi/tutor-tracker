@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { EthiopianDatePicker } from '../components/EthiopianDatePicker';
 import { RestoreBackupModal } from '../components/RestoreBackupModal';
 import type {
+  Grade,
   GradePrice,
   Session,
   Settings,
@@ -11,7 +11,7 @@ import type {
 } from '../db/types';
 import type { BackupPayload } from '../logic/backup';
 import { formatEthiopianDate, getTodayGregorian } from '../logic/dates';
-import { birrToSantim, formatBirr, type DueRule } from '../logic/money';
+import { birrToSantim, formatBirr, santimToBirr, type DueRule } from '../logic/money';
 import {
   SECURITY_QUESTIONS,
   generateSalt,
@@ -21,21 +21,33 @@ import {
   verifySecret,
 } from '../logic/security';
 import {
-  canDeleteGradePrice,
-  groupGradePrices,
+  canDeleteGrade,
+  getCurrentGradePrice,
+  sortGrades,
 } from '../logic/settingsRules';
 
+type SettingsSubScreen = 'main' | 'grades' | 'subjects';
+
 interface SettingsScreenProps {
+  grades: Grade[];
   gradePrices: GradePrice[];
   studentGrades: StudentGrade[];
   sessions: Session[];
   subjects: Subject[];
   settings: Settings;
   seeding: boolean;
-  onAddGradePrice: (price: GradePrice) => Promise<void>;
-  onDeleteGradePrice: (priceId: string) => Promise<void>;
-  onAddSubject: (name: string) => Promise<void>;
-  onRenameSubject: (subjectId: string, name: string) => Promise<void>;
+  onAddGrade: (input: {
+    nameAm: string;
+    nameEn?: string;
+    initialPriceSantim?: number;
+  }) => Promise<void>;
+  onRenameGrade: (gradeId: string, nameAm: string, nameEn?: string) => Promise<void>;
+  onReorderGrade: (gradeId: string, direction: 'up' | 'down') => Promise<void>;
+  onToggleGradeActive: (gradeId: string, active: boolean) => Promise<void>;
+  onDeleteGrade: (gradeId: string) => Promise<void>;
+  onSetGradePrice: (gradeId: string, pricePerHourSantim: number) => Promise<void>;
+  onAddSubject: (nameAm: string, nameEn?: string) => Promise<void>;
+  onRenameSubject: (subjectId: string, nameAm: string, nameEn?: string) => Promise<void>;
   onToggleSubjectActive: (subjectId: string, active: boolean) => Promise<void>;
   onUpdateSettings: (patch: Partial<Settings>) => Promise<void>;
   onLoadDemoData: () => Promise<void>;
@@ -46,14 +58,19 @@ interface SettingsScreenProps {
 }
 
 export function SettingsScreen({
+  grades,
   gradePrices,
   studentGrades,
   sessions,
   subjects,
   settings,
   seeding,
-  onAddGradePrice,
-  onDeleteGradePrice,
+  onAddGrade,
+  onRenameGrade,
+  onReorderGrade,
+  onToggleGradeActive,
+  onDeleteGrade,
+  onSetGradePrice,
   onAddSubject,
   onRenameSubject,
   onToggleSubjectActive,
@@ -65,20 +82,27 @@ export function SettingsScreen({
   onLockNow,
 }: SettingsScreenProps) {
   const today = getTodayGregorian();
+  const [subScreen, setSubScreen] = useState<SettingsSubScreen>('main');
 
-  // Add grade price form
-  const [newPriceGrade, setNewPriceGrade] = useState('11');
-  const [newPriceBirr, setNewPriceBirr] = useState('');
-  const [newPriceFromDate, setNewPriceFromDate] = useState(today);
-  const [confirmDeletePriceId, setConfirmDeletePriceId] = useState<string | null>(
-    null,
-  );
+  // Grades sub-screen state
+  const [showHiddenGrades, setShowHiddenGrades] = useState(false);
+  const [newGradeNameAm, setNewGradeNameAm] = useState('');
+  const [newGradeNameEn, setNewGradeNameEn] = useState('');
+  const [newGradePriceBirr, setNewGradePriceBirr] = useState('');
+  const [renamingGradeId, setRenamingGradeId] = useState<string | null>(null);
+  const [renameGradeAm, setRenameGradeAm] = useState('');
+  const [renameGradeEn, setRenameGradeEn] = useState('');
+  const [editingPriceGradeId, setEditingPriceGradeId] = useState<string | null>(null);
+  const [editPriceBirr, setEditPriceBirr] = useState('');
+  const [confirmDeleteGradeId, setConfirmDeleteGradeId] = useState<string | null>(null);
 
-  // Subject form
-  const [newSubjectName, setNewSubjectName] = useState('');
+  // Subjects sub-screen state
+  const [newSubjectNameAm, setNewSubjectNameAm] = useState('');
+  const [newSubjectNameEn, setNewSubjectNameEn] = useState('');
   const [showHiddenSubjects, setShowHiddenSubjects] = useState(false);
   const [renamingSubjectId, setRenamingSubjectId] = useState<string | null>(null);
-  const [renamingValue, setRenamingValue] = useState('');
+  const [renameSubjectAm, setRenameSubjectAm] = useState('');
+  const [renameSubjectEn, setRenameSubjectEn] = useState('');
 
   // Defaults form
   const [defaultCycleHours, setDefaultCycleHours] = useState(
@@ -198,39 +222,56 @@ export function SettingsScreen({
     setQMsg('የደህንነት ጥያቄ ተቀይሯል ✓ / Security question updated');
   }
 
-  const priceGroups = groupGradePrices(gradePrices, today);
-  const visibleSubjects = subjects.filter((s) => showHiddenSubjects || s.active);
-
-  async function handleSubmitGradePrice(e: React.FormEvent) {
+  async function handleAddGradeSubmit(e: React.FormEvent) {
     e.preventDefault();
-    const gradeNum = Number(newPriceGrade);
-    const birrNum = Number(newPriceBirr);
-    if (!Number.isInteger(gradeNum) || gradeNum < 1) return;
-    if (!Number.isFinite(birrNum) || birrNum <= 0) return;
+    const nameAm = newGradeNameAm.trim();
+    if (!nameAm) return;
+    const nameEn = newGradeNameEn.trim() || undefined;
+    const priceBirr = newGradePriceBirr.trim() ? Number(newGradePriceBirr) : NaN;
+    const initialPriceSantim =
+      Number.isFinite(priceBirr) && priceBirr > 0
+        ? birrToSantim(priceBirr)
+        : undefined;
 
-    await onAddGradePrice({
-      id: crypto.randomUUID(),
-      grade: gradeNum,
-      fromDate: newPriceFromDate,
-      pricePerHour: birrToSantim(birrNum),
-    });
-    setNewPriceBirr('');
+    await onAddGrade({ nameAm, nameEn, initialPriceSantim });
+    setNewGradeNameAm('');
+    setNewGradeNameEn('');
+    setNewGradePriceBirr('');
+  }
+
+  async function handleSaveGradeRename(gradeId: string) {
+    const nameAm = renameGradeAm.trim();
+    if (!nameAm) return;
+    await onRenameGrade(gradeId, nameAm, renameGradeEn.trim() || undefined);
+    setRenamingGradeId(null);
+    setRenameGradeAm('');
+    setRenameGradeEn('');
+  }
+
+  async function handleSaveGradePrice(gradeId: string) {
+    const birr = Number(editPriceBirr);
+    if (!Number.isFinite(birr) || birr <= 0) return;
+    await onSetGradePrice(gradeId, birrToSantim(birr));
+    setEditingPriceGradeId(null);
+    setEditPriceBirr('');
   }
 
   async function handleSubmitSubject(e: React.FormEvent) {
     e.preventDefault();
-    const trimmed = newSubjectName.trim();
-    if (!trimmed) return;
-    await onAddSubject(trimmed);
-    setNewSubjectName('');
+    const nameAm = newSubjectNameAm.trim();
+    if (!nameAm) return;
+    await onAddSubject(nameAm, newSubjectNameEn.trim() || undefined);
+    setNewSubjectNameAm('');
+    setNewSubjectNameEn('');
   }
 
-  async function handleSaveRename(subjectId: string) {
-    const trimmed = renamingValue.trim();
-    if (!trimmed) return;
-    await onRenameSubject(subjectId, trimmed);
+  async function handleSaveSubjectRename(subjectId: string) {
+    const nameAm = renameSubjectAm.trim();
+    if (!nameAm) return;
+    await onRenameSubject(subjectId, nameAm, renameSubjectEn.trim() || undefined);
     setRenamingSubjectId(null);
-    setRenamingValue('');
+    setRenameSubjectAm('');
+    setRenameSubjectEn('');
   }
 
   async function handleSaveDefaults(e: React.FormEvent) {
@@ -246,227 +287,241 @@ export function SettingsScreen({
     window.setTimeout(() => setDefaultsSaved(false), 2500);
   }
 
-  return (
-    <div className="space-y-5 pb-24">
-      {/* 1. Grade Prices */}
-      <section className="rounded-2xl bg-white border border-[#D1E5E6] p-4 space-y-4 shadow-sm">
-        <div>
-          <h2 className="text-[18px] font-bold text-[#1F3A3D]">የክፍል ዋጋዎች</h2>
-          <p className="text-[12px] text-slate-500">
-            Grade prices (changing a price never changes past sessions)
-          </p>
-        </div>
+  const orderedGrades = sortGrades(grades);
+  const visibleGrades = orderedGrades.filter((g) => showHiddenGrades || g.active);
+  const visibleSubjects = subjects.filter((s) => showHiddenSubjects || s.active);
 
-        {priceGroups.length > 0 && (
-          <div className="space-y-3">
-            {priceGroups.map((group) => (
-              <div
-                key={group.grade}
-                className="rounded-xl border border-[#D1E5E6] p-3 bg-[#F8FBFB] space-y-2"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="text-[16px] font-bold text-[#1F3A3D]">
-                    ክፍል {group.grade} · Grade {group.grade}
-                  </span>
-                  {group.currentPrice && (
-                    <span className="px-2.5 py-1 rounded-lg bg-[#FEF3C7] text-[#92400E] text-sm font-bold">
-                      {formatBirr(group.currentPrice.pricePerHour)} ብር/ሰዓት
-                    </span>
-                  )}
-                </div>
-
-                <ul className="space-y-1.5">
-                  {group.history.map((entry) => {
-                    const deletable = canDeleteGradePrice(
-                      entry.id,
-                      gradePrices,
-                      studentGrades,
-                      sessions,
-                    );
-                    const isConfirming = confirmDeletePriceId === entry.id;
-
-                    return (
-                      <li
-                        key={entry.id}
-                        className="flex items-center justify-between gap-2 text-xs bg-white rounded-lg px-2.5 py-2 border border-[#D1E5E6]"
-                      >
-                        <div>
-                          <span className="font-semibold text-[#1E293B]">
-                            {formatBirr(entry.pricePerHour)} ብር
-                          </span>
-                          <span className="text-slate-500 ml-2">
-                            ከ {formatEthiopianDate(entry.fromDate)}
-                          </span>
-                        </div>
-
-                        {deletable && (
-                          <div className="flex items-center gap-1">
-                            {isConfirming ? (
-                              <>
-                                <button
-                                  type="button"
-                                  onClick={() => setConfirmDeletePriceId(null)}
-                                  className="px-2 py-1 rounded bg-slate-100 text-slate-600 cursor-pointer"
-                                >
-                                  ተው
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={async () => {
-                                    await onDeleteGradePrice(entry.id);
-                                    setConfirmDeletePriceId(null);
-                                  }}
-                                  className="px-2 py-1 rounded bg-[#FEE2E2] text-[#991B1B] font-semibold cursor-pointer"
-                                >
-                                  ሰርዝ · Delete
-                                </button>
-                              </>
-                            ) : (
-                              <button
-                                type="button"
-                                onClick={() => setConfirmDeletePriceId(entry.id)}
-                                className="px-2 py-1 rounded text-[#991B1B] hover:bg-[#FEE2E2] cursor-pointer"
-                              >
-                                ሰርዝ
-                              </button>
-                            )}
-                          </div>
-                        )}
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            ))}
-          </div>
-        )}
-
-        <form
-          onSubmit={handleSubmitGradePrice}
-          className="pt-3 border-t border-[#D1E5E6] space-y-3"
-        >
-          <p className="text-sm font-semibold text-[#2C5357]">
-            አዲስ ዋጋ ጨምር · Add new grade price
-          </p>
-          <div className="grid grid-cols-2 gap-2">
-            <div>
-              <label className="block text-xs font-semibold text-[#1F3A3D]">
-                ክፍል · Grade
-              </label>
-              <select
-                value={newPriceGrade}
-                onChange={(e) => setNewPriceGrade(e.target.value)}
-                className="w-full min-h-[44px] rounded-xl border border-[#D1E5E6] px-3 text-sm bg-white mt-1"
-              >
-                {[9, 10, 11, 12].map((g) => (
-                  <option key={g} value={g}>
-                    ክፍል {g} (Grade {g})
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-[#1F3A3D]">
-                ዋጋ (ብር/ሰዓት) · Birr/hr
-              </label>
-              <input
-                type="number"
-                required
-                min="1"
-                step="any"
-                value={newPriceBirr}
-                onChange={(e) => setNewPriceBirr(e.target.value)}
-                placeholder="500"
-                className="w-full min-h-[44px] rounded-xl border border-[#D1E5E6] px-3 text-sm mt-1"
-              />
-            </div>
-          </div>
-
+  // Grades sub-screen
+  if (subScreen === 'grades') {
+    return (
+      <div className="space-y-4 pb-24">
+        <div className="flex items-center justify-between gap-2">
           <div>
-            <label className="block text-xs font-semibold text-[#1F3A3D] mb-1">
-              የሚጀምርበት ቀን · Effective from
-            </label>
-            <EthiopianDatePicker
-              value={newPriceFromDate}
-              onChange={setNewPriceFromDate}
-            />
-          </div>
-
-          <button
-            type="submit"
-            className="w-full min-h-[48px] rounded-xl bg-[#1F3A3D] text-white px-4 py-2 text-center cursor-pointer"
-          >
-            <span className="block text-[16px] font-semibold">ዋጋ አስቀምጥ</span>
-            <span className="block text-[11px] text-[#D1E5E6]">Save grade price</span>
-          </button>
-        </form>
-      </section>
-
-      {/* 2. Subjects */}
-      <section className="rounded-2xl bg-white border border-[#D1E5E6] p-4 space-y-4 shadow-sm">
-        <div className="flex items-start justify-between gap-2">
-          <div>
-            <h2 className="text-[18px] font-bold text-[#1F3A3D]">የትምህርት ዓይነቶች</h2>
+            <h2 className="text-[20px] font-bold text-[#1F3A3D] leading-tight">
+              ክፍሎች እና ዋጋዎች
+            </h2>
             <p className="text-[12px] text-slate-500">
-              Subjects (hidden instead of deleted so old sessions keep their subject)
+              Grades &amp; prices (changing a price never changes past sessions)
             </p>
           </div>
+          <button
+            type="button"
+            onClick={() => setSubScreen('main')}
+            className="min-h-[44px] px-3.5 rounded-xl border border-[#D1E5E6] bg-white text-sm font-semibold text-[#1F3A3D] cursor-pointer"
+          >
+            ተመለስ · Back
+          </button>
         </div>
 
-        <label className="inline-flex items-center gap-2 text-xs text-slate-600 cursor-pointer">
-          <input
-            type="checkbox"
-            checked={showHiddenSubjects}
-            onChange={(e) => setShowHiddenSubjects(e.target.checked)}
-            className="w-4 h-4 accent-[#1F3A3D]"
-          />
-          <span>የተደበቁ አሳይ · Show hidden</span>
-        </label>
+        <section className="rounded-2xl bg-white border border-[#D1E5E6] p-4 space-y-3 shadow-sm">
+          <label className="inline-flex items-center gap-2 text-xs text-slate-600 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={showHiddenGrades}
+              onChange={(e) => setShowHiddenGrades(e.target.checked)}
+              className="w-4 h-4 accent-[#1F3A3D]"
+            />
+            <span>የተደበቁ አሳይ · Show hidden</span>
+          </label>
 
-        <ul className="space-y-2">
-          {visibleSubjects.map((subject) => {
-            const isRenaming = renamingSubjectId === subject.id;
-            return (
-              <li
-                key={subject.id}
-                className={`flex items-center justify-between gap-2 rounded-xl border border-[#D1E5E6] px-3 py-2 bg-[#F8FBFB] ${
-                  !subject.active ? 'opacity-65' : ''
-                }`}
-              >
-                {isRenaming ? (
-                  <div className="flex items-center gap-2 flex-1">
-                    <input
-                      type="text"
-                      value={renamingValue}
-                      onChange={(e) => setRenamingValue(e.target.value)}
-                      className="flex-1 min-h-[40px] rounded-lg border border-[#D1E5E6] px-2.5 text-sm bg-white"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => handleSaveRename(subject.id)}
-                      className="min-h-[36px] px-3 rounded-lg bg-[#1F3A3D] text-white text-xs font-semibold cursor-pointer"
-                    >
-                      አስቀምጥ
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setRenamingSubjectId(null)}
-                      className="min-h-[36px] px-2.5 rounded-lg border border-[#D1E5E6] bg-white text-xs text-slate-600 cursor-pointer"
-                    >
-                      ተው
-                    </button>
-                  </div>
-                ) : (
-                  <>
-                    <span className="text-[15px] font-semibold text-[#1F3A3D]">
-                      {subject.name}
-                    </span>
-                    <div className="flex items-center gap-1.5 shrink-0">
+          {visibleGrades.length === 0 ? (
+            <p className="text-sm text-slate-500 py-2">
+              ምንም ክፍል የለም · No grades yet.
+            </p>
+          ) : (
+            <ul className="space-y-2.5">
+              {visibleGrades.map((grade) => {
+                const currentPrice = getCurrentGradePrice(
+                  gradePrices,
+                  grade.id,
+                  today,
+                );
+                const fullIndex = orderedGrades.findIndex((g) => g.id === grade.id);
+                const canMoveUp = fullIndex > 0;
+                const canMoveDown = fullIndex >= 0 && fullIndex < orderedGrades.length - 1;
+                const deletable = canDeleteGrade(
+                  grade.id,
+                  studentGrades,
+                  sessions,
+                  gradePrices,
+                );
+                const isRenaming = renamingGradeId === grade.id;
+                const isEditingPrice = editingPriceGradeId === grade.id;
+                const isConfirmingDelete = confirmDeleteGradeId === grade.id;
+
+                return (
+                  <li
+                    key={grade.id}
+                    className={`rounded-xl border border-[#D1E5E6] p-3 bg-[#F8FBFB] space-y-2.5 ${
+                      !grade.active ? 'opacity-65' : ''
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-[16px] font-bold text-[#1F3A3D] leading-tight">
+                            {grade.nameAm}
+                          </span>
+                          {!grade.active && (
+                            <span className="text-[11px] px-2 py-0.5 rounded-full bg-slate-200 text-slate-700">
+                              ተደብቋል · Hidden
+                            </span>
+                          )}
+                        </div>
+                        {grade.nameEn && (
+                          <div className="text-[12px] text-slate-500">
+                            {grade.nameEn}
+                          </div>
+                        )}
+                      </div>
+
+                      {currentPrice ? (
+                        <span className="px-2.5 py-1 rounded-lg bg-[#FEF3C7] text-[#92400E] text-sm font-bold shrink-0">
+                          {formatBirr(currentPrice.pricePerHour)} ብር/ሰዓት
+                        </span>
+                      ) : (
+                        <span className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-500 text-xs shrink-0">
+                          ዋጋ የለም · No price
+                        </span>
+                      )}
+                    </div>
+
+                    {isRenaming && (
+                      <div className="space-y-2 pt-1 border-t border-[#D1E5E6]">
+                        <input
+                          type="text"
+                          value={renameGradeAm}
+                          onChange={(e) => setRenameGradeAm(e.target.value)}
+                          placeholder="የአማርኛ ስም · Amharic name"
+                          className="w-full min-h-[42px] rounded-lg border border-[#D1E5E6] px-3 text-sm bg-white"
+                        />
+                        <input
+                          type="text"
+                          value={renameGradeEn}
+                          onChange={(e) => setRenameGradeEn(e.target.value)}
+                          placeholder="የእንግሊዝኛ ስም (አማራጭ) · English hint (optional)"
+                          className="w-full min-h-[42px] rounded-lg border border-[#D1E5E6] px-3 text-sm bg-white"
+                        />
+                        <div className="flex gap-2">
+                          <button
+                            type="button"
+                            onClick={() => void handleSaveGradeRename(grade.id)}
+                            className="min-h-[40px] px-3.5 rounded-lg bg-[#1F3A3D] text-white text-xs font-semibold cursor-pointer"
+                          >
+                            አስቀምጥ · Save
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setRenamingGradeId(null)}
+                            className="min-h-[40px] px-3 rounded-lg border border-[#D1E5E6] bg-white text-xs text-slate-600 cursor-pointer"
+                          >
+                            ተው · Cancel
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    {isEditingPrice && (
+                      <div className="space-y-2 pt-1 border-t border-[#D1E5E6]">
+                        <label className="block text-xs font-semibold text-[#1F3A3D]">
+                          አዲስ ዋጋ (ብር/ሰዓት) · New price (Birr/hr)
+                        </label>
+                        <div className="flex gap-2">
+                          <input
+                            type="number"
+                            min="1"
+                            step="any"
+                            value={editPriceBirr}
+                            onChange={(e) => setEditPriceBirr(e.target.value)}
+                            placeholder="500"
+                            className="flex-1 min-h-[42px] rounded-lg border border-[#D1E5E6] px-3 text-sm bg-white"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => void handleSaveGradePrice(grade.id)}
+                            className="min-h-[42px] px-3.5 rounded-lg bg-[#1F3A3D] text-white text-xs font-semibold cursor-pointer"
+                          >
+                            አስቀምጥ · Save
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setEditingPriceGradeId(null)}
+                            className="min-h-[42px] px-3 rounded-lg border border-[#D1E5E6] bg-white text-xs text-slate-600 cursor-pointer"
+                          >
+                            ተው
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    {isConfirmingDelete && (
+                      <div className="rounded-lg bg-[#FEE2E2] p-2.5 flex items-center justify-between gap-2">
+                        <span className="text-xs font-semibold text-[#991B1B]">
+                          ይህን ክፍል ይሰረዝ? / Delete this grade?
+                        </span>
+                        <div className="flex gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteGradeId(null)}
+                            className="min-h-[34px] px-2.5 rounded bg-white text-xs text-slate-600 cursor-pointer"
+                          >
+                            ተው
+                          </button>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              await onDeleteGrade(grade.id);
+                              setConfirmDeleteGradeId(null);
+                            }}
+                            className="min-h-[34px] px-2.5 rounded bg-[#991B1B] text-white text-xs font-semibold cursor-pointer"
+                          >
+                            ሰርዝ · Delete
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <button
+                        type="button"
+                        disabled={!canMoveUp}
+                        onClick={() => void onReorderGrade(grade.id, 'up')}
+                        aria-label="Move grade up"
+                        className="min-h-[36px] min-w-[36px] px-2 rounded-lg border border-[#D1E5E6] bg-white text-xs font-bold text-[#1F3A3D] disabled:opacity-35 cursor-pointer"
+                      >
+                        ↑
+                      </button>
+                      <button
+                        type="button"
+                        disabled={!canMoveDown}
+                        onClick={() => void onReorderGrade(grade.id, 'down')}
+                        aria-label="Move grade down"
+                        className="min-h-[36px] min-w-[36px] px-2 rounded-lg border border-[#D1E5E6] bg-white text-xs font-bold text-[#1F3A3D] disabled:opacity-35 cursor-pointer"
+                      >
+                        ↓
+                      </button>
                       <button
                         type="button"
                         onClick={() => {
-                          setRenamingSubjectId(subject.id);
-                          setRenamingValue(subject.name);
+                          setEditingPriceGradeId(grade.id);
+                          setEditPriceBirr(
+                            currentPrice
+                              ? String(santimToBirr(currentPrice.pricePerHour))
+                              : '',
+                          );
+                          setRenamingGradeId(null);
+                        }}
+                        className="min-h-[36px] px-2.5 rounded-lg bg-[#2C5357] text-white text-xs font-semibold cursor-pointer"
+                      >
+                        ዋጋ · Price
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setRenamingGradeId(grade.id);
+                          setRenameGradeAm(grade.nameAm);
+                          setRenameGradeEn(grade.nameEn ?? '');
+                          setEditingPriceGradeId(null);
                         }}
                         className="min-h-[36px] px-2.5 rounded-lg border border-[#D1E5E6] bg-white text-xs font-semibold text-[#1F3A3D] cursor-pointer"
                       >
@@ -475,38 +530,304 @@ export function SettingsScreen({
                       <button
                         type="button"
                         onClick={() =>
-                          onToggleSubjectActive(subject.id, !subject.active)
+                          void onToggleGradeActive(grade.id, !grade.active)
                         }
                         className="min-h-[36px] px-2.5 rounded-lg border border-[#D1E5E6] bg-white text-xs text-slate-600 cursor-pointer"
                       >
-                        {subject.active ? 'ደብቅ · Hide' : 'መልስ · Show'}
+                        {grade.active ? 'ደብቅ · Hide' : 'መልስ · Show'}
                       </button>
+                      {deletable && (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteGradeId(grade.id)}
+                          className="min-h-[36px] px-2.5 rounded-lg border border-[#FCA5A5] bg-white text-xs font-semibold text-[#991B1B] cursor-pointer"
+                        >
+                          ሰርዝ · Delete
+                        </button>
+                      )}
                     </div>
-                  </>
-                )}
-              </li>
-            );
-          })}
-        </ul>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
 
-        <form onSubmit={handleSubmitSubject} className="flex gap-2">
-          <input
-            type="text"
-            value={newSubjectName}
-            onChange={(e) => setNewSubjectName(e.target.value)}
-            placeholder="አዲስ ትምህርት / New subject"
-            className="flex-1 min-h-[48px] rounded-xl border border-[#D1E5E6] px-3 text-base"
-          />
+        {/* Add grade form */}
+        <section className="rounded-2xl bg-white border border-[#D1E5E6] p-4 space-y-3 shadow-sm">
+          <div>
+            <h3 className="text-[17px] font-bold text-[#1F3A3D]">አዲስ ክፍል ጨምር</h3>
+            <p className="text-[12px] text-slate-500">Add a new grade</p>
+          </div>
+          <form onSubmit={handleAddGradeSubmit} className="space-y-3">
+            <div>
+              <label className="block text-xs font-semibold text-[#1F3A3D]">
+                የአማርኛ ስም · Amharic name
+              </label>
+              <input
+                type="text"
+                required
+                value={newGradeNameAm}
+                onChange={(e) => setNewGradeNameAm(e.target.value)}
+                placeholder="ለምሳሌ፡ ክፍል 8"
+                className="w-full min-h-[46px] rounded-xl border border-[#D1E5E6] px-3 text-base mt-1"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-[#1F3A3D]">
+                የእንግሊዝኛ ስም (አማራጭ) · English hint (optional)
+              </label>
+              <input
+                type="text"
+                value={newGradeNameEn}
+                onChange={(e) => setNewGradeNameEn(e.target.value)}
+                placeholder="e.g. Grade 8"
+                className="w-full min-h-[46px] rounded-xl border border-[#D1E5E6] px-3 text-base mt-1"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-[#1F3A3D]">
+                የሰዓት ዋጋ (ብር፣ አማራጭ) · Price per hour in Birr (optional)
+              </label>
+              <input
+                type="number"
+                min="1"
+                step="any"
+                value={newGradePriceBirr}
+                onChange={(e) => setNewGradePriceBirr(e.target.value)}
+                placeholder="400"
+                className="w-full min-h-[46px] rounded-xl border border-[#D1E5E6] px-3 text-base mt-1"
+              />
+            </div>
+            <button
+              type="submit"
+              className="w-full min-h-[48px] rounded-xl bg-[#1F3A3D] text-white px-4 py-2 text-center cursor-pointer"
+            >
+              <span className="block text-[16px] font-semibold">ክፍል ጨምር</span>
+              <span className="block text-[11px] text-[#D1E5E6]">Add grade</span>
+            </button>
+          </form>
+        </section>
+      </div>
+    );
+  }
+
+  // Subjects sub-screen
+  if (subScreen === 'subjects') {
+    return (
+      <div className="space-y-4 pb-24">
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <h2 className="text-[20px] font-bold text-[#1F3A3D] leading-tight">
+              የትምህርት ዓይነቶች
+            </h2>
+            <p className="text-[12px] text-slate-500">
+              Subjects (hidden subjects still show on old sessions)
+            </p>
+          </div>
           <button
-            type="submit"
-            className="min-h-[48px] px-4 rounded-xl bg-[#2C5357] text-white text-sm font-semibold shrink-0 cursor-pointer"
+            type="button"
+            onClick={() => setSubScreen('main')}
+            className="min-h-[44px] px-3.5 rounded-xl border border-[#D1E5E6] bg-white text-sm font-semibold text-[#1F3A3D] cursor-pointer"
           >
-            + ጨምር · Add
+            ተመለስ · Back
           </button>
-        </form>
+        </div>
+
+        <section className="rounded-2xl bg-white border border-[#D1E5E6] p-4 space-y-4 shadow-sm">
+          <label className="inline-flex items-center gap-2 text-xs text-slate-600 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={showHiddenSubjects}
+              onChange={(e) => setShowHiddenSubjects(e.target.checked)}
+              className="w-4 h-4 accent-[#1F3A3D]"
+            />
+            <span>የተደበቁ አሳይ · Show hidden</span>
+          </label>
+
+          <ul className="space-y-2">
+            {visibleSubjects.map((subject) => {
+              const isRenaming = renamingSubjectId === subject.id;
+              return (
+                <li
+                  key={subject.id}
+                  className={`rounded-xl border border-[#D1E5E6] px-3 py-2.5 bg-[#F8FBFB] ${
+                    !subject.active ? 'opacity-65' : ''
+                  }`}
+                >
+                  {isRenaming ? (
+                    <div className="space-y-2">
+                      <input
+                        type="text"
+                        value={renameSubjectAm}
+                        onChange={(e) => setRenameSubjectAm(e.target.value)}
+                        placeholder="የአማርኛ ስም · Amharic name"
+                        className="w-full min-h-[42px] rounded-lg border border-[#D1E5E6] px-2.5 text-sm bg-white"
+                      />
+                      <input
+                        type="text"
+                        value={renameSubjectEn}
+                        onChange={(e) => setRenameSubjectEn(e.target.value)}
+                        placeholder="የእንግሊዝኛ ስም (አማራጭ) · English hint (optional)"
+                        className="w-full min-h-[42px] rounded-lg border border-[#D1E5E6] px-2.5 text-sm bg-white"
+                      />
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          onClick={() => void handleSaveSubjectRename(subject.id)}
+                          className="min-h-[38px] px-3 rounded-lg bg-[#1F3A3D] text-white text-xs font-semibold cursor-pointer"
+                        >
+                          አስቀምጥ · Save
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setRenamingSubjectId(null)}
+                          className="min-h-[38px] px-2.5 rounded-lg border border-[#D1E5E6] bg-white text-xs text-slate-600 cursor-pointer"
+                        >
+                          ተው · Cancel
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-[16px] font-semibold text-[#1F3A3D]">
+                            {subject.nameAm}
+                          </span>
+                          {!subject.active && (
+                            <span className="text-[11px] px-2 py-0.5 rounded-full bg-slate-200 text-slate-700">
+                              ተደብቋል · Hidden
+                            </span>
+                          )}
+                        </div>
+                        {subject.nameEn && (
+                          <div className="text-[12px] text-slate-500">
+                            {subject.nameEn}
+                          </div>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setRenamingSubjectId(subject.id);
+                            setRenameSubjectAm(subject.nameAm);
+                            setRenameSubjectEn(subject.nameEn ?? '');
+                          }}
+                          className="min-h-[36px] px-2.5 rounded-lg border border-[#D1E5E6] bg-white text-xs font-semibold text-[#1F3A3D] cursor-pointer"
+                        >
+                          ስም ቀይር · Rename
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void onToggleSubjectActive(subject.id, !subject.active)
+                          }
+                          className="min-h-[36px] px-2.5 rounded-lg border border-[#D1E5E6] bg-white text-xs text-slate-600 cursor-pointer"
+                        >
+                          {subject.active ? 'ደብቅ · Hide' : 'መልስ · Show'}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+
+        <section className="rounded-2xl bg-white border border-[#D1E5E6] p-4 space-y-3 shadow-sm">
+          <div>
+            <h3 className="text-[17px] font-bold text-[#1F3A3D]">አዲስ ትምህርት ጨምር</h3>
+            <p className="text-[12px] text-slate-500">Add a new subject</p>
+          </div>
+          <form onSubmit={handleSubmitSubject} className="space-y-3">
+            <div>
+              <label className="block text-xs font-semibold text-[#1F3A3D]">
+                የአማርኛ ስም · Amharic name
+              </label>
+              <input
+                type="text"
+                required
+                value={newSubjectNameAm}
+                onChange={(e) => setNewSubjectNameAm(e.target.value)}
+                placeholder="ለምሳሌ፡ አማርኛ"
+                className="w-full min-h-[46px] rounded-xl border border-[#D1E5E6] px-3 text-base mt-1"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-[#1F3A3D]">
+                የእንግሊዝኛ ስም (አማራጭ) · English hint (optional)
+              </label>
+              <input
+                type="text"
+                value={newSubjectNameEn}
+                onChange={(e) => setNewSubjectNameEn(e.target.value)}
+                placeholder="e.g. Amharic"
+                className="w-full min-h-[46px] rounded-xl border border-[#D1E5E6] px-3 text-base mt-1"
+              />
+            </div>
+            <button
+              type="submit"
+              className="w-full min-h-[48px] rounded-xl bg-[#2C5357] text-white px-4 py-2 text-center cursor-pointer"
+            >
+              <span className="block text-[16px] font-semibold">+ ትምህርት ጨምር</span>
+              <span className="block text-[11px] text-[#D1E5E6]">Add subject</span>
+            </button>
+          </form>
+        </section>
+      </div>
+    );
+  }
+
+  // Main Settings screen
+  const activeGradesCount = grades.filter((g) => g.active).length;
+  const activeSubjectsCount = subjects.filter((s) => s.active).length;
+
+  return (
+    <div className="space-y-5 pb-24">
+      {/* 1. Grades & Subjects navigation */}
+      <section className="rounded-2xl bg-white border border-[#D1E5E6] p-4 space-y-3 shadow-sm">
+        <div>
+          <h2 className="text-[18px] font-bold text-[#1F3A3D]">ክፍሎች እና ትምህርቶች</h2>
+          <p className="text-[12px] text-slate-500">Grades, prices &amp; subjects</p>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setSubScreen('grades')}
+          className="w-full min-h-[56px] rounded-xl border border-[#D1E5E6] bg-[#F8FBFB] px-4 py-3 flex items-center justify-between gap-2 text-left cursor-pointer"
+        >
+          <div>
+            <div className="text-[17px] font-bold text-[#1F3A3D] leading-tight">
+              ክፍሎች እና ዋጋዎች
+            </div>
+            <div className="text-[12px] text-slate-500">
+              Grades &amp; prices ({activeGradesCount})
+            </div>
+          </div>
+          <span className="text-lg font-bold text-[#2C5357]">›</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setSubScreen('subjects')}
+          className="w-full min-h-[56px] rounded-xl border border-[#D1E5E6] bg-[#F8FBFB] px-4 py-3 flex items-center justify-between gap-2 text-left cursor-pointer"
+        >
+          <div>
+            <div className="text-[17px] font-bold text-[#1F3A3D] leading-tight">
+              የትምህርት ዓይነቶች
+            </div>
+            <div className="text-[12px] text-slate-500">
+              Subjects ({activeSubjectsCount})
+            </div>
+          </div>
+          <span className="text-lg font-bold text-[#2C5357]">›</span>
+        </button>
       </section>
 
-      {/* 3. Theme */}
+      {/* 2. Theme */}
       <section className="rounded-2xl bg-white border border-[#D1E5E6] p-4 space-y-3 shadow-sm">
         <div>
           <h2 className="text-[18px] font-bold text-[#1F3A3D]">ገጽታ</h2>
@@ -546,7 +867,7 @@ export function SettingsScreen({
         </div>
       </section>
 
-      {/* 4. Defaults */}
+      {/* 3. Defaults */}
       <section className="rounded-2xl bg-white border border-[#D1E5E6] p-4 space-y-4 shadow-sm">
         <div>
           <h2 className="text-[18px] font-bold text-[#1F3A3D]">ነባሪ ቅንብሮች</h2>
@@ -643,7 +964,7 @@ export function SettingsScreen({
         </form>
       </section>
 
-      {/* 5. Backup & Restore */}
+      {/* 4. Backup & Restore */}
       <section className="rounded-2xl bg-white border border-[#D1E5E6] p-4 space-y-3 shadow-sm">
         <div>
           <h2 className="text-[18px] font-bold text-[#1F3A3D]">ምትኬ እና መመለስ</h2>
@@ -691,7 +1012,7 @@ export function SettingsScreen({
         )}
       </section>
 
-      {/* 6. PIN & Security */}
+      {/* 5. PIN & Security */}
       <section className="rounded-2xl bg-white border border-[#D1E5E6] p-4 space-y-3 shadow-sm">
         <div>
           <h2 className="text-[18px] font-bold text-[#1F3A3D]">ፒን እና ደህንነት</h2>
@@ -835,11 +1156,11 @@ export function SettingsScreen({
         )}
       </section>
 
-      {/* 7. Demo Data & Erase */}
+      {/* 6. Demo Data & Erase */}
       <section className="rounded-2xl bg-white border border-[#D1E5E6] p-4 space-y-3 shadow-sm">
         <div>
           <h2 className="text-[18px] font-bold text-[#1F3A3D]">የሙከራ መረጃ እና ማጥፋት</h2>
-          <p className="text-[12px] text-slate-500">Demo data & erase</p>
+          <p className="text-[12px] text-slate-500">Demo data &amp; erase</p>
         </div>
         <button
           type="button"

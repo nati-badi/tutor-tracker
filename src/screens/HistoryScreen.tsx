@@ -258,7 +258,7 @@ export function HistoryScreen({
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <div className="text-[17px] font-bold text-[#1E293B] leading-tight">
-                          {student?.name ?? 'Student'} · {subject?.name ?? 'Subject'}
+                          {student?.name ?? 'Student'} · {subject?.nameAm ?? 'Subject'}
                         </div>
                         <div className="text-[12px] text-slate-500 mt-0.5">
                           {formatEthiopianDate(session.date)} · {session.hours} ሰዓት

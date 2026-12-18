@@ -431,7 +431,7 @@ export function HomeScreen({
                           </div>
                           <div className="text-[11px] text-slate-600">
                             {lastSession
-                              ? `Repeat last: ${lastSubject?.name ?? ''} · ${lastSession.hours} ሰዓት`
+                              ? `Repeat last: ${lastSubject?.nameAm ?? ''} · ${lastSession.hours} ሰዓት`
                               : 'Repeat last session (no sessions yet)'}
                           </div>
                         </div>

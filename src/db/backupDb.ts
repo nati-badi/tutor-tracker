@@ -10,6 +10,7 @@ export async function restoreBackupInTransaction(
   const {
     families,
     students,
+    grades,
     studentGrades,
     gradePrices,
     subjects,
@@ -24,6 +25,7 @@ export async function restoreBackupInTransaction(
     [
       database.families,
       database.students,
+      database.grades,
       database.studentGrades,
       database.gradePrices,
       database.subjects,
@@ -38,6 +40,7 @@ export async function restoreBackupInTransaction(
       await Promise.all([
         database.families.clear(),
         database.students.clear(),
+        database.grades.clear(),
         database.studentGrades.clear(),
         database.gradePrices.clear(),
         database.subjects.clear(),
@@ -49,6 +52,7 @@ export async function restoreBackupInTransaction(
       await Promise.all([
         families.length > 0 ? database.families.bulkPut(families) : Promise.resolve(),
         students.length > 0 ? database.students.bulkPut(students) : Promise.resolve(),
+        grades.length > 0 ? database.grades.bulkPut(grades) : Promise.resolve(),
         studentGrades.length > 0
           ? database.studentGrades.bulkPut(studentGrades)
           : Promise.resolve(),
@@ -89,6 +93,7 @@ export async function eraseAllData(
     [
       database.families,
       database.students,
+      database.grades,
       database.studentGrades,
       database.gradePrices,
       database.subjects,
@@ -101,6 +106,7 @@ export async function eraseAllData(
       await Promise.all([
         database.families.clear(),
         database.students.clear(),
+        database.grades.clear(),
         database.studentGrades.clear(),
         database.gradePrices.clear(),
         database.subjects.clear(),

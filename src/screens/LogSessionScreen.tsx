@@ -225,13 +225,24 @@ export function LogSessionScreen({
                     key={subject.id}
                     type="button"
                     onClick={() => setSubjectId(subject.id)}
-                    className={`min-h-[48px] rounded-xl px-4 py-2 text-[16px] font-medium border transition cursor-pointer ${
+                    className={`min-h-[48px] rounded-xl px-4 py-2 text-left border transition cursor-pointer ${
                       selected
                         ? 'bg-[#2C5357] text-white border-[#2C5357]'
                         : 'bg-white text-[#1E293B] border-[#D1E5E6]'
                     }`}
                   >
-                    {subject.name}
+                    <span className="block text-[16px] font-medium leading-tight">
+                      {subject.nameAm}
+                    </span>
+                    {subject.nameEn && (
+                      <span
+                        className={`block text-[11px] leading-tight mt-0.5 ${
+                          selected ? 'text-[#D1E5E6]' : 'text-slate-500'
+                        }`}
+                      >
+                        {subject.nameEn}
+                      </span>
+                    )}
                   </button>
                 );
               })}

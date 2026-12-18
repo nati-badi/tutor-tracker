@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { EthiopianDatePicker } from '../components/EthiopianDatePicker';
 import type {
   Family,
+  Grade,
   Session,
   Settings,
   Student,
@@ -20,10 +21,12 @@ import {
   getTelegramUrl,
   getWhatsAppUrl,
 } from '../logic/phone';
+import { sortGrades } from '../logic/settingsRules';
 
 interface PeopleScreenProps {
   families: Family[];
   students: Student[];
+  grades: Grade[];
   studentGrades: StudentGrade[];
   sessions: Session[];
   settings: Settings;
@@ -31,10 +34,9 @@ interface PeopleScreenProps {
   onToggleFamilyActive: (familyId: string, active: boolean) => Promise<void>;
   onSaveStudent: (
     student: Student,
-    initialGrade?: { grade: number; fromDate: string },
+    gradeSelection?: { mode: 'new'; gradeId: string } | { mode: 'change'; gradeId: string },
   ) => Promise<void>;
   onToggleStudentActive: (studentId: string, active: boolean) => Promise<void>;
-  onAddStudentGrade: (grade: StudentGrade) => Promise<void>;
 }
 
 function getDueRuleLabel(rule: DueRule, familyDueHours?: number): {
@@ -105,16 +107,20 @@ function ContactButtons({
 export function PeopleScreen({
   families,
   students,
+  grades,
   studentGrades,
   settings,
   onSaveFamily,
   onToggleFamilyActive,
   onSaveStudent,
   onToggleStudentActive,
-  onAddStudentGrade,
 }: PeopleScreenProps) {
   const today = getTodayGregorian();
   const [showHidden, setShowHidden] = useState(false);
+
+  const orderedGrades = sortGrades(grades);
+  const activeGrades = orderedGrades.filter((g) => g.active);
+  const gradeById = new Map(grades.map((g) => [g.id, g]));
 
   // Family form state
   const [editingFamily, setEditingFamily] = useState<Family | 'new' | null>(null);
@@ -131,8 +137,8 @@ export function PeopleScreen({
   >(null);
   const [stuName, setStuName] = useState('');
   const [stuFamilyId, setStuFamilyId] = useState('');
-  const [stuGrade, setStuGrade] = useState('10');
-  const [stuGradeDate, setStuGradeDate] = useState(today);
+  const [stuGradeId, setStuGradeId] = useState('');
+  const [stuInitialGradeId, setStuInitialGradeId] = useState<string | null>(null);
   const [stuPhone, setStuPhone] = useState('');
   const [stuTelegram, setStuTelegram] = useState('');
   const [stuMonthStart, setStuMonthStart] = useState(today);
@@ -142,10 +148,6 @@ export function PeopleScreen({
     String(settings.defaultExpectedHours),
   );
   const [stuPriceOverride, setStuPriceOverride] = useState('');
-
-  // Grade change sub-form when editing an existing student
-  const [newGradeValue, setNewGradeValue] = useState('11');
-  const [newGradeFromDate, setNewGradeFromDate] = useState(today);
 
   const [saving, setSaving] = useState(false);
 
@@ -197,8 +199,8 @@ export function PeopleScreen({
     setEditingStudent({ mode: 'new', familyId });
     setStuName('');
     setStuFamilyId(familyId);
-    setStuGrade('10');
-    setStuGradeDate(today);
+    setStuGradeId(activeGrades[0]?.id ?? orderedGrades[0]?.id ?? '');
+    setStuInitialGradeId(null);
     setStuPhone('');
     setStuTelegram('');
     setStuMonthStart(today);
@@ -209,10 +211,12 @@ export function PeopleScreen({
   }
 
   function openEditStudent(student: Student) {
-    const currentGrade = getGradeOnDate(studentGrades, student.id, today);
+    const currentGradeId = getGradeOnDate(studentGrades, student.id, today);
     setEditingStudent({ mode: 'edit', student });
     setStuName(student.name);
     setStuFamilyId(student.familyId);
+    setStuGradeId(currentGradeId ?? activeGrades[0]?.id ?? orderedGrades[0]?.id ?? '');
+    setStuInitialGradeId(currentGradeId);
     setStuPhone(student.phone ?? '');
     setStuTelegram(student.telegramUsername ?? '');
     setStuMonthStart(student.monthStart);
@@ -222,8 +226,6 @@ export function PeopleScreen({
     setStuPriceOverride(
       student.priceOverride != null ? String(santimToBirr(student.priceOverride)) : '',
     );
-    setNewGradeValue(String(currentGrade ? Math.min(12, currentGrade + 1) : 10));
-    setNewGradeFromDate(today);
   }
 
   async function handleSubmitStudent(e: React.FormEvent) {
@@ -255,30 +257,17 @@ export function PeopleScreen({
         active: editingStudent.mode === 'edit' ? editingStudent.student.active : true,
       };
 
-      const initialGrade =
-        editingStudent.mode === 'new'
-          ? { grade: Number(stuGrade) || 10, fromDate: stuGradeDate }
-          : undefined;
+      const gradeSelection =
+        editingStudent.mode === 'new' && stuGradeId
+          ? ({ mode: 'new', gradeId: stuGradeId } as const)
+          : editingStudent.mode === 'edit' &&
+              stuGradeId &&
+              stuGradeId !== stuInitialGradeId
+            ? ({ mode: 'change', gradeId: stuGradeId } as const)
+            : undefined;
 
-      await onSaveStudent(student, initialGrade);
+      await onSaveStudent(student, gradeSelection);
       setEditingStudent(null);
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  async function handleAddGradeChange() {
-    if (!editingStudent || editingStudent.mode !== 'edit') return;
-    const gradeNum = Number(newGradeValue);
-    if (!Number.isInteger(gradeNum) || gradeNum < 1) return;
-    setSaving(true);
-    try {
-      await onAddStudentGrade({
-        id: crypto.randomUUID(),
-        studentId: editingStudent.student.id,
-        grade: gradeNum,
-        fromDate: newGradeFromDate,
-      });
     } finally {
       setSaving(false);
     }
@@ -441,12 +430,9 @@ export function PeopleScreen({
 
   // Render Student Form
   if (editingStudent) {
-    const existingGradeHistory =
-      editingStudent.mode === 'edit'
-        ? studentGrades
-            .filter((g) => g.studentId === editingStudent.student.id)
-            .sort((a, b) => b.fromDate.localeCompare(a.fromDate))
-        : [];
+    const selectableGrades = orderedGrades.filter(
+      (g) => g.active || g.id === stuGradeId,
+    );
 
     return (
       <form onSubmit={handleSubmitStudent} className="space-y-4 pb-24">
@@ -484,37 +470,26 @@ export function PeopleScreen({
             />
           </div>
 
-          {editingStudent.mode === 'new' && (
-            <div className="grid grid-cols-1 gap-3">
-              <div>
-                <label className="block text-[16px] font-semibold text-[#1F3A3D]">
-                  ክፍል
-                </label>
-                <p className="text-[12px] text-slate-500 mb-1">Grade</p>
-                <select
-                  value={stuGrade}
-                  onChange={(e) => setStuGrade(e.target.value)}
-                  className="w-full min-h-[48px] rounded-xl border border-[#D1E5E6] px-3 text-base bg-white"
-                >
-                  {[9, 10, 11, 12].map((g) => (
-                    <option key={g} value={g}>
-                      ክፍል {g} (Grade {g})
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="block text-[16px] font-semibold text-[#1F3A3D]">
-                  ክፍሉ የሚጀምርበት ቀን
-                </label>
-                <p className="text-[12px] text-slate-500 mb-1">Grade start date</p>
-                <EthiopianDatePicker
-                  value={stuGradeDate}
-                  onChange={setStuGradeDate}
-                />
-              </div>
-            </div>
-          )}
+          <div>
+            <label className="block text-[16px] font-semibold text-[#1F3A3D]">
+              ክፍል
+            </label>
+            <p className="text-[12px] text-slate-500 mb-1">
+              Grade (changing grade applies from today; past sessions keep their price)
+            </p>
+            <select
+              value={stuGradeId}
+              onChange={(e) => setStuGradeId(e.target.value)}
+              className="w-full min-h-[48px] rounded-xl border border-[#D1E5E6] px-3 text-base bg-white"
+            >
+              {selectableGrades.map((g) => (
+                <option key={g.id} value={g.id}>
+                  {g.nameAm}
+                  {g.nameEn ? ` (${g.nameEn})` : ''}
+                </option>
+              ))}
+            </select>
+          </div>
 
           <div>
             <label className="block text-[16px] font-semibold text-[#1F3A3D]">
@@ -619,63 +594,6 @@ export function PeopleScreen({
             />
           </div>
         </div>
-
-        {/* Grade history when editing an existing student */}
-        {editingStudent.mode === 'edit' && (
-          <div className="rounded-2xl bg-white border border-[#D1E5E6] p-4 space-y-3 shadow-sm">
-            <div>
-              <h3 className="text-[16px] font-bold text-[#1F3A3D]">የክፍል ታሪክ</h3>
-              <p className="text-[12px] text-slate-500">
-                Grade history (changing grade from a date only affects sessions on or after that date)
-              </p>
-            </div>
-            <ul className="space-y-1.5">
-              {existingGradeHistory.map((g) => (
-                <li
-                  key={g.id}
-                  className="flex items-center justify-between rounded-lg bg-[#EBF3F3] px-3 py-2 text-sm"
-                >
-                  <span className="font-semibold text-[#1F3A3D]">
-                    ክፍል {g.grade} (Grade {g.grade})
-                  </span>
-                  <span className="text-xs text-slate-600">
-                    ከ {formatEthiopianDate(g.fromDate)}
-                  </span>
-                </li>
-              ))}
-            </ul>
-            <div className="pt-2 border-t border-[#D1E5E6] space-y-2">
-              <p className="text-xs font-semibold text-[#2C5357]">
-                አዲስ ክፍል ጨምር · Add grade change
-              </p>
-              <div className="grid grid-cols-1 gap-2">
-                <select
-                  value={newGradeValue}
-                  onChange={(e) => setNewGradeValue(e.target.value)}
-                  className="w-full min-h-[44px] rounded-xl border border-[#D1E5E6] px-3 text-sm bg-white"
-                >
-                  {[9, 10, 11, 12].map((g) => (
-                    <option key={g} value={g}>
-                      ክፍል {g} (Grade {g})
-                    </option>
-                  ))}
-                </select>
-                <EthiopianDatePicker
-                  value={newGradeFromDate}
-                  onChange={setNewGradeFromDate}
-                />
-                <button
-                  type="button"
-                  disabled={saving}
-                  onClick={handleAddGradeChange}
-                  className="min-h-[44px] rounded-xl bg-[#2C5357] text-white text-sm font-semibold cursor-pointer"
-                >
-                  ክፍል ቀይር · Save grade change
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
 
         <button
           type="submit"
@@ -803,7 +721,8 @@ export function PeopleScreen({
                   </div>
 
                   {famStudents.map((student) => {
-                    const grade = getGradeOnDate(studentGrades, student.id, today);
+                    const gradeId = getGradeOnDate(studentGrades, student.id, today);
+                    const grade = gradeId ? gradeById.get(gradeId) : undefined;
                     return (
                       <div
                         key={student.id}
@@ -819,7 +738,8 @@ export function PeopleScreen({
                               </span>
                               {grade != null && (
                                 <span className="text-xs px-2 py-0.5 rounded-full bg-[#EBF3F3] text-[#2C5357] font-semibold">
-                                  ክፍል {grade} · Grade {grade}
+                                  {grade.nameAm}
+                                  {grade.nameEn ? ` · ${grade.nameEn}` : ''}
                                 </span>
                               )}
                               {!student.active && (

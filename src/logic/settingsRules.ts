@@ -1,3 +1,4 @@
+import type { Grade } from '../db/types';
 import {
   getGradeOnDate,
   type MoneyGradePrice,
@@ -7,12 +8,14 @@ import {
   type MoneyStudentGrade,
 } from './money';
 
+export const INITIAL_PRICE_FROM_DATE = '2000-01-01';
+
 export interface GradePriceEntry extends MoneyGradePrice {
   id: string;
 }
 
 export interface GradePriceGroup {
-  grade: number;
+  gradeId: string;
   currentPrice: GradePriceEntry | null;
   history: GradePriceEntry[];
 }
@@ -39,22 +42,38 @@ export function isFamilyUsed(
   return sessions.some((s) => familyStudentIds.has(s.studentId));
 }
 
+/**
+ * A grade used by any student, session, or price can never be deleted, only hidden.
+ */
 export function isGradeUsed(
-  grade: number,
+  gradeId: string,
   studentGrades: readonly MoneyStudentGrade[],
   sessions: readonly MoneySession[],
+  gradePrices: readonly MoneyGradePrice[] = [],
 ): boolean {
-  if (studentGrades.some((sg) => sg.grade === grade)) {
+  if (gradePrices.some((gp) => gp.gradeId === gradeId)) {
+    return true;
+  }
+  if (studentGrades.some((sg) => sg.gradeId === gradeId)) {
     return true;
   }
   return sessions.some((session) => {
-    const resolvedGrade = getGradeOnDate(
+    const resolvedGradeId = getGradeOnDate(
       studentGrades,
       session.studentId,
       session.date,
     );
-    return resolvedGrade === grade;
+    return resolvedGradeId === gradeId;
   });
+}
+
+export function canDeleteGrade(
+  gradeId: string,
+  studentGrades: readonly MoneyStudentGrade[],
+  sessions: readonly MoneySession[],
+  gradePrices: readonly MoneyGradePrice[],
+): boolean {
+  return !isGradeUsed(gradeId, studentGrades, sessions, gradePrices);
 }
 
 /**
@@ -72,39 +91,162 @@ export function canDeleteGradePrice(
     return false;
   }
   const sameGradeCount = gradePrices.filter(
-    (gp) => gp.grade === target.grade,
+    (gp) => gp.gradeId === target.gradeId,
   ).length;
   if (sameGradeCount > 1) {
     return true;
   }
-  return !isGradeUsed(target.grade, studentGrades, sessions);
+  return !isGradeUsed(target.gradeId, studentGrades, sessions, []);
 }
 
 /**
- * Groups grade prices by grade, returning the active price as of `asOfDate`
+ * The first price of a grade uses 2000-01-01 so every old session finds a price.
+ * Subsequent price changes use today's local calendar date.
+ */
+export function getNextGradePriceFromDate(
+  gradeId: string,
+  existingGradePrices: readonly MoneyGradePrice[],
+  todayGregorian: string,
+): string {
+  const hasAnyPrice = existingGradePrices.some((gp) => gp.gradeId === gradeId);
+  return hasAnyPrice ? todayGregorian : INITIAL_PRICE_FROM_DATE;
+}
+
+/**
+ * Builds the GradePrice row to save when setting a grade's price without a date picker.
+ * - First price of the grade uses fromDate = 2000-01-01.
+ * - Changing a price uses fromDate = todayGregorian.
+ * - If a price row already exists for (gradeId, fromDate), reuses its id so same-day updates overwrite cleanly.
+ */
+export function buildGradePriceSave(params: {
+  gradeId: string;
+  pricePerHourSantim: number;
+  existingGradePrices: readonly GradePriceEntry[];
+  todayGregorian: string;
+  createId: () => string;
+}): GradePriceEntry {
+  const {
+    gradeId,
+    pricePerHourSantim,
+    existingGradePrices,
+    todayGregorian,
+    createId,
+  } = params;
+
+  const fromDate = getNextGradePriceFromDate(
+    gradeId,
+    existingGradePrices,
+    todayGregorian,
+  );
+
+  const sameDayExisting = existingGradePrices.find(
+    (gp) => gp.gradeId === gradeId && gp.fromDate === fromDate,
+  );
+
+  return {
+    id: sameDayExisting ? sameDayExisting.id : createId(),
+    gradeId,
+    fromDate,
+    pricePerHour: pricePerHourSantim,
+  };
+}
+
+/**
+ * Builds the StudentGrade row to save when changing an existing student's grade.
+ * Uses todayGregorian as fromDate, reusing an existing same-day row's id if present.
+ */
+export function buildStudentGradeChange(params: {
+  studentId: string;
+  gradeId: string;
+  existingStudentGrades: readonly MoneyStudentGrade[];
+  todayGregorian: string;
+  createId: () => string;
+}): MoneyStudentGrade {
+  const {
+    studentId,
+    gradeId,
+    existingStudentGrades,
+    todayGregorian,
+    createId,
+  } = params;
+
+  const sameDayExisting = existingStudentGrades.find(
+    (sg) => sg.studentId === studentId && sg.fromDate === todayGregorian,
+  );
+
+  return {
+    id: sameDayExisting ? sameDayExisting.id : createId(),
+    studentId,
+    gradeId,
+    fromDate: todayGregorian,
+  };
+}
+
+export function sortGrades(grades: readonly Grade[]): Grade[] {
+  return [...grades].sort(
+    (a, b) =>
+      a.sortOrder - b.sortOrder ||
+      a.nameAm.localeCompare(b.nameAm) ||
+      a.id.localeCompare(b.id),
+  );
+}
+
+export function reorderGrades(
+  grades: readonly Grade[],
+  gradeId: string,
+  direction: 'up' | 'down',
+): Grade[] {
+  const sorted = sortGrades(grades);
+  const index = sorted.findIndex((g) => g.id === gradeId);
+  if (index < 0) {
+    return sorted;
+  }
+  const targetIndex = direction === 'up' ? index - 1 : index + 1;
+  if (targetIndex < 0 || targetIndex >= sorted.length) {
+    return sorted;
+  }
+  const next = [...sorted];
+  const [moved] = next.splice(index, 1);
+  next.splice(targetIndex, 0, moved);
+  return next.map((g, idx) => ({ ...g, sortOrder: idx + 1 }));
+}
+
+export function getCurrentGradePrice(
+  gradePrices: readonly GradePriceEntry[],
+  gradeId: string,
+  asOfDate: string,
+): GradePriceEntry | null {
+  const matching = gradePrices
+    .filter((gp) => gp.gradeId === gradeId && gp.fromDate <= asOfDate)
+    .sort((a, b) => a.fromDate.localeCompare(b.fromDate) || a.id.localeCompare(b.id));
+  return matching.length > 0 ? matching[matching.length - 1] : null;
+}
+
+/**
+ * Groups grade prices by gradeId, returning the active price as of `asOfDate`
  * and the full history sorted newest first.
  */
 export function groupGradePrices(
   gradePrices: readonly GradePriceEntry[],
   asOfDate: string,
 ): GradePriceGroup[] {
-  const byGrade = new Map<number, GradePriceEntry[]>();
+  const byGrade = new Map<string, GradePriceEntry[]>();
   for (const gp of gradePrices) {
-    const list = byGrade.get(gp.grade) ?? [];
+    const list = byGrade.get(gp.gradeId) ?? [];
     list.push(gp);
-    byGrade.set(gp.grade, list);
+    byGrade.set(gp.gradeId, list);
   }
 
   return Array.from(byGrade.entries())
-    .sort(([a], [b]) => a - b)
-    .map(([grade, entries]) => {
-      const history = [...entries].sort((a, b) =>
-        b.fromDate.localeCompare(a.fromDate),
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([gradeId, entries]) => {
+      const history = [...entries].sort(
+        (a, b) => b.fromDate.localeCompare(a.fromDate) || b.id.localeCompare(a.id),
       );
       const currentPrice =
         history.find((entry) => entry.fromDate <= asOfDate) ?? null;
       return {
-        grade,
+        gradeId,
         currentPrice,
         history,
       };

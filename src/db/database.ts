@@ -1,6 +1,13 @@
 import Dexie, { type EntityTable } from 'dexie';
+import {
+  migrateV1DataToV2,
+  type LegacyV1GradePrice,
+  type LegacyV1StudentGrade,
+  type LegacyV1Subject,
+} from '../logic/migration';
 import type {
   Family,
+  Grade,
   GradePrice,
   MonthResult,
   Payment,
@@ -25,6 +32,7 @@ export const DEFAULT_SETTINGS: Settings = {
 export class TutorTrackerDB extends Dexie {
   families!: EntityTable<Family, 'id'>;
   students!: EntityTable<Student, 'id'>;
+  grades!: EntityTable<Grade, 'id'>;
   studentGrades!: EntityTable<StudentGrade, 'id'>;
   gradePrices!: EntityTable<GradePrice, 'id'>;
   subjects!: EntityTable<Subject, 'id'>;
@@ -46,12 +54,64 @@ export class TutorTrackerDB extends Dexie {
       settings: 'id',
       monthResults: 'id, studentId, &[studentId+monthStart]',
     });
+
+    this.version(2)
+      .stores({
+        families: 'id, name, active',
+        students: 'id, familyId, name, active',
+        grades: 'id, sortOrder, active',
+        studentGrades: 'id, studentId, gradeId, [studentId+fromDate]',
+        gradePrices: 'id, gradeId, [gradeId+fromDate]',
+        subjects: 'id, nameAm, active',
+        sessions: 'id, studentId, date, subjectId, [studentId+date]',
+        payments: 'id, familyId, date, [familyId+date]',
+        settings: 'id',
+        monthResults: 'id, studentId, &[studentId+monthStart]',
+      })
+      .upgrade(async (tx) => {
+        const oldStudentGrades = (await tx
+          .table('studentGrades')
+          .toArray()) as LegacyV1StudentGrade[];
+        const oldGradePrices = (await tx
+          .table('gradePrices')
+          .toArray()) as LegacyV1GradePrice[];
+        const oldSubjects = (await tx
+          .table('subjects')
+          .toArray()) as LegacyV1Subject[];
+
+        const migrated = migrateV1DataToV2({
+          studentGrades: oldStudentGrades,
+          gradePrices: oldGradePrices,
+          subjects: oldSubjects,
+        });
+
+        if (migrated.grades.length > 0) {
+          await tx.table('grades').bulkPut(migrated.grades);
+        }
+
+        await tx.table('studentGrades').clear();
+        if (migrated.studentGrades.length > 0) {
+          await tx.table('studentGrades').bulkPut(migrated.studentGrades);
+        }
+
+        await tx.table('gradePrices').clear();
+        if (migrated.gradePrices.length > 0) {
+          await tx.table('gradePrices').bulkPut(migrated.gradePrices);
+        }
+
+        await tx.table('subjects').clear();
+        if (migrated.subjects.length > 0) {
+          await tx.table('subjects').bulkPut(migrated.subjects);
+        }
+      });
   }
 }
 
 export const db = new TutorTrackerDB();
 
-export async function ensureDefaultSettings(database: TutorTrackerDB = db): Promise<Settings> {
+export async function ensureDefaultSettings(
+  database: TutorTrackerDB = db,
+): Promise<Settings> {
   const existing = await database.settings.get('default');
   if (existing) {
     return existing;

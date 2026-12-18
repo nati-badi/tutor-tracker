@@ -32,13 +32,22 @@ describe('backup logic', () => {
         active: true,
       },
     ],
+    grades: [
+      {
+        id: 'grade-11',
+        nameAm: 'ክፍል 11',
+        nameEn: 'Grade 11',
+        sortOrder: 1,
+        active: true,
+      },
+    ],
     studentGrades: [
-      { id: 'sg-1', studentId: 'stu-1', grade: 11, fromDate: '2026-01-01' },
+      { id: 'sg-1', studentId: 'stu-1', gradeId: 'grade-11', fromDate: '2000-01-01' },
     ],
     gradePrices: [
-      { id: 'gp-1', grade: 11, fromDate: '2026-01-01', pricePerHour: 47500 },
+      { id: 'gp-1', gradeId: 'grade-11', fromDate: '2000-01-01', pricePerHour: 47500 },
     ],
-    subjects: [{ id: 'sub-1', name: 'Maths', active: true }],
+    subjects: [{ id: 'sub-1', nameAm: 'ማትስ', nameEn: 'Math', active: true }],
     sessions: [
       {
         id: 'ses-1',
@@ -50,7 +59,15 @@ describe('backup logic', () => {
         createdAt: '2026-12-01T10:00:00.000Z',
       },
     ],
-    payments: [],
+    payments: [
+      {
+        id: 'pay-1',
+        familyId: 'fam-1',
+        date: '2026-12-05',
+        amount: 50000,
+        createdAt: '2026-12-05T10:00:00.000Z',
+      },
+    ],
     monthResults: [],
     settings: {
       ...DEFAULT_SETTINGS,
@@ -62,9 +79,10 @@ describe('backup logic', () => {
     },
   };
 
-  it('builds a backup payload without PIN or security question fields', () => {
+  it('builds a schemaVersion 2 backup payload without PIN or security question fields', () => {
     const payload = createBackupPayload(sampleInput, '2026-12-18T08:00:00.000Z');
     expect(payload.appId).toBe(BACKUP_APP_ID);
+    expect(payload.schemaVersion).toBe(2);
     expect(payload.schemaVersion).toBe(BACKUP_SCHEMA_VERSION);
     const json = JSON.stringify(payload);
     expect(json).not.toContain('secret-hash');
@@ -73,24 +91,96 @@ describe('backup logic', () => {
     expect(json).not.toContain('Secret question');
   });
 
-  it('parses and validates a valid backup file', () => {
-    const payload = createBackupPayload(sampleInput, '2026-12-18T08:00:00.000Z');
-    const result = parseAndValidateBackup(JSON.stringify(payload));
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.summary.families).toBe(1);
-      expect(result.summary.students).toBe(1);
-      expect(result.summary.sessions).toBe(1);
-      expect(result.summary.payments).toBe(0);
+  it('completes a full backup and restore round trip preserving all v2 records', () => {
+    const exported = createBackupPayload(sampleInput, '2026-12-18T08:00:00.000Z');
+    const serialized = JSON.stringify(exported);
+    const parsed = parseAndValidateBackup(serialized);
+
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) {
+      expect(parsed.payload).toEqual(exported);
+      expect(parsed.summary).toEqual({
+        families: 1,
+        students: 1,
+        sessions: 1,
+        payments: 1,
+        exportedAt: '2026-12-18T08:00:00.000Z',
+      });
     }
   });
 
-  it('rejects wrong appId, bad JSON, or malformed records', () => {
+  it('accepts a schemaVersion 1 backup file and converts it to schemaVersion 2', () => {
+    const v1Backup = {
+      appId: BACKUP_APP_ID,
+      schemaVersion: 1,
+      exportedAt: '2026-12-17T08:00:00.000Z',
+      data: {
+        families: sampleInput.families,
+        students: sampleInput.students,
+        studentGrades: [
+          { id: 'sg-1', studentId: 'stu-1', grade: 11, fromDate: '2026-01-01' },
+        ],
+        gradePrices: [
+          { id: 'gp-1', grade: 11, fromDate: '2026-01-01', pricePerHour: 47500 },
+        ],
+        subjects: [
+          { id: 'sub-1', name: 'Math', active: true },
+          { id: 'sub-2', name: 'History', active: false },
+        ],
+        sessions: sampleInput.sessions,
+        payments: sampleInput.payments,
+        monthResults: [],
+      },
+    };
+
+    const result = parseAndValidateBackup(JSON.stringify(v1Backup));
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.payload.schemaVersion).toBe(2);
+      expect(result.payload.data.grades).toEqual([
+        {
+          id: 'grade-11',
+          nameAm: 'ክፍል 11',
+          nameEn: 'Grade 11',
+          sortOrder: 1,
+          active: true,
+        },
+      ]);
+      expect(result.payload.data.studentGrades).toEqual([
+        {
+          id: 'sg-1',
+          studentId: 'stu-1',
+          gradeId: 'grade-11',
+          fromDate: '2026-01-01',
+        },
+      ]);
+      expect(result.payload.data.gradePrices).toEqual([
+        {
+          id: 'gp-1',
+          gradeId: 'grade-11',
+          fromDate: '2026-01-01',
+          pricePerHour: 47500,
+        },
+      ]);
+      expect(result.payload.data.subjects).toEqual([
+        { id: 'sub-1', nameAm: 'ማትስ', nameEn: 'Math', active: true },
+        { id: 'sub-2', nameAm: 'History', nameEn: 'History', active: false },
+      ]);
+    }
+  });
+
+  it('rejects wrong appId, unsupported schemaVersion, bad JSON, or malformed records', () => {
     expect(parseAndValidateBackup('not json').ok).toBe(false);
     expect(
-      parseAndValidateBackup(JSON.stringify({ appId: 'other', schemaVersion: 1 }))
+      parseAndValidateBackup(JSON.stringify({ appId: 'other', schemaVersion: 2 }))
         .ok,
     ).toBe(false);
+    expect(
+      parseAndValidateBackup(
+        JSON.stringify({ appId: BACKUP_APP_ID, schemaVersion: 99 }),
+      ).ok,
+    ).toBe(false);
+
     const badPayload = createBackupPayload(sampleInput);
     // @ts-expect-error testing invalid record shape
     badPayload.data.sessions[0].hours = 'two';

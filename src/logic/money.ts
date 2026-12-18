@@ -19,13 +19,13 @@ export interface MoneyStudent {
 export interface MoneyStudentGrade {
   id: string;
   studentId: string;
-  grade: number;
+  gradeId: string;
   fromDate: string; // YYYY-MM-DD
 }
 
 export interface MoneyGradePrice {
   id: string;
-  grade: number;
+  gradeId: string;
   fromDate: string; // YYYY-MM-DD
   pricePerHour: number; // whole santim
 }
@@ -109,7 +109,7 @@ export function getGradeOnDate(
   studentGrades: readonly MoneyStudentGrade[],
   studentId: string,
   date: string,
-): number | null {
+): string | null {
   const matching = studentGrades
     .filter((row) => row.studentId === studentId && row.fromDate <= date)
     .sort((a, b) => a.fromDate.localeCompare(b.fromDate) || a.id.localeCompare(b.id));
@@ -118,16 +118,16 @@ export function getGradeOnDate(
     return null;
   }
 
-  return matching[matching.length - 1].grade;
+  return matching[matching.length - 1].gradeId;
 }
 
 export function getGradePriceOnDate(
   gradePrices: readonly MoneyGradePrice[],
-  grade: number,
+  gradeId: string,
   date: string,
 ): number | null {
   const matching = gradePrices
-    .filter((row) => row.grade === grade && row.fromDate <= date)
+    .filter((row) => row.gradeId === gradeId && row.fromDate <= date)
     .sort((a, b) => a.fromDate.localeCompare(b.fromDate) || a.id.localeCompare(b.id));
 
   if (matching.length === 0) {
@@ -149,12 +149,12 @@ export function resolveSessionPrice(params: {
     return student.priceOverride;
   }
 
-  const grade = getGradeOnDate(studentGrades, student.id, date);
-  if (grade == null) {
+  const gradeId = getGradeOnDate(studentGrades, student.id, date);
+  if (gradeId == null) {
     return null;
   }
 
-  return getGradePriceOnDate(gradePrices, grade, date);
+  return getGradePriceOnDate(gradePrices, gradeId, date);
 }
 
 function compareCreatedAt(a: string | number, b: string | number): number {

@@ -29,23 +29,32 @@ export interface Student {
   active: boolean;
 }
 
+export interface Grade {
+  id: string;
+  nameAm: string;
+  nameEn?: string;
+  sortOrder: number;
+  active: boolean;
+}
+
 export interface StudentGrade {
   id: string;
   studentId: string;
-  grade: number;
+  gradeId: string;
   fromDate: string; // YYYY-MM-DD
 }
 
 export interface GradePrice {
   id: string;
-  grade: number;
+  gradeId: string;
   fromDate: string; // YYYY-MM-DD
   pricePerHour: number; // whole santim
 }
 
 export interface Subject {
   id: string;
-  name: string;
+  nameAm: string;
+  nameEn?: string;
   active: boolean;
 }
 

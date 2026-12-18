@@ -10,9 +10,10 @@ import {
   exportBackupFile,
   restoreBackupInTransaction,
 } from './db/backupDb';
-import { loadDemoData } from './db/seed';
+import { ensureSeedGradesAndSubjects, loadDemoData } from './db/seed';
 import type {
   Family,
+  Grade,
   GradePrice,
   MonthResult,
   Payment,
@@ -35,6 +36,13 @@ import {
   resolveSessionPrice,
 } from './logic/money';
 import { shouldLockAfterBackground } from './logic/security';
+import {
+  INITIAL_PRICE_FROM_DATE,
+  buildGradePriceSave,
+  buildStudentGradeChange,
+  canDeleteGrade,
+  reorderGrades,
+} from './logic/settingsRules';
 import {
   getMissingMonthResults,
   sumHoursInPeriod,
@@ -59,6 +67,7 @@ type ModalScreen =
 interface LoadedData {
   families: Family[];
   students: Student[];
+  grades: Grade[];
   studentGrades: StudentGrade[];
   gradePrices: GradePrice[];
   subjects: Subject[];
@@ -130,6 +139,7 @@ export default function App() {
   const [data, setData] = useState<LoadedData>({
     families: [],
     students: [],
+    grades: [],
     studentGrades: [],
     gradePrices: [],
     subjects: [],
@@ -158,6 +168,7 @@ export default function App() {
     const [
       families,
       students,
+      grades,
       studentGrades,
       gradePrices,
       subjects,
@@ -168,6 +179,7 @@ export default function App() {
     ] = await Promise.all([
       db.families.toArray(),
       db.students.toArray(),
+      db.grades.toArray(),
       db.studentGrades.toArray(),
       db.gradePrices.toArray(),
       db.subjects.toArray(),
@@ -179,6 +191,7 @@ export default function App() {
     setData({
       families,
       students,
+      grades,
       studentGrades,
       gradePrices,
       subjects,
@@ -194,6 +207,7 @@ export default function App() {
     async function init() {
       await requestPersistentStorage();
       const s = await ensureDefaultSettings();
+      await ensureSeedGradesAndSubjects();
       await refreshData();
       if (active) {
         if (!s.pinHash) {
@@ -224,7 +238,12 @@ export default function App() {
 
   async function handleSaveSession(session: Session) {
     const isEdit = modal.type === 'log_session' && modal.session != null;
+    const isFirstSessionForStudent =
+      !isEdit && !data.sessions.some((s) => s.studentId === session.studentId);
     await db.sessions.put(session);
+    if (isFirstSessionForStudent) {
+      await db.students.update(session.studentId, { monthStart: session.date });
+    }
     await refreshData();
     setModal({ type: 'none' });
     if (!isEdit) {
@@ -289,7 +308,7 @@ export default function App() {
       await refreshData();
 
       const subjectName =
-        data.subjects.find((s) => s.id === lastSession.subjectId)?.name ?? '';
+        data.subjects.find((s) => s.id === lastSession.subjectId)?.nameAm ?? '';
 
       if (undoTimerRef.current != null) {
         window.clearTimeout(undoTimerRef.current);
@@ -351,16 +370,28 @@ export default function App() {
 
   async function handleSaveStudent(
     student: Student,
-    initialGrade?: { grade: number; fromDate: string },
+    gradeSelection?:
+      | { mode: 'new'; gradeId: string }
+      | { mode: 'change'; gradeId: string },
   ) {
     await db.students.put(student);
-    if (initialGrade) {
+    if (gradeSelection?.mode === 'new') {
       await db.studentGrades.put({
         id: crypto.randomUUID(),
         studentId: student.id,
-        grade: initialGrade.grade,
-        fromDate: initialGrade.fromDate,
+        gradeId: gradeSelection.gradeId,
+        fromDate: INITIAL_PRICE_FROM_DATE,
       });
+    } else if (gradeSelection?.mode === 'change') {
+      const today = getTodayGregorian();
+      const row = buildStudentGradeChange({
+        studentId: student.id,
+        gradeId: gradeSelection.gradeId,
+        existingStudentGrades: data.studentGrades,
+        todayGregorian: today,
+        createId: () => crypto.randomUUID(),
+      });
+      await db.studentGrades.put(row);
     }
     await refreshData();
   }
@@ -370,32 +401,90 @@ export default function App() {
     await refreshData();
   }
 
-  async function handleAddStudentGrade(grade: StudentGrade) {
-    await db.studentGrades.put(grade);
+  async function handleAddGrade(input: {
+    nameAm: string;
+    nameEn?: string;
+    initialPriceSantim?: number;
+  }) {
+    const maxOrder = data.grades.reduce((m, g) => Math.max(m, g.sortOrder), 0);
+    const gradeId = crypto.randomUUID();
+    await db.grades.put({
+      id: gradeId,
+      nameAm: input.nameAm,
+      nameEn: input.nameEn,
+      sortOrder: maxOrder + 1,
+      active: true,
+    });
+    if (input.initialPriceSantim != null && input.initialPriceSantim > 0) {
+      await db.gradePrices.put({
+        id: crypto.randomUUID(),
+        gradeId,
+        fromDate: INITIAL_PRICE_FROM_DATE,
+        pricePerHour: input.initialPriceSantim,
+      });
+    }
     await refreshData();
   }
 
-  async function handleAddGradePrice(price: GradePrice) {
-    await db.gradePrices.put(price);
+  async function handleRenameGrade(
+    gradeId: string,
+    nameAm: string,
+    nameEn?: string,
+  ) {
+    await db.grades.update(gradeId, { nameAm, nameEn });
     await refreshData();
   }
 
-  async function handleDeleteGradePrice(priceId: string) {
-    await db.gradePrices.delete(priceId);
+  async function handleReorderGrade(gradeId: string, direction: 'up' | 'down') {
+    const updated = reorderGrades(data.grades, gradeId, direction);
+    await db.grades.bulkPut(updated);
     await refreshData();
   }
 
-  async function handleAddSubject(name: string) {
+  async function handleToggleGradeActive(gradeId: string, active: boolean) {
+    await db.grades.update(gradeId, { active });
+    await refreshData();
+  }
+
+  async function handleDeleteGrade(gradeId: string) {
+    if (
+      !canDeleteGrade(gradeId, data.studentGrades, data.sessions, data.gradePrices)
+    ) {
+      return;
+    }
+    await db.grades.delete(gradeId);
+    await refreshData();
+  }
+
+  async function handleSetGradePrice(gradeId: string, pricePerHourSantim: number) {
+    const today = getTodayGregorian();
+    const row = buildGradePriceSave({
+      gradeId,
+      pricePerHourSantim,
+      existingGradePrices: data.gradePrices,
+      todayGregorian: today,
+      createId: () => crypto.randomUUID(),
+    });
+    await db.gradePrices.put(row);
+    await refreshData();
+  }
+
+  async function handleAddSubject(nameAm: string, nameEn?: string) {
     await db.subjects.put({
       id: crypto.randomUUID(),
-      name,
+      nameAm,
+      nameEn,
       active: true,
     });
     await refreshData();
   }
 
-  async function handleRenameSubject(subjectId: string, name: string) {
-    await db.subjects.update(subjectId, { name });
+  async function handleRenameSubject(
+    subjectId: string,
+    nameAm: string,
+    nameEn?: string,
+  ) {
+    await db.subjects.update(subjectId, { nameAm, nameEn });
     await refreshData();
   }
 
@@ -509,6 +598,7 @@ export default function App() {
 
   async function handleEraseAllData() {
     await eraseAllData();
+    await ensureSeedGradesAndSubjects();
     await refreshData();
     setModal({ type: 'none' });
     setTab('home');
@@ -660,14 +750,19 @@ export default function App() {
           />
         ) : tab === 'settings' ? (
           <SettingsScreen
+            grades={data.grades}
             gradePrices={data.gradePrices}
             studentGrades={data.studentGrades}
             sessions={data.sessions}
             subjects={data.subjects}
             settings={data.settings}
             seeding={seeding}
-            onAddGradePrice={handleAddGradePrice}
-            onDeleteGradePrice={handleDeleteGradePrice}
+            onAddGrade={handleAddGrade}
+            onRenameGrade={handleRenameGrade}
+            onReorderGrade={handleReorderGrade}
+            onToggleGradeActive={handleToggleGradeActive}
+            onDeleteGrade={handleDeleteGrade}
+            onSetGradePrice={handleSetGradePrice}
             onAddSubject={handleAddSubject}
             onRenameSubject={handleRenameSubject}
             onToggleSubjectActive={handleToggleSubjectActive}
@@ -682,6 +777,7 @@ export default function App() {
           <PeopleScreen
             families={data.families}
             students={data.students}
+            grades={data.grades}
             studentGrades={data.studentGrades}
             sessions={data.sessions}
             settings={data.settings}
@@ -689,7 +785,6 @@ export default function App() {
             onToggleFamilyActive={handleToggleFamilyActive}
             onSaveStudent={handleSaveStudent}
             onToggleStudentActive={handleToggleStudentActive}
-            onAddStudentGrade={handleAddStudentGrade}
           />
         )}
       </main>

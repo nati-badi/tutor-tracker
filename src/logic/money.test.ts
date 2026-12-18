@@ -187,15 +187,15 @@ describe('credit and advance payments', () => {
 
 describe('price resolution', () => {
   const gradePrices: MoneyGradePrice[] = [
-    { id: 'gp1', grade: 10, fromDate: '2026-01-01', pricePerHour: 45000 },
-    { id: 'gp2', grade: 11, fromDate: '2026-01-01', pricePerHour: 47500 },
-    { id: 'gp3', grade: 11, fromDate: '2026-12-14', pricePerHour: 50000 },
+    { id: 'gp1', gradeId: 'grade-10', fromDate: '2000-01-01', pricePerHour: 45000 },
+    { id: 'gp2', gradeId: 'grade-11', fromDate: '2000-01-01', pricePerHour: 47500 },
+    { id: 'gp3', gradeId: 'grade-11', fromDate: '2026-12-14', pricePerHour: 50000 },
   ];
 
   const studentGrades: MoneyStudentGrade[] = [
-    { id: 'sg1', studentId: 'student-a', grade: 11, fromDate: '2026-01-01' },
-    { id: 'sg2', studentId: 'student-b', grade: 10, fromDate: '2026-01-01' },
-    { id: 'sg3', studentId: 'student-b', grade: 11, fromDate: '2026-12-10' },
+    { id: 'sg1', studentId: 'student-a', gradeId: 'grade-11', fromDate: '2000-01-01' },
+    { id: 'sg2', studentId: 'student-b', gradeId: 'grade-10', fromDate: '2000-01-01' },
+    { id: 'sg3', studentId: 'student-b', gradeId: 'grade-11', fromDate: '2026-12-10' },
   ];
 
   it('uses grade price effective on the session date', () => {

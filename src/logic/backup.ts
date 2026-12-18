@@ -1,5 +1,6 @@
 import type {
   Family,
+  Grade,
   GradePrice,
   MonthResult,
   Payment,
@@ -10,9 +11,15 @@ import type {
   Subject,
 } from '../db/types';
 import { addDays, gregorianToUnixDays } from './dates';
+import {
+  migrateV1DataToV2,
+  type LegacyV1GradePrice,
+  type LegacyV1StudentGrade,
+  type LegacyV1Subject,
+} from './migration';
 
 export const BACKUP_APP_ID = 'tutor-tracker';
-export const BACKUP_SCHEMA_VERSION = 1;
+export const BACKUP_SCHEMA_VERSION = 2;
 
 export type BackupSettings = Pick<
   Settings,
@@ -27,6 +34,7 @@ export type BackupSettings = Pick<
 export interface BackupData {
   families: Family[];
   students: Student[];
+  grades: Grade[];
   studentGrades: StudentGrade[];
   gradePrices: GradePrice[];
   subjects: Subject[];
@@ -59,6 +67,7 @@ export function createBackupPayload(
   input: {
     families: Family[];
     students: Student[];
+    grades: Grade[];
     studentGrades: StudentGrade[];
     gradePrices: GradePrice[];
     subjects: Subject[];
@@ -76,6 +85,7 @@ export function createBackupPayload(
     data: {
       families: input.families,
       students: input.students,
+      grades: input.grades,
       studentGrades: input.studentGrades,
       gradePrices: input.gradePrices,
       subjects: input.subjects,
@@ -102,6 +112,10 @@ function isNonEmptyString(v: unknown): v is string {
   return typeof v === 'string' && v.length > 0;
 }
 
+function isOptionalString(v: unknown): boolean {
+  return v === undefined || typeof v === 'string';
+}
+
 function isNumber(v: unknown): v is number {
   return typeof v === 'number' && Number.isFinite(v);
 }
@@ -112,6 +126,82 @@ function isBoolean(v: unknown): v is boolean {
 
 function isValidDueRule(v: unknown): boolean {
   return v === 'all' || v === 'any' || v === 'familyHours';
+}
+
+function validateCommonTables(d: Record<string, unknown>): string | null {
+  for (const f of d.families as unknown[]) {
+    if (
+      !isObject(f) ||
+      !isNonEmptyString(f.id) ||
+      !isNonEmptyString(f.name) ||
+      typeof f.parentPhone !== 'string' ||
+      !isValidDueRule(f.dueRule) ||
+      !isBoolean(f.active)
+    ) {
+      return 'Invalid family record in backup';
+    }
+  }
+
+  for (const s of d.students as unknown[]) {
+    if (
+      !isObject(s) ||
+      !isNonEmptyString(s.id) ||
+      !isNonEmptyString(s.familyId) ||
+      !isNonEmptyString(s.name) ||
+      !isNonEmptyString(s.monthStart) ||
+      !isNumber(s.cycleHours) ||
+      !isNumber(s.monthDays) ||
+      !isNumber(s.expectedHours) ||
+      !isBoolean(s.active)
+    ) {
+      return 'Invalid student record in backup';
+    }
+  }
+
+  for (const ses of d.sessions as unknown[]) {
+    if (
+      !isObject(ses) ||
+      !isNonEmptyString(ses.id) ||
+      !isNonEmptyString(ses.studentId) ||
+      !isNonEmptyString(ses.date) ||
+      !isNonEmptyString(ses.subjectId) ||
+      !isNumber(ses.hours) ||
+      !isNumber(ses.pricePerHour) ||
+      !isNonEmptyString(ses.createdAt)
+    ) {
+      return 'Invalid session record in backup';
+    }
+  }
+
+  for (const pay of d.payments as unknown[]) {
+    if (
+      !isObject(pay) ||
+      !isNonEmptyString(pay.id) ||
+      !isNonEmptyString(pay.familyId) ||
+      !isNonEmptyString(pay.date) ||
+      !isNumber(pay.amount) ||
+      !isNonEmptyString(pay.createdAt)
+    ) {
+      return 'Invalid payment record in backup';
+    }
+  }
+
+  for (const mr of d.monthResults as unknown[]) {
+    if (
+      !isObject(mr) ||
+      !isNonEmptyString(mr.id) ||
+      !isNonEmptyString(mr.studentId) ||
+      !isNonEmptyString(mr.monthStart) ||
+      !isNonEmptyString(mr.monthEnd) ||
+      !isNumber(mr.expectedHours) ||
+      !isNumber(mr.doneHours) ||
+      !isBoolean(mr.dismissed)
+    ) {
+      return 'Invalid monthResult record in backup';
+    }
+  }
+
+  return null;
 }
 
 export function parseAndValidateBackup(
@@ -134,10 +224,11 @@ export function parseAndValidateBackup(
     return { ok: false, error: 'This file is not a Tutor Tracker backup' };
   }
 
-  if (parsed.schemaVersion !== BACKUP_SCHEMA_VERSION) {
+  const version = parsed.schemaVersion;
+  if (version !== 1 && version !== BACKUP_SCHEMA_VERSION) {
     return {
       ok: false,
-      error: `Unsupported backup version: ${String(parsed.schemaVersion)}`,
+      error: `Unsupported backup version: ${String(version)}`,
     };
   }
 
@@ -150,7 +241,7 @@ export function parseAndValidateBackup(
   }
 
   const d = parsed.data;
-  const requiredArrays = [
+  const commonArrays = [
     'families',
     'students',
     'studentGrades',
@@ -161,38 +252,105 @@ export function parseAndValidateBackup(
     'monthResults',
   ] as const;
 
-  for (const key of requiredArrays) {
+  for (const key of commonArrays) {
     if (!Array.isArray(d[key])) {
       return { ok: false, error: `Missing or invalid "${key}" list` };
     }
   }
 
-  for (const f of d.families as unknown[]) {
-    if (
-      !isObject(f) ||
-      !isNonEmptyString(f.id) ||
-      !isNonEmptyString(f.name) ||
-      typeof f.parentPhone !== 'string' ||
-      !isValidDueRule(f.dueRule) ||
-      !isBoolean(f.active)
-    ) {
-      return { ok: false, error: 'Invalid family record in backup' };
-    }
+  const commonError = validateCommonTables(d);
+  if (commonError) {
+    return { ok: false, error: commonError };
   }
 
-  for (const s of d.students as unknown[]) {
+  if (version === 1) {
+    for (const sg of d.studentGrades as unknown[]) {
+      if (
+        !isObject(sg) ||
+        !isNonEmptyString(sg.id) ||
+        !isNonEmptyString(sg.studentId) ||
+        !isNumber(sg.grade) ||
+        !isNonEmptyString(sg.fromDate)
+      ) {
+        return { ok: false, error: 'Invalid studentGrade record in backup' };
+      }
+    }
+
+    for (const gp of d.gradePrices as unknown[]) {
+      if (
+        !isObject(gp) ||
+        !isNonEmptyString(gp.id) ||
+        !isNumber(gp.grade) ||
+        !isNonEmptyString(gp.fromDate) ||
+        !isNumber(gp.pricePerHour)
+      ) {
+        return { ok: false, error: 'Invalid gradePrice record in backup' };
+      }
+    }
+
+    for (const sub of d.subjects as unknown[]) {
+      if (
+        !isObject(sub) ||
+        !isNonEmptyString(sub.id) ||
+        !isNonEmptyString(sub.name) ||
+        !isBoolean(sub.active)
+      ) {
+        return { ok: false, error: 'Invalid subject record in backup' };
+      }
+    }
+
+    const migrated = migrateV1DataToV2({
+      studentGrades: d.studentGrades as LegacyV1StudentGrade[],
+      gradePrices: d.gradePrices as LegacyV1GradePrice[],
+      subjects: d.subjects as LegacyV1Subject[],
+    });
+
+    const payload: BackupPayload = {
+      appId: BACKUP_APP_ID,
+      schemaVersion: BACKUP_SCHEMA_VERSION,
+      exportedAt: parsed.exportedAt,
+      data: {
+        families: d.families as Family[],
+        students: d.students as Student[],
+        grades: migrated.grades,
+        studentGrades: migrated.studentGrades,
+        gradePrices: migrated.gradePrices,
+        subjects: migrated.subjects,
+        sessions: d.sessions as Session[],
+        payments: d.payments as Payment[],
+        monthResults: d.monthResults as MonthResult[],
+        settings: d.settings as BackupSettings | undefined,
+      },
+    };
+
+    return {
+      ok: true,
+      payload,
+      summary: {
+        families: payload.data.families.length,
+        students: payload.data.students.length,
+        sessions: payload.data.sessions.length,
+        payments: payload.data.payments.length,
+        exportedAt: payload.exportedAt,
+      },
+    };
+  }
+
+  // schemaVersion === 2
+  if (!Array.isArray(d.grades)) {
+    return { ok: false, error: 'Missing or invalid "grades" list' };
+  }
+
+  for (const g of d.grades as unknown[]) {
     if (
-      !isObject(s) ||
-      !isNonEmptyString(s.id) ||
-      !isNonEmptyString(s.familyId) ||
-      !isNonEmptyString(s.name) ||
-      !isNonEmptyString(s.monthStart) ||
-      !isNumber(s.cycleHours) ||
-      !isNumber(s.monthDays) ||
-      !isNumber(s.expectedHours) ||
-      !isBoolean(s.active)
+      !isObject(g) ||
+      !isNonEmptyString(g.id) ||
+      !isNonEmptyString(g.nameAm) ||
+      !isOptionalString(g.nameEn) ||
+      !isNumber(g.sortOrder) ||
+      !isBoolean(g.active)
     ) {
-      return { ok: false, error: 'Invalid student record in backup' };
+      return { ok: false, error: 'Invalid grade record in backup' };
     }
   }
 
@@ -201,7 +359,7 @@ export function parseAndValidateBackup(
       !isObject(sg) ||
       !isNonEmptyString(sg.id) ||
       !isNonEmptyString(sg.studentId) ||
-      !isNumber(sg.grade) ||
+      !isNonEmptyString(sg.gradeId) ||
       !isNonEmptyString(sg.fromDate)
     ) {
       return { ok: false, error: 'Invalid studentGrade record in backup' };
@@ -212,7 +370,7 @@ export function parseAndValidateBackup(
     if (
       !isObject(gp) ||
       !isNonEmptyString(gp.id) ||
-      !isNumber(gp.grade) ||
+      !isNonEmptyString(gp.gradeId) ||
       !isNonEmptyString(gp.fromDate) ||
       !isNumber(gp.pricePerHour)
     ) {
@@ -224,53 +382,11 @@ export function parseAndValidateBackup(
     if (
       !isObject(sub) ||
       !isNonEmptyString(sub.id) ||
-      !isNonEmptyString(sub.name) ||
+      !isNonEmptyString(sub.nameAm) ||
+      !isOptionalString(sub.nameEn) ||
       !isBoolean(sub.active)
     ) {
       return { ok: false, error: 'Invalid subject record in backup' };
-    }
-  }
-
-  for (const ses of d.sessions as unknown[]) {
-    if (
-      !isObject(ses) ||
-      !isNonEmptyString(ses.id) ||
-      !isNonEmptyString(ses.studentId) ||
-      !isNonEmptyString(ses.date) ||
-      !isNonEmptyString(ses.subjectId) ||
-      !isNumber(ses.hours) ||
-      !isNumber(ses.pricePerHour) ||
-      !isNonEmptyString(ses.createdAt)
-    ) {
-      return { ok: false, error: 'Invalid session record in backup' };
-    }
-  }
-
-  for (const pay of d.payments as unknown[]) {
-    if (
-      !isObject(pay) ||
-      !isNonEmptyString(pay.id) ||
-      !isNonEmptyString(pay.familyId) ||
-      !isNonEmptyString(pay.date) ||
-      !isNumber(pay.amount) ||
-      !isNonEmptyString(pay.createdAt)
-    ) {
-      return { ok: false, error: 'Invalid payment record in backup' };
-    }
-  }
-
-  for (const mr of d.monthResults as unknown[]) {
-    if (
-      !isObject(mr) ||
-      !isNonEmptyString(mr.id) ||
-      !isNonEmptyString(mr.studentId) ||
-      !isNonEmptyString(mr.monthStart) ||
-      !isNonEmptyString(mr.monthEnd) ||
-      !isNumber(mr.expectedHours) ||
-      !isNumber(mr.doneHours) ||
-      !isBoolean(mr.dismissed)
-    ) {
-      return { ok: false, error: 'Invalid monthResult record in backup' };
     }
   }
 
