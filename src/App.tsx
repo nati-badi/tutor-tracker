@@ -681,9 +681,11 @@ export default function App() {
         {/* Minimal Top Header */}
         <header className="px-4 pt-5 pb-2">
           <div className="max-w-lg mx-auto flex items-center justify-between gap-3">
-            <h1 className="text-[22px] font-bold tracking-tight text-primary dark:text-foreground leading-tight">
-              {t('app.name')}
-            </h1>
+            <img
+              src="/icon.svg"
+              alt={t('app.name')}
+              className="w-10 h-10 rounded-[14px] shadow-xs shrink-0"
+            />
             {modal.type === 'none' && tab === 'home' && data.families.length > 0 && (
               <Button
                 type="button"
