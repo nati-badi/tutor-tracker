@@ -3,15 +3,22 @@ import { RestoreBackupModal } from '../components/RestoreBackupModal';
 import type {
   Grade,
   GradePrice,
+  Language,
   Session,
   Settings,
   StudentGrade,
   Subject,
   ThemeMode,
 } from '../db/types';
+import { getLocalizedName, useI18n } from '../i18n';
 import type { BackupPayload } from '../logic/backup';
 import { formatEthiopianDate, getTodayGregorian } from '../logic/dates';
-import { birrToSantim, formatBirr, santimToBirr, type DueRule } from '../logic/money';
+import {
+  birrToSantim,
+  formatBirr,
+  santimToBirr,
+  type DueRule,
+} from '../logic/money';
 import {
   SECURITY_QUESTIONS,
   generateSalt,
@@ -81,6 +88,7 @@ export function SettingsScreen({
   onEraseAllData,
   onLockNow,
 }: SettingsScreenProps) {
+  const { lang, t } = useI18n();
   const today = getTodayGregorian();
   const [subScreen, setSubScreen] = useState<SettingsSubScreen>('main');
 
@@ -146,11 +154,11 @@ export function SettingsScreen({
     setBackupStatus(null);
     const result = await onBackupNow();
     if (result === 'shared') {
-      setBackupStatus('ምትኬ ተጋርቷል ✓ / Backup shared');
+      setBackupStatus(t('settings.backupShared'));
     } else if (result === 'downloaded') {
-      setBackupStatus('ምትኬ ወደ ስልኩ ተቀምጧል ✓ / Backup downloaded');
+      setBackupStatus(t('settings.backupDownloaded'));
     } else {
-      setBackupStatus('ምትኬ ተሰርዟል / Backup cancelled');
+      setBackupStatus(t('settings.backupCancelled'));
     }
   }
 
@@ -164,15 +172,15 @@ export function SettingsScreen({
       settings.pinHash,
     );
     if (!validCurrent) {
-      setPinMsg('የአሁኑ ፒን የተሳሳተ ነው / Current PIN is wrong');
+      setPinMsg(t('settings.wrongCurrentPin'));
       return;
     }
     if (!isValidPin(newPin)) {
-      setPinMsg('አዲሱ ፒን 4 አሃዝ መሆን አለበት / New PIN must be 4 digits');
+      setPinMsg(t('settings.pinMustBe4Digits'));
       return;
     }
     if (newPin !== confirmNewPin) {
-      setPinMsg('ሁለቱ አዲስ ፒኖች አይመሳሰሉም / New PINs do not match');
+      setPinMsg(t('settings.pinsDoNotMatch'));
       return;
     }
     const salt = generateSalt();
@@ -182,7 +190,7 @@ export function SettingsScreen({
     setNewPin('');
     setConfirmNewPin('');
     setShowChangePin(false);
-    setPinMsg('ፒን ተቀይሯል ✓ / PIN updated');
+    setPinMsg(t('settings.pinUpdated'));
   }
 
   async function handleChangeQuestionSubmit(e: React.FormEvent) {
@@ -195,17 +203,21 @@ export function SettingsScreen({
       settings.pinHash,
     );
     if (!validCurrent) {
-      setQMsg('ፒንዎ የተሳሳተ ነው / Current PIN is wrong');
+      setQMsg(t('settings.wrongCurrentPin'));
       return;
     }
+    const matchedQuestion =
+      SECURITY_QUESTIONS.find((q) => q.id === qSelectedId) ??
+      SECURITY_QUESTIONS[0];
     const questionText =
       qSelectedId === 'custom'
         ? qCustom.trim()
-        : (SECURITY_QUESTIONS.find((q) => q.id === qSelectedId)?.am ??
-          SECURITY_QUESTIONS[0].am);
+        : lang === 'en'
+          ? matchedQuestion.en
+          : matchedQuestion.am;
     const normalized = normalizeSecurityAnswer(qAnswer);
     if (!questionText || !normalized) {
-      setQMsg('ጥያቄ እና መልስ ያስገቡ / Enter question and answer');
+      setQMsg(t('settings.enterQuestionAndAnswer'));
       return;
     }
     const salt = generateSalt();
@@ -219,7 +231,7 @@ export function SettingsScreen({
     setQAnswer('');
     setQCustom('');
     setShowChangeQuestion(false);
-    setQMsg('የደህንነት ጥያቄ ተቀይሯል ✓ / Security question updated');
+    setQMsg(t('settings.questionUpdated'));
   }
 
   async function handleAddGradeSubmit(e: React.FormEvent) {
@@ -296,20 +308,15 @@ export function SettingsScreen({
     return (
       <div className="space-y-4 pb-24">
         <div className="flex items-center justify-between gap-2">
-          <div>
-            <h2 className="text-[20px] font-bold text-[#1F3A3D] leading-tight">
-              ክፍሎች እና ዋጋዎች
-            </h2>
-            <p className="text-[12px] text-slate-500">
-              Grades &amp; prices (changing a price never changes past sessions)
-            </p>
-          </div>
+          <h2 className="text-[20px] font-bold text-[#1F3A3D] leading-tight">
+            {t('settings.gradesAndPrices')}
+          </h2>
           <button
             type="button"
             onClick={() => setSubScreen('main')}
             className="min-h-[44px] px-3.5 rounded-xl border border-[#D1E5E6] bg-white text-sm font-semibold text-[#1F3A3D] cursor-pointer"
           >
-            ተመለስ · Back
+            {t('common.back')}
           </button>
         </div>
 
@@ -321,12 +328,12 @@ export function SettingsScreen({
               onChange={(e) => setShowHiddenGrades(e.target.checked)}
               className="w-4 h-4 accent-[#1F3A3D]"
             />
-            <span>የተደበቁ አሳይ · Show hidden</span>
+            <span>{t('common.showHidden')}</span>
           </label>
 
           {visibleGrades.length === 0 ? (
             <p className="text-sm text-slate-500 py-2">
-              ምንም ክፍል የለም · No grades yet.
+              {t('settings.noGrades')}
             </p>
           ) : (
             <ul className="space-y-2.5">
@@ -336,9 +343,12 @@ export function SettingsScreen({
                   grade.id,
                   today,
                 );
-                const fullIndex = orderedGrades.findIndex((g) => g.id === grade.id);
+                const fullIndex = orderedGrades.findIndex(
+                  (g) => g.id === grade.id,
+                );
                 const canMoveUp = fullIndex > 0;
-                const canMoveDown = fullIndex >= 0 && fullIndex < orderedGrades.length - 1;
+                const canMoveDown =
+                  fullIndex >= 0 && fullIndex < orderedGrades.length - 1;
                 const deletable = canDeleteGrade(
                   grade.id,
                   studentGrades,
@@ -357,31 +367,25 @@ export function SettingsScreen({
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className="text-[16px] font-bold text-[#1F3A3D] leading-tight">
-                            {grade.nameAm}
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-[16px] font-bold text-[#1F3A3D] leading-tight">
+                          {getLocalizedName(grade, lang)}
+                        </span>
+                        {!grade.active && (
+                          <span className="text-[11px] px-2 py-0.5 rounded-full bg-slate-200 text-slate-700">
+                            {t('common.hidden')}
                           </span>
-                          {!grade.active && (
-                            <span className="text-[11px] px-2 py-0.5 rounded-full bg-slate-200 text-slate-700">
-                              ተደብቋል · Hidden
-                            </span>
-                          )}
-                        </div>
-                        {grade.nameEn && (
-                          <div className="text-[12px] text-slate-500">
-                            {grade.nameEn}
-                          </div>
                         )}
                       </div>
 
                       {currentPrice ? (
                         <span className="px-2.5 py-1 rounded-lg bg-[#FEF3C7] text-[#92400E] text-sm font-bold shrink-0">
-                          {formatBirr(currentPrice.pricePerHour)} ብር/ሰዓት
+                          {formatBirr(currentPrice.pricePerHour)}{' '}
+                          {t('common.birrPerHour')}
                         </span>
                       ) : (
                         <span className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-500 text-xs shrink-0">
-                          ዋጋ የለም · No price
+                          {t('settings.noPrice')}
                         </span>
                       )}
                     </div>
@@ -392,14 +396,14 @@ export function SettingsScreen({
                           type="text"
                           value={renameGradeAm}
                           onChange={(e) => setRenameGradeAm(e.target.value)}
-                          placeholder="የአማርኛ ስም · Amharic name"
+                          placeholder={t('settings.amharicName')}
                           className="w-full min-h-[42px] rounded-lg border border-[#D1E5E6] px-3 text-sm bg-white"
                         />
                         <input
                           type="text"
                           value={renameGradeEn}
                           onChange={(e) => setRenameGradeEn(e.target.value)}
-                          placeholder="የእንግሊዝኛ ስም (አማራጭ) · English hint (optional)"
+                          placeholder={t('settings.englishNameOptional')}
                           className="w-full min-h-[42px] rounded-lg border border-[#D1E5E6] px-3 text-sm bg-white"
                         />
                         <div className="flex gap-2">
@@ -408,14 +412,14 @@ export function SettingsScreen({
                             onClick={() => void handleSaveGradeRename(grade.id)}
                             className="min-h-[40px] px-3.5 rounded-lg bg-[#1F3A3D] text-white text-xs font-semibold cursor-pointer"
                           >
-                            አስቀምጥ · Save
+                            {t('common.save')}
                           </button>
                           <button
                             type="button"
                             onClick={() => setRenamingGradeId(null)}
                             className="min-h-[40px] px-3 rounded-lg border border-[#D1E5E6] bg-white text-xs text-slate-600 cursor-pointer"
                           >
-                            ተው · Cancel
+                            {t('common.cancel')}
                           </button>
                         </div>
                       </div>
@@ -424,7 +428,7 @@ export function SettingsScreen({
                     {isEditingPrice && (
                       <div className="space-y-2 pt-1 border-t border-[#D1E5E6]">
                         <label className="block text-xs font-semibold text-[#1F3A3D]">
-                          አዲስ ዋጋ (ብር/ሰዓት) · New price (Birr/hr)
+                          {t('settings.newPriceLabel')}
                         </label>
                         <div className="flex gap-2">
                           <input
@@ -441,14 +445,14 @@ export function SettingsScreen({
                             onClick={() => void handleSaveGradePrice(grade.id)}
                             className="min-h-[42px] px-3.5 rounded-lg bg-[#1F3A3D] text-white text-xs font-semibold cursor-pointer"
                           >
-                            አስቀምጥ · Save
+                            {t('common.save')}
                           </button>
                           <button
                             type="button"
                             onClick={() => setEditingPriceGradeId(null)}
                             className="min-h-[42px] px-3 rounded-lg border border-[#D1E5E6] bg-white text-xs text-slate-600 cursor-pointer"
                           >
-                            ተው
+                            {t('common.cancel')}
                           </button>
                         </div>
                       </div>
@@ -457,7 +461,7 @@ export function SettingsScreen({
                     {isConfirmingDelete && (
                       <div className="rounded-lg bg-[#FEE2E2] p-2.5 flex items-center justify-between gap-2">
                         <span className="text-xs font-semibold text-[#991B1B]">
-                          ይህን ክፍል ይሰረዝ? / Delete this grade?
+                          {t('settings.confirmDeleteGrade')}
                         </span>
                         <div className="flex gap-1.5">
                           <button
@@ -465,7 +469,7 @@ export function SettingsScreen({
                             onClick={() => setConfirmDeleteGradeId(null)}
                             className="min-h-[34px] px-2.5 rounded bg-white text-xs text-slate-600 cursor-pointer"
                           >
-                            ተው
+                            {t('common.cancel')}
                           </button>
                           <button
                             type="button"
@@ -475,7 +479,7 @@ export function SettingsScreen({
                             }}
                             className="min-h-[34px] px-2.5 rounded bg-[#991B1B] text-white text-xs font-semibold cursor-pointer"
                           >
-                            ሰርዝ · Delete
+                            {t('common.delete')}
                           </button>
                         </div>
                       </div>
@@ -486,7 +490,7 @@ export function SettingsScreen({
                         type="button"
                         disabled={!canMoveUp}
                         onClick={() => void onReorderGrade(grade.id, 'up')}
-                        aria-label="Move grade up"
+                        aria-label={t('settings.moveGradeUp')}
                         className="min-h-[36px] min-w-[36px] px-2 rounded-lg border border-[#D1E5E6] bg-white text-xs font-bold text-[#1F3A3D] disabled:opacity-35 cursor-pointer"
                       >
                         ↑
@@ -495,7 +499,7 @@ export function SettingsScreen({
                         type="button"
                         disabled={!canMoveDown}
                         onClick={() => void onReorderGrade(grade.id, 'down')}
-                        aria-label="Move grade down"
+                        aria-label={t('settings.moveGradeDown')}
                         className="min-h-[36px] min-w-[36px] px-2 rounded-lg border border-[#D1E5E6] bg-white text-xs font-bold text-[#1F3A3D] disabled:opacity-35 cursor-pointer"
                       >
                         ↓
@@ -513,7 +517,7 @@ export function SettingsScreen({
                         }}
                         className="min-h-[36px] px-2.5 rounded-lg bg-[#2C5357] text-white text-xs font-semibold cursor-pointer"
                       >
-                        ዋጋ · Price
+                        {t('settings.price')}
                       </button>
                       <button
                         type="button"
@@ -525,7 +529,7 @@ export function SettingsScreen({
                         }}
                         className="min-h-[36px] px-2.5 rounded-lg border border-[#D1E5E6] bg-white text-xs font-semibold text-[#1F3A3D] cursor-pointer"
                       >
-                        ስም ቀይር · Rename
+                        {t('common.rename')}
                       </button>
                       <button
                         type="button"
@@ -534,7 +538,7 @@ export function SettingsScreen({
                         }
                         className="min-h-[36px] px-2.5 rounded-lg border border-[#D1E5E6] bg-white text-xs text-slate-600 cursor-pointer"
                       >
-                        {grade.active ? 'ደብቅ · Hide' : 'መልስ · Show'}
+                        {grade.active ? t('common.hide') : t('common.show')}
                       </button>
                       {deletable && (
                         <button
@@ -542,7 +546,7 @@ export function SettingsScreen({
                           onClick={() => setConfirmDeleteGradeId(grade.id)}
                           className="min-h-[36px] px-2.5 rounded-lg border border-[#FCA5A5] bg-white text-xs font-semibold text-[#991B1B] cursor-pointer"
                         >
-                          ሰርዝ · Delete
+                          {t('common.delete')}
                         </button>
                       )}
                     </div>
@@ -555,39 +559,38 @@ export function SettingsScreen({
 
         {/* Add grade form */}
         <section className="rounded-2xl bg-white border border-[#D1E5E6] p-4 space-y-3 shadow-sm">
-          <div>
-            <h3 className="text-[17px] font-bold text-[#1F3A3D]">አዲስ ክፍል ጨምር</h3>
-            <p className="text-[12px] text-slate-500">Add a new grade</p>
-          </div>
+          <h3 className="text-[17px] font-bold text-[#1F3A3D]">
+            {t('settings.addNewGrade')}
+          </h3>
           <form onSubmit={handleAddGradeSubmit} className="space-y-3">
             <div>
               <label className="block text-xs font-semibold text-[#1F3A3D]">
-                የአማርኛ ስም · Amharic name
+                {t('settings.amharicName')}
               </label>
               <input
                 type="text"
                 required
                 value={newGradeNameAm}
                 onChange={(e) => setNewGradeNameAm(e.target.value)}
-                placeholder="ለምሳሌ፡ ክፍል 8"
+                placeholder={t('settings.gradeAmPlaceholder')}
                 className="w-full min-h-[46px] rounded-xl border border-[#D1E5E6] px-3 text-base mt-1"
               />
             </div>
             <div>
               <label className="block text-xs font-semibold text-[#1F3A3D]">
-                የእንግሊዝኛ ስም (አማራጭ) · English hint (optional)
+                {t('settings.englishNameOptional')}
               </label>
               <input
                 type="text"
                 value={newGradeNameEn}
                 onChange={(e) => setNewGradeNameEn(e.target.value)}
-                placeholder="e.g. Grade 8"
+                placeholder={t('settings.gradeEnPlaceholder')}
                 className="w-full min-h-[46px] rounded-xl border border-[#D1E5E6] px-3 text-base mt-1"
               />
             </div>
             <div>
               <label className="block text-xs font-semibold text-[#1F3A3D]">
-                የሰዓት ዋጋ (ብር፣ አማራጭ) · Price per hour in Birr (optional)
+                {t('settings.pricePerHourOptional')}
               </label>
               <input
                 type="number"
@@ -601,10 +604,9 @@ export function SettingsScreen({
             </div>
             <button
               type="submit"
-              className="w-full min-h-[48px] rounded-xl bg-[#1F3A3D] text-white px-4 py-2 text-center cursor-pointer"
+              className="w-full min-h-[48px] rounded-xl bg-[#1F3A3D] text-white px-4 py-2 text-center text-[16px] font-semibold cursor-pointer"
             >
-              <span className="block text-[16px] font-semibold">ክፍል ጨምር</span>
-              <span className="block text-[11px] text-[#D1E5E6]">Add grade</span>
+              {t('settings.addGradeButton')}
             </button>
           </form>
         </section>
@@ -617,20 +619,15 @@ export function SettingsScreen({
     return (
       <div className="space-y-4 pb-24">
         <div className="flex items-center justify-between gap-2">
-          <div>
-            <h2 className="text-[20px] font-bold text-[#1F3A3D] leading-tight">
-              የትምህርት ዓይነቶች
-            </h2>
-            <p className="text-[12px] text-slate-500">
-              Subjects (hidden subjects still show on old sessions)
-            </p>
-          </div>
+          <h2 className="text-[20px] font-bold text-[#1F3A3D] leading-tight">
+            {t('settings.subjects')}
+          </h2>
           <button
             type="button"
             onClick={() => setSubScreen('main')}
             className="min-h-[44px] px-3.5 rounded-xl border border-[#D1E5E6] bg-white text-sm font-semibold text-[#1F3A3D] cursor-pointer"
           >
-            ተመለስ · Back
+            {t('common.back')}
           </button>
         </div>
 
@@ -642,7 +639,7 @@ export function SettingsScreen({
               onChange={(e) => setShowHiddenSubjects(e.target.checked)}
               className="w-4 h-4 accent-[#1F3A3D]"
             />
-            <span>የተደበቁ አሳይ · Show hidden</span>
+            <span>{t('common.showHidden')}</span>
           </label>
 
           <ul className="space-y-2">
@@ -661,14 +658,14 @@ export function SettingsScreen({
                         type="text"
                         value={renameSubjectAm}
                         onChange={(e) => setRenameSubjectAm(e.target.value)}
-                        placeholder="የአማርኛ ስም · Amharic name"
+                        placeholder={t('settings.amharicName')}
                         className="w-full min-h-[42px] rounded-lg border border-[#D1E5E6] px-2.5 text-sm bg-white"
                       />
                       <input
                         type="text"
                         value={renameSubjectEn}
                         onChange={(e) => setRenameSubjectEn(e.target.value)}
-                        placeholder="የእንግሊዝኛ ስም (አማራጭ) · English hint (optional)"
+                        placeholder={t('settings.englishNameOptional')}
                         className="w-full min-h-[42px] rounded-lg border border-[#D1E5E6] px-2.5 text-sm bg-white"
                       />
                       <div className="flex gap-2">
@@ -677,34 +674,27 @@ export function SettingsScreen({
                           onClick={() => void handleSaveSubjectRename(subject.id)}
                           className="min-h-[38px] px-3 rounded-lg bg-[#1F3A3D] text-white text-xs font-semibold cursor-pointer"
                         >
-                          አስቀምጥ · Save
+                          {t('common.save')}
                         </button>
                         <button
                           type="button"
                           onClick={() => setRenamingSubjectId(null)}
                           className="min-h-[38px] px-2.5 rounded-lg border border-[#D1E5E6] bg-white text-xs text-slate-600 cursor-pointer"
                         >
-                          ተው · Cancel
+                          {t('common.cancel')}
                         </button>
                       </div>
                     </div>
                   ) : (
                     <div className="flex items-center justify-between gap-2">
-                      <div>
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className="text-[16px] font-semibold text-[#1F3A3D]">
-                            {subject.nameAm}
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-[16px] font-semibold text-[#1F3A3D]">
+                          {getLocalizedName(subject, lang)}
+                        </span>
+                        {!subject.active && (
+                          <span className="text-[11px] px-2 py-0.5 rounded-full bg-slate-200 text-slate-700">
+                            {t('common.hidden')}
                           </span>
-                          {!subject.active && (
-                            <span className="text-[11px] px-2 py-0.5 rounded-full bg-slate-200 text-slate-700">
-                              ተደብቋል · Hidden
-                            </span>
-                          )}
-                        </div>
-                        {subject.nameEn && (
-                          <div className="text-[12px] text-slate-500">
-                            {subject.nameEn}
-                          </div>
                         )}
                       </div>
                       <div className="flex items-center gap-1.5 shrink-0">
@@ -717,16 +707,19 @@ export function SettingsScreen({
                           }}
                           className="min-h-[36px] px-2.5 rounded-lg border border-[#D1E5E6] bg-white text-xs font-semibold text-[#1F3A3D] cursor-pointer"
                         >
-                          ስም ቀይር · Rename
+                          {t('common.rename')}
                         </button>
                         <button
                           type="button"
                           onClick={() =>
-                            void onToggleSubjectActive(subject.id, !subject.active)
+                            void onToggleSubjectActive(
+                              subject.id,
+                              !subject.active,
+                            )
                           }
                           className="min-h-[36px] px-2.5 rounded-lg border border-[#D1E5E6] bg-white text-xs text-slate-600 cursor-pointer"
                         >
-                          {subject.active ? 'ደብቅ · Hide' : 'መልስ · Show'}
+                          {subject.active ? t('common.hide') : t('common.show')}
                         </button>
                       </div>
                     </div>
@@ -738,42 +731,40 @@ export function SettingsScreen({
         </section>
 
         <section className="rounded-2xl bg-white border border-[#D1E5E6] p-4 space-y-3 shadow-sm">
-          <div>
-            <h3 className="text-[17px] font-bold text-[#1F3A3D]">አዲስ ትምህርት ጨምር</h3>
-            <p className="text-[12px] text-slate-500">Add a new subject</p>
-          </div>
+          <h3 className="text-[17px] font-bold text-[#1F3A3D]">
+            {t('settings.addNewSubject')}
+          </h3>
           <form onSubmit={handleSubmitSubject} className="space-y-3">
             <div>
               <label className="block text-xs font-semibold text-[#1F3A3D]">
-                የአማርኛ ስም · Amharic name
+                {t('settings.amharicName')}
               </label>
               <input
                 type="text"
                 required
                 value={newSubjectNameAm}
                 onChange={(e) => setNewSubjectNameAm(e.target.value)}
-                placeholder="ለምሳሌ፡ አማርኛ"
+                placeholder={t('settings.subjectAmPlaceholder')}
                 className="w-full min-h-[46px] rounded-xl border border-[#D1E5E6] px-3 text-base mt-1"
               />
             </div>
             <div>
               <label className="block text-xs font-semibold text-[#1F3A3D]">
-                የእንግሊዝኛ ስም (አማራጭ) · English hint (optional)
+                {t('settings.englishNameOptional')}
               </label>
               <input
                 type="text"
                 value={newSubjectNameEn}
                 onChange={(e) => setNewSubjectNameEn(e.target.value)}
-                placeholder="e.g. Amharic"
+                placeholder={t('settings.subjectEnPlaceholder')}
                 className="w-full min-h-[46px] rounded-xl border border-[#D1E5E6] px-3 text-base mt-1"
               />
             </div>
             <button
               type="submit"
-              className="w-full min-h-[48px] rounded-xl bg-[#2C5357] text-white px-4 py-2 text-center cursor-pointer"
+              className="w-full min-h-[48px] rounded-xl bg-[#2C5357] text-white px-4 py-2 text-center text-[16px] font-semibold cursor-pointer"
             >
-              <span className="block text-[16px] font-semibold">+ ትምህርት ጨምር</span>
-              <span className="block text-[11px] text-[#D1E5E6]">Add subject</span>
+              {t('settings.addSubjectButton')}
             </button>
           </form>
         </section>
@@ -789,10 +780,9 @@ export function SettingsScreen({
     <div className="space-y-5 pb-24">
       {/* 1. Grades & Subjects navigation */}
       <section className="rounded-2xl bg-white border border-[#D1E5E6] p-4 space-y-3 shadow-sm">
-        <div>
-          <h2 className="text-[18px] font-bold text-[#1F3A3D]">ክፍሎች እና ትምህርቶች</h2>
-          <p className="text-[12px] text-slate-500">Grades, prices &amp; subjects</p>
-        </div>
+        <h2 className="text-[18px] font-bold text-[#1F3A3D]">
+          {t('settings.gradesAndSubjects')}
+        </h2>
 
         <button
           type="button"
@@ -801,10 +791,10 @@ export function SettingsScreen({
         >
           <div>
             <div className="text-[17px] font-bold text-[#1F3A3D] leading-tight">
-              ክፍሎች እና ዋጋዎች
+              {t('settings.gradesAndPrices')}
             </div>
             <div className="text-[12px] text-slate-500">
-              Grades &amp; prices ({activeGradesCount})
+              {t('settings.gradesCount', { count: activeGradesCount })}
             </div>
           </div>
           <span className="text-lg font-bold text-[#2C5357]">›</span>
@@ -817,29 +807,62 @@ export function SettingsScreen({
         >
           <div>
             <div className="text-[17px] font-bold text-[#1F3A3D] leading-tight">
-              የትምህርት ዓይነቶች
+              {t('settings.subjects')}
             </div>
             <div className="text-[12px] text-slate-500">
-              Subjects ({activeSubjectsCount})
+              {t('settings.subjectsCount', { count: activeSubjectsCount })}
             </div>
           </div>
           <span className="text-lg font-bold text-[#2C5357]">›</span>
         </button>
       </section>
 
-      {/* 2. Theme */}
+      {/* 2. Language */}
       <section className="rounded-2xl bg-white border border-[#D1E5E6] p-4 space-y-3 shadow-sm">
-        <div>
-          <h2 className="text-[18px] font-bold text-[#1F3A3D]">ገጽታ</h2>
-          <p className="text-[12px] text-slate-500">Theme</p>
+        <h2 className="text-[18px] font-bold text-[#1F3A3D]">
+          {t('settings.language')}
+        </h2>
+        <div className="grid grid-cols-2 gap-2">
+          {(
+            [
+              { id: 'am', label: 'አማርኛ' },
+              { id: 'en', label: 'English' },
+            ] as const satisfies ReadonlyArray<{ id: Language; label: string }>
+          ).map((opt) => {
+            const selected = (settings.language ?? 'am') === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => onUpdateSettings({ language: opt.id })}
+                className={`min-h-[48px] rounded-xl border px-3 py-2 text-center text-[16px] font-semibold cursor-pointer ${
+                  selected
+                    ? 'bg-[#1F3A3D] text-white border-[#1F3A3D]'
+                    : 'bg-white text-[#1E293B] border-[#D1E5E6]'
+                }`}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
         </div>
+      </section>
+
+      {/* 3. Theme */}
+      <section className="rounded-2xl bg-white border border-[#D1E5E6] p-4 space-y-3 shadow-sm">
+        <h2 className="text-[18px] font-bold text-[#1F3A3D]">
+          {t('settings.theme')}
+        </h2>
         <div className="grid grid-cols-3 gap-2">
           {(
             [
-              { id: 'light', am: 'ብርሃን', en: 'Light' },
-              { id: 'dark', am: 'ጨለማ', en: 'Dark' },
-              { id: 'auto', am: 'ራስ-ሰር', en: 'Auto' },
-            ] as const satisfies ReadonlyArray<{ id: ThemeMode; am: string; en: string }>
+              { id: 'light', labelKey: 'settings.themeLight' },
+              { id: 'dark', labelKey: 'settings.themeDark' },
+              { id: 'auto', labelKey: 'settings.themeAuto' },
+            ] as const satisfies ReadonlyArray<{
+              id: ThemeMode;
+              labelKey: 'settings.themeLight' | 'settings.themeDark' | 'settings.themeAuto';
+            }>
           ).map((opt) => {
             const selected = settings.theme === opt.id;
             return (
@@ -847,42 +870,31 @@ export function SettingsScreen({
                 key={opt.id}
                 type="button"
                 onClick={() => onUpdateSettings({ theme: opt.id })}
-                className={`min-h-[48px] rounded-xl border px-2 py-2 text-center cursor-pointer ${
+                className={`min-h-[48px] rounded-xl border px-2 py-2 text-center text-[15px] font-semibold cursor-pointer ${
                   selected
                     ? 'bg-[#1F3A3D] text-white border-[#1F3A3D]'
                     : 'bg-white text-[#1E293B] border-[#D1E5E6]'
                 }`}
               >
-                <span className="block text-[15px] font-semibold">{opt.am}</span>
-                <span
-                  className={`block text-[11px] ${
-                    selected ? 'text-[#D1E5E6]' : 'text-slate-500'
-                  }`}
-                >
-                  {opt.en}
-                </span>
+                {t(opt.labelKey)}
               </button>
             );
           })}
         </div>
       </section>
 
-      {/* 3. Defaults */}
+      {/* 4. Defaults */}
       <section className="rounded-2xl bg-white border border-[#D1E5E6] p-4 space-y-4 shadow-sm">
-        <div>
-          <h2 className="text-[18px] font-bold text-[#1F3A3D]">ነባሪ ቅንብሮች</h2>
-          <p className="text-[12px] text-slate-500">
-            Default settings for new families and students
-          </p>
-        </div>
+        <h2 className="text-[18px] font-bold text-[#1F3A3D]">
+          {t('settings.defaults')}
+        </h2>
 
         <form onSubmit={handleSaveDefaults} className="space-y-3">
           <div className="grid grid-cols-3 gap-2">
             <div>
-              <label className="block text-xs font-semibold text-[#1F3A3D]">
-                የዑደት ሰዓት
+              <label className="block text-xs font-semibold text-[#1F3A3D] mb-1">
+                {t('people.cycleHours')}
               </label>
-              <p className="text-[10px] text-slate-500 mb-1">Cycle hrs</p>
               <input
                 type="number"
                 min="1"
@@ -893,10 +905,9 @@ export function SettingsScreen({
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[#1F3A3D]">
-                የወር ቀናት
+              <label className="block text-xs font-semibold text-[#1F3A3D] mb-1">
+                {t('people.monthDays')}
               </label>
-              <p className="text-[10px] text-slate-500 mb-1">Month days</p>
               <input
                 type="number"
                 min="1"
@@ -906,10 +917,9 @@ export function SettingsScreen({
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[#1F3A3D]">
-                የሚጠበቅ ሰዓት
+              <label className="block text-xs font-semibold text-[#1F3A3D] mb-1">
+                {t('people.expectedHours')}
               </label>
-              <p className="text-[10px] text-slate-500 mb-1">Expected hrs</p>
               <input
                 type="number"
                 min="1"
@@ -924,21 +934,23 @@ export function SettingsScreen({
           <div className="grid grid-cols-2 gap-2">
             <div>
               <label className="block text-xs font-semibold text-[#1F3A3D]">
-                የክፍያ ህግ · Due rule
+                {t('settings.dueRuleLabel')}
               </label>
               <select
                 value={defaultDueRule}
                 onChange={(e) => setDefaultDueRule(e.target.value as DueRule)}
                 className="w-full min-h-[44px] rounded-xl border border-[#D1E5E6] px-2.5 text-sm bg-white mt-1"
               >
-                <option value="all">ሁሉም ሲጨርሱ (All)</option>
-                <option value="any">አንዱ ሲጨርስ (Any)</option>
-                <option value="familyHours">የቤተሰብ ሰዓት (Family hrs)</option>
+                <option value="all">{t('people.dueRuleAllShort')}</option>
+                <option value="any">{t('people.dueRuleAnyShort')}</option>
+                <option value="familyHours">
+                  {t('people.dueRuleFamilyHours')}
+                </option>
               </select>
             </div>
             <div>
               <label className="block text-xs font-semibold text-[#1F3A3D]">
-                የምትኬ ቀናት · Backup days
+                {t('settings.backupDaysLabel')}
               </label>
               <input
                 type="number"
@@ -952,30 +964,24 @@ export function SettingsScreen({
 
           <button
             type="submit"
-            className="w-full min-h-[48px] rounded-xl bg-[#2C5357] text-white px-4 py-2 text-center cursor-pointer"
+            className="w-full min-h-[48px] rounded-xl bg-[#2C5357] text-white px-4 py-2 text-center text-[16px] font-semibold cursor-pointer"
           >
-            <span className="block text-[16px] font-semibold">
-              {defaultsSaved ? 'ተቀምጧል ✓' : 'ነባሪዎችን አስቀምጥ'}
-            </span>
-            <span className="block text-[11px] text-[#D1E5E6]">
-              {defaultsSaved ? 'Saved' : 'Save defaults'}
-            </span>
+            {defaultsSaved ? t('common.saved') : t('settings.saveDefaults')}
           </button>
         </form>
       </section>
 
-      {/* 4. Backup & Restore */}
+      {/* 5. Backup & Restore */}
       <section className="rounded-2xl bg-white border border-[#D1E5E6] p-4 space-y-3 shadow-sm">
-        <div>
-          <h2 className="text-[18px] font-bold text-[#1F3A3D]">ምትኬ እና መመለስ</h2>
-          <p className="text-[12px] text-slate-500">Backup and restore</p>
-        </div>
+        <h2 className="text-[18px] font-bold text-[#1F3A3D]">
+          {t('settings.backupAndRestore')}
+        </h2>
 
         {settings.lastBackupAt && (
           <p className="text-xs text-slate-500">
-            የመጨረሻው ምትኬ · Last backup:{' '}
-            {formatEthiopianDate(settings.lastBackupAt.slice(0, 10))} (
-            {settings.lastBackupAt.slice(0, 10)})
+            {t('settings.lastBackup', {
+              date: formatEthiopianDate(settings.lastBackupAt.slice(0, 10), lang),
+            })}
           </p>
         )}
 
@@ -983,25 +989,17 @@ export function SettingsScreen({
           <button
             type="button"
             onClick={() => void handleBackupClick()}
-            className="min-h-[48px] rounded-xl bg-[#1F3A3D] text-white px-4 py-2.5 text-center cursor-pointer"
+            className="min-h-[48px] rounded-xl bg-[#1F3A3D] text-white px-4 py-2.5 text-center text-[16px] font-semibold cursor-pointer"
           >
-            <span className="block text-[16px] font-semibold leading-tight">
-              አሁን ምትኬ ያዝ
-            </span>
-            <span className="block text-[11px] text-[#D1E5E6]">Back up now</span>
+            {t('home.backupNow')}
           </button>
 
           <button
             type="button"
             onClick={() => setShowRestoreModal(true)}
-            className="min-h-[48px] rounded-xl bg-[#2C5357] text-white px-4 py-2.5 text-center cursor-pointer"
+            className="min-h-[48px] rounded-xl bg-[#2C5357] text-white px-4 py-2.5 text-center text-[16px] font-semibold cursor-pointer"
           >
-            <span className="block text-[16px] font-semibold leading-tight">
-              መረጃ መልስ
-            </span>
-            <span className="block text-[11px] text-[#D1E5E6]">
-              Restore from backup
-            </span>
+            {t('settings.restoreFromBackup')}
           </button>
         </div>
 
@@ -1012,12 +1010,11 @@ export function SettingsScreen({
         )}
       </section>
 
-      {/* 5. PIN & Security */}
+      {/* 6. PIN & Security */}
       <section className="rounded-2xl bg-white border border-[#D1E5E6] p-4 space-y-3 shadow-sm">
-        <div>
-          <h2 className="text-[18px] font-bold text-[#1F3A3D]">ፒን እና ደህንነት</h2>
-          <p className="text-[12px] text-slate-500">PIN lock and security question</p>
-        </div>
+        <h2 className="text-[18px] font-bold text-[#1F3A3D]">
+          {t('settings.pinAndSecurity')}
+        </h2>
 
         <div className="flex flex-wrap gap-2">
           <button
@@ -1028,7 +1025,7 @@ export function SettingsScreen({
             }}
             className="min-h-[44px] px-3.5 rounded-xl border border-[#D1E5E6] text-sm font-semibold text-[#1F3A3D] cursor-pointer"
           >
-            ፒን ቀይር · Change PIN
+            {t('settings.changePin')}
           </button>
           <button
             type="button"
@@ -1038,14 +1035,14 @@ export function SettingsScreen({
             }}
             className="min-h-[44px] px-3.5 rounded-xl border border-[#D1E5E6] text-sm font-semibold text-[#1F3A3D] cursor-pointer"
           >
-            የደህንነት ጥያቄ · Security question
+            {t('settings.securityQuestion')}
           </button>
           <button
             type="button"
             onClick={onLockNow}
             className="min-h-[44px] px-3.5 rounded-xl bg-[#EBF3F3] text-sm font-semibold text-[#1F3A3D] cursor-pointer"
           >
-            አሁን ቆልፍ · Lock now
+            {t('settings.lockNow')}
           </button>
         </div>
 
@@ -1065,7 +1062,7 @@ export function SettingsScreen({
               onChange={(e) =>
                 setCurrentPin(e.target.value.replace(/\D/g, '').slice(0, 4))
               }
-              placeholder="የአሁኑ ፒን · Current PIN"
+              placeholder={t('settings.currentPin')}
               className="w-full min-h-[44px] rounded-xl border border-[#D1E5E6] px-3 text-sm"
             />
             <input
@@ -1076,7 +1073,7 @@ export function SettingsScreen({
               onChange={(e) =>
                 setNewPin(e.target.value.replace(/\D/g, '').slice(0, 4))
               }
-              placeholder="አዲስ ፒን (4 አሃዝ) · New 4-digit PIN"
+              placeholder={t('settings.newPin')}
               className="w-full min-h-[44px] rounded-xl border border-[#D1E5E6] px-3 text-sm"
             />
             <input
@@ -1087,14 +1084,14 @@ export function SettingsScreen({
               onChange={(e) =>
                 setConfirmNewPin(e.target.value.replace(/\D/g, '').slice(0, 4))
               }
-              placeholder="አዲስ ፒን በድጋሚ · Confirm new PIN"
+              placeholder={t('settings.confirmNewPin')}
               className="w-full min-h-[44px] rounded-xl border border-[#D1E5E6] px-3 text-sm"
             />
             <button
               type="submit"
               className="w-full min-h-[44px] rounded-xl bg-[#1F3A3D] text-white text-sm font-semibold cursor-pointer"
             >
-              ፒን አስቀምጥ · Save PIN
+              {t('settings.savePin')}
             </button>
           </form>
         )}
@@ -1115,7 +1112,7 @@ export function SettingsScreen({
               onChange={(e) =>
                 setQCurrentPin(e.target.value.replace(/\D/g, '').slice(0, 4))
               }
-              placeholder="የአሁኑ ፒን · Current PIN"
+              placeholder={t('settings.currentPin')}
               className="w-full min-h-[44px] rounded-xl border border-[#D1E5E6] px-3 text-sm"
             />
             <select
@@ -1125,17 +1122,17 @@ export function SettingsScreen({
             >
               {SECURITY_QUESTIONS.map((q) => (
                 <option key={q.id} value={q.id}>
-                  {q.am} ({q.en})
+                  {lang === 'en' ? q.en : q.am}
                 </option>
               ))}
-              <option value="custom">የራሴን ጥያቄ እጽፋለሁ (Write my own)</option>
+              <option value="custom">{t('settings.writeOwnQuestion')}</option>
             </select>
             {qSelectedId === 'custom' && (
               <input
                 type="text"
                 value={qCustom}
                 onChange={(e) => setQCustom(e.target.value)}
-                placeholder="የራስዎ ጥያቄ · Your custom question"
+                placeholder={t('settings.customQuestion')}
                 className="w-full min-h-[44px] rounded-xl border border-[#D1E5E6] px-3 text-sm"
               />
             )}
@@ -1143,37 +1140,31 @@ export function SettingsScreen({
               type="text"
               value={qAnswer}
               onChange={(e) => setQAnswer(e.target.value)}
-              placeholder="መልስ · Answer"
+              placeholder={t('settings.answer')}
               className="w-full min-h-[44px] rounded-xl border border-[#D1E5E6] px-3 text-sm"
             />
             <button
               type="submit"
               className="w-full min-h-[44px] rounded-xl bg-[#1F3A3D] text-white text-sm font-semibold cursor-pointer"
             >
-              ጥያቄ አስቀምጥ · Save security question
+              {t('settings.saveSecurityQuestion')}
             </button>
           </form>
         )}
       </section>
 
-      {/* 6. Demo Data & Erase */}
+      {/* 7. Demo Data & Erase */}
       <section className="rounded-2xl bg-white border border-[#D1E5E6] p-4 space-y-3 shadow-sm">
-        <div>
-          <h2 className="text-[18px] font-bold text-[#1F3A3D]">የሙከራ መረጃ እና ማጥፋት</h2>
-          <p className="text-[12px] text-slate-500">Demo data &amp; erase</p>
-        </div>
+        <h2 className="text-[18px] font-bold text-[#1F3A3D]">
+          {t('settings.demoAndErase')}
+        </h2>
         <button
           type="button"
           onClick={onLoadDemoData}
           disabled={seeding}
-          className="w-full min-h-[52px] rounded-xl bg-[#1F3A3D] text-white px-4 py-3 text-center active:opacity-90 disabled:opacity-60 cursor-pointer"
+          className="w-full min-h-[52px] rounded-xl bg-[#1F3A3D] text-white px-4 py-3 text-center text-[17px] font-semibold active:opacity-90 disabled:opacity-60 cursor-pointer"
         >
-          <span className="block text-[18px] font-semibold leading-tight">
-            {seeding ? 'በመጫን ላይ...' : 'የሙከራ መረጃ ጫን'}
-          </span>
-          <span className="block text-[12px] text-[#D1E5E6] mt-0.5">
-            {seeding ? 'Loading...' : 'Load demo data'}
-          </span>
+          {seeding ? t('common.loading') : t('common.loadDemoData')}
         </button>
 
         {!confirmErase ? (
@@ -1182,15 +1173,12 @@ export function SettingsScreen({
             onClick={() => setConfirmErase(true)}
             className="w-full min-h-[48px] rounded-xl border border-[#FCA5A5] text-[#991B1B] font-semibold text-sm cursor-pointer"
           >
-            ሁሉንም መረጃ አጥፋ · Erase all data
+            {t('settings.eraseAllData')}
           </button>
         ) : (
           <div className="rounded-xl bg-[#FEE2E2] border border-[#FCA5A5] p-3 space-y-2">
             <p className="text-sm font-semibold text-[#991B1B]">
-              እርግጠኛ ነዎት? ሁሉም መረጃ እና ፒን ይጠፋል።
-              <span className="block text-xs font-normal">
-                Are you sure? All data and your PIN will be erased.
-              </span>
+              {t('settings.confirmEraseWarning')}
             </p>
             <div className="flex gap-2">
               <button
@@ -1198,7 +1186,7 @@ export function SettingsScreen({
                 onClick={() => setConfirmErase(false)}
                 className="flex-1 min-h-[44px] rounded-xl bg-white border border-[#D1E5E6] text-sm font-semibold cursor-pointer"
               >
-                ተወው · Cancel
+                {t('common.cancel')}
               </button>
               <button
                 type="button"
@@ -1208,7 +1196,7 @@ export function SettingsScreen({
                 }}
                 className="flex-1 min-h-[44px] rounded-xl bg-[#991B1B] text-white text-sm font-semibold cursor-pointer"
               >
-                አዎ አጥፋ · Erase
+                {t('settings.confirmEraseButton')}
               </button>
             </div>
           </div>

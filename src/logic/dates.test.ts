@@ -77,4 +77,13 @@ describe('Ethiopian date conversion', () => {
     expect(addDays('2026-11-26', 29)).toBe('2026-12-25');
     expect(addDays('2026-11-26', 30)).toBe('2026-12-26');
   });
+
+  it('formats Ethiopian dates and weekdays in English when requested', () => {
+    expect(formatEthiopianDate('2026-09-11', 'en')).toBe('1 Meskerem 2019');
+    expect(formatEthiopianDate('2026-11-26', 'en')).toBe('17 Hidar 2019');
+    expect(formatEthiopianDate('2026-12-13', 'en')).toBe('4 Tahsas 2019');
+    expect(formatEthiopianDate('2027-09-11', 'en')).toBe('6 Pagume 2019');
+    expect(getEthiopianWeekday('2026-11-26', 'en')).toBe('Thursday');
+    expect(getEthiopianWeekday('2026-12-13', 'en')).toBe('Sunday');
+  });
 });

@@ -4,6 +4,8 @@ export type HomeworkStatus = 'done' | 'partly' | 'not_done';
 
 export type ThemeMode = 'light' | 'dark' | 'auto';
 
+export type Language = 'am' | 'en';
+
 export interface Family {
   id: string;
   name: string;
@@ -91,6 +93,7 @@ export interface Settings {
   securityAnswerHash?: string;
   securityAnswerSalt?: string;
   theme: ThemeMode;
+  language: Language;
   backupEveryDays: number;
   backupReminderDismissedUntil?: string;
   defaultCycleHours: number;

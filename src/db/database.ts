@@ -22,6 +22,7 @@ export const DEFAULT_SETTINGS: Settings = {
   id: 'default',
   failedPinAttempts: 0,
   theme: 'auto',
+  language: 'am',
   backupEveryDays: 7,
   defaultCycleHours: 12,
   defaultMonthDays: 30,
@@ -114,6 +115,11 @@ export async function ensureDefaultSettings(
 ): Promise<Settings> {
   const existing = await database.settings.get('default');
   if (existing) {
+    if (!existing.language) {
+      const updated: Settings = { ...existing, language: 'am' };
+      await database.settings.put(updated);
+      return updated;
+    }
     return existing;
   }
   await database.settings.put({ ...DEFAULT_SETTINGS });

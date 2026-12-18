@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { EthiopianDatePicker } from '../components/EthiopianDatePicker';
 import type { Family, Payment, Session, Student } from '../db/types';
+import { useI18n } from '../i18n';
 import { getTodayGregorian } from '../logic/dates';
 import {
   birrToSantim,
@@ -45,6 +46,7 @@ export function AddPaymentScreen({
   onSave,
   onCancel,
 }: AddPaymentScreenProps) {
+  const { lang, t } = useI18n();
   const isEditing = initialPayment != null;
   const activeFamilies = families.filter(
     (f) => f.active || f.id === initialPayment?.familyId,
@@ -116,7 +118,7 @@ export function AddPaymentScreen({
       };
       await onSave(payment);
     } catch {
-      setError('ክፍያውን ማስቀመጥ አልተቻለም / Could not save payment.');
+      setError(t('addPayment.saveError'));
       setSaving(false);
     }
   }
@@ -124,40 +126,52 @@ export function AddPaymentScreen({
   function renderPreviewText() {
     if (!preview) return null;
 
-    let amText = '';
-    let enText = '';
+    let text = '';
 
-    if (preview.newlyPaidFullCount > 0 && preview.hasPartlyPaidSession && preview.partlyPaidSessionNumber != null) {
-      amText = `${preview.newlyPaidFullCount} ክፍለ ጊዜያትን ሙሉ በሙሉ እና የ${preview.partlyPaidSessionNumber}ኛውን ክፍል ይከፍላል`;
-      enText = `Pays ${preview.newlyPaidFullCount} ${preview.newlyPaidFullCount === 1 ? 'session' : 'sessions'} in full and part of the ${formatOrdinalEn(preview.partlyPaidSessionNumber)}`;
+    if (
+      preview.newlyPaidFullCount > 0 &&
+      preview.hasPartlyPaidSession &&
+      preview.partlyPaidSessionNumber != null
+    ) {
+      text = t('addPayment.previewFullAndPart', {
+        count: preview.newlyPaidFullCount,
+        part:
+          lang === 'en'
+            ? formatOrdinalEn(preview.partlyPaidSessionNumber)
+            : preview.partlyPaidSessionNumber,
+      });
     } else if (preview.newlyPaidFullCount > 0) {
-      amText = `${preview.newlyPaidFullCount} ክፍለ ጊዜያትን ሙሉ በሙሉ ይከፍላል`;
-      enText = `Pays ${preview.newlyPaidFullCount} ${preview.newlyPaidFullCount === 1 ? 'session' : 'sessions'} in full`;
+      text = t('addPayment.previewFull', { count: preview.newlyPaidFullCount });
     } else if (preview.hasPartlyPaidSession) {
-      amText = 'የ1 ክፍለ ጊዜን ክፍል ይከፍላል';
-      enText = 'Pays part of 1 session';
+      text = t('addPayment.previewPart');
     } else if (preview.creditAdded > 0) {
-      amText = `${formatBirr(preview.creditAdded)} ብር ተጨማሪ ቅድመ ክፍያ ይሆናል`;
-      enText = `Adds ${formatBirr(preview.creditAdded)} Birr credit`;
+      text = t('addPayment.previewCreditOnly', {
+        amount: formatBirr(preview.creditAdded),
+      });
     }
 
-    if (preview.creditAdded > 0 && (preview.newlyPaidFullCount > 0 || preview.hasPartlyPaidSession)) {
-      amText += ` (+ ${formatBirr(preview.creditAdded)} ብር ቅድመ ክፍያ)`;
-      enText += ` (+ ${formatBirr(preview.creditAdded)} Birr credit)`;
+    if (
+      preview.creditAdded > 0 &&
+      (preview.newlyPaidFullCount > 0 || preview.hasPartlyPaidSession)
+    ) {
+      text += t('addPayment.previewCreditSuffix', {
+        amount: formatBirr(preview.creditAdded),
+      });
     }
 
     return (
       <div className="rounded-xl bg-[#D1FAE5] text-[#065F46] px-4 py-3 space-y-1">
-        <div className="text-[16px] font-semibold leading-snug">{amText}</div>
-        <div className="text-[12px] opacity-90">{enText}</div>
+        <div className="text-[16px] font-semibold leading-snug">{text}</div>
         <div className="text-[12px] pt-1 border-t border-[#065F46]/15 flex justify-between">
-          <span>ቀሪ ሂሳብ / Balance after:</span>
+          <span>{t('addPayment.balanceAfter')}</span>
           <span className="font-bold">
             {preview.newBalanceOwed > 0
-              ? `${formatBirr(preview.newBalanceOwed)} ብር`
+              ? `${formatBirr(preview.newBalanceOwed)} ${t('common.birr')}`
               : preview.newCredit > 0
-                ? `0 ብር (+${formatBirr(preview.newCredit)} ቅድመ ክፍያ)`
-                : '0 ብር'}
+                ? t('addPayment.zeroWithCredit', {
+                    amount: formatBirr(preview.newCredit),
+                  })
+                : `0 ${t('common.birr')}`}
           </span>
         </div>
       </div>
@@ -167,39 +181,33 @@ export function AddPaymentScreen({
   return (
     <div className="space-y-5 pb-24">
       <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-[20px] font-bold text-[#1F3A3D] leading-tight">
-            {isEditing ? 'ክፍያ አርትዕ' : 'ክፍያ ጨምር'}
-          </h2>
-          <p className="text-[12px] text-slate-500">
-            {isEditing ? 'Edit payment' : 'Add a payment'}
-          </p>
-        </div>
+        <h2 className="text-[20px] font-bold text-[#1F3A3D] leading-tight">
+          {isEditing ? t('addPayment.editTitle') : t('addPayment.title')}
+        </h2>
         <button
           type="button"
           onClick={onCancel}
           className="min-h-[48px] px-4 rounded-xl border border-[#D1E5E6] bg-white text-[#2C5357] font-semibold text-[16px] cursor-pointer"
         >
-          ተመለስ
+          {t('common.back')}
         </button>
       </div>
 
       {activeFamilies.length === 0 ? (
         <div className="rounded-2xl bg-white border border-[#D1E5E6] p-5 text-center space-y-1">
-          <p className="text-[18px] font-semibold text-[#1F3A3D]">ምንም ቤተሰብ የለም</p>
-          <p className="text-[12px] text-slate-500">
-            No active families yet. Load demo data first.
+          <p className="text-[18px] font-semibold text-[#1F3A3D]">
+            {t('addPayment.noFamiliesTitle')}
+          </p>
+          <p className="text-[13px] text-slate-500">
+            {t('addPayment.noFamiliesBody')}
           </p>
         </div>
       ) : (
         <>
           {/* 1. Family */}
           <section className="space-y-2">
-            <div>
-              <div className="text-[18px] font-semibold text-[#1F3A3D] leading-tight">
-                ቤተሰብ
-              </div>
-              <div className="text-[12px] text-slate-500">Family</div>
+            <div className="text-[18px] font-semibold text-[#1F3A3D] leading-tight">
+              {t('addPayment.family')}
             </div>
             <div className="space-y-2">
               {activeFamilies.map((family) => {
@@ -222,9 +230,9 @@ export function AddPaymentScreen({
             </div>
             {currentLedger && (
               <div className="rounded-xl bg-[#FEF3C7] text-[#92400E] px-4 py-2.5 flex items-center justify-between text-sm">
-                <span>የአሁኑ ቀሪ ሂሳብ · Current balance</span>
+                <span>{t('addPayment.currentBalance')}</span>
                 <span className="font-bold text-[16px]">
-                  {formatBirr(currentLedger.balanceOwed)} ብር
+                  {formatBirr(currentLedger.balanceOwed)} {t('common.birr')}
                 </span>
               </div>
             )}
@@ -232,22 +240,16 @@ export function AddPaymentScreen({
 
           {/* 2. Date */}
           <section className="space-y-2">
-            <div>
-              <div className="text-[18px] font-semibold text-[#1F3A3D] leading-tight">
-                ቀን
-              </div>
-              <div className="text-[12px] text-slate-500">Ethiopian date</div>
+            <div className="text-[18px] font-semibold text-[#1F3A3D] leading-tight">
+              {t('addPayment.date')}
             </div>
             <EthiopianDatePicker value={date} onChange={setDate} maxDate={today} />
           </section>
 
           {/* 3. Amount */}
           <section className="space-y-2">
-            <div>
-              <div className="text-[18px] font-semibold text-[#1F3A3D] leading-tight">
-                መጠን (ብር)
-              </div>
-              <div className="text-[12px] text-slate-500">Amount in Birr</div>
+            <div className="text-[18px] font-semibold text-[#1F3A3D] leading-tight">
+              {t('addPayment.amount')}
             </div>
             <input
               type="number"
@@ -267,7 +269,9 @@ export function AddPaymentScreen({
                 }
                 className="min-h-[40px] px-3 rounded-lg bg-white border border-[#D1E5E6] text-xs font-semibold text-[#2C5357] cursor-pointer"
               >
-                ሙሉውን ቀሪ ሂሳብ ሙላ ({formatBirr(currentLedger.balanceOwed)} ብር) · Fill full balance
+                {t('addPayment.fillFullBalance', {
+                  amount: formatBirr(currentLedger.balanceOwed),
+                })}
               </button>
             )}
           </section>
@@ -277,17 +281,14 @@ export function AddPaymentScreen({
 
           {/* Optional note */}
           <section className="space-y-2">
-            <div>
-              <div className="text-[16px] font-semibold text-[#1F3A3D] leading-tight">
-                ማስታወሻ (አማራጭ)
-              </div>
-              <div className="text-[12px] text-slate-500">Optional note</div>
+            <div className="text-[16px] font-semibold text-[#1F3A3D] leading-tight">
+              {t('addPayment.note')}
             </div>
             <input
               type="text"
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              placeholder="ለምሳሌ፡ በባንክ / e.g. Bank transfer"
+              placeholder={t('addPayment.notePlaceholder')}
               className="w-full min-h-[48px] rounded-xl border border-[#D1E5E6] bg-white px-4 text-[16px] text-[#1E293B]"
             />
           </section>
@@ -303,22 +304,13 @@ export function AddPaymentScreen({
             type="button"
             onClick={handleSave}
             disabled={!canSave}
-            className="w-full min-h-[56px] rounded-xl bg-[#1F3A3D] text-white px-4 py-3 text-center active:opacity-90 disabled:opacity-50 cursor-pointer"
+            className="w-full min-h-[56px] rounded-xl bg-[#1F3A3D] text-white px-4 py-3 text-center text-[18px] font-semibold active:opacity-90 disabled:opacity-50 cursor-pointer"
           >
-            <span className="block text-[18px] font-semibold leading-tight">
-              {saving
-                ? 'በማስቀመጥ ላይ...'
-                : isEditing
-                  ? 'ለውጥ አስቀምጥ'
-                  : 'ክፍያ አስቀምጥ'}
-            </span>
-            <span className="block text-[12px] text-[#D1E5E6] mt-0.5">
-              {saving
-                ? 'Saving...'
-                : isEditing
-                  ? 'Save changes'
-                  : 'Save payment'}
-            </span>
+            {saving
+              ? t('common.saving')
+              : isEditing
+                ? t('common.saveChanges')
+                : t('addPayment.savePayment')}
           </button>
         </>
       )}

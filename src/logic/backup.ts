@@ -24,6 +24,7 @@ export const BACKUP_SCHEMA_VERSION = 2;
 export type BackupSettings = Pick<
   Settings,
   | 'theme'
+  | 'language'
   | 'backupEveryDays'
   | 'defaultCycleHours'
   | 'defaultMonthDays'
@@ -94,6 +95,7 @@ export function createBackupPayload(
       monthResults: input.monthResults,
       settings: {
         theme: input.settings.theme,
+        language: input.settings.language ?? 'am',
         backupEveryDays: input.settings.backupEveryDays,
         defaultCycleHours: input.settings.defaultCycleHours,
         defaultMonthDays: input.settings.defaultMonthDays,

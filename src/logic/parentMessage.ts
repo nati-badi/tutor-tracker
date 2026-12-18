@@ -55,8 +55,8 @@ export function buildParentMessage(params: {
     return `ሰላም! የ${family.name} ቤተሰብ የትምህርት ማጠቃለያ፦ ምንም ቀሪ ሂሳብ የለም። እናመሰግናለን!`;
   }
 
-  const fromDate = formatEthiopianDate(owedSessions[0].session.date);
-  const toDate = formatEthiopianDate(today);
+  const fromDate = formatEthiopianDate(owedSessions[0].session.date, 'am');
+  const toDate = formatEthiopianDate(today, 'am');
 
   const earned = owedSessions.reduce((sum, s) => sum + s.earned, 0);
   const paid = owedSessions.reduce((sum, s) => sum + s.paid, 0);

@@ -47,6 +47,7 @@ import {
   getMissingMonthResults,
   sumHoursInPeriod,
 } from './logic/teachingMonth';
+import { getLocalizedName, I18nProvider, translate } from './i18n';
 import { FirstStartScreen } from './components/FirstStartScreen';
 import { ParentMessageModal } from './components/ParentMessageModal';
 import { PinLockScreen } from './components/PinLockScreen';
@@ -307,8 +308,12 @@ export default function App() {
       await db.sessions.add(newSession);
       await refreshData();
 
-      const subjectName =
-        data.subjects.find((s) => s.id === lastSession.subjectId)?.nameAm ?? '';
+      const matchedSubject = data.subjects.find(
+        (s) => s.id === lastSession.subjectId,
+      );
+      const subjectName = matchedSubject
+        ? getLocalizedName(matchedSubject, data.settings.language ?? 'am')
+        : '';
 
       if (undoTimerRef.current != null) {
         window.clearTimeout(undoTimerRef.current);
@@ -614,35 +619,45 @@ export default function App() {
     todayGregorian: getTodayGregorian(),
   });
 
+  const lang = data.settings.language ?? 'am';
+  const t = (
+    key: Parameters<typeof translate>[1],
+    params?: Parameters<typeof translate>[2],
+  ) => translate(lang, key, params);
+
   if (!loading && inFirstStart) {
     return (
-      <FirstStartScreen
-        hasExistingFamilies={data.families.length > 0}
-        onSaveSecuritySetup={handleSaveSecuritySetup}
-        onRestoreBackup={handleRestoreBackup}
-        onFinishToAddFamily={() => {
-          setInFirstStart(false);
-          setUnlocked(true);
-          setTab('people');
-        }}
-        onFinishToHome={() => {
-          setInFirstStart(false);
-          setUnlocked(true);
-          setTab('home');
-        }}
-      />
+      <I18nProvider lang={lang}>
+        <FirstStartScreen
+          hasExistingFamilies={data.families.length > 0}
+          onSaveSecuritySetup={handleSaveSecuritySetup}
+          onRestoreBackup={handleRestoreBackup}
+          onFinishToAddFamily={() => {
+            setInFirstStart(false);
+            setUnlocked(true);
+            setTab('people');
+          }}
+          onFinishToHome={() => {
+            setInFirstStart(false);
+            setUnlocked(true);
+            setTab('home');
+          }}
+        />
+      </I18nProvider>
     );
   }
 
   if (!loading && data.settings.pinHash && !unlocked) {
     return (
-      <PinLockScreen
-        settings={data.settings}
-        onUnlock={handleUnlock}
-        onRecordFailedAttempt={handleRecordFailedAttempt}
-        onResetPin={handleResetPin}
-        onEraseAllData={handleEraseAllData}
-      />
+      <I18nProvider lang={lang}>
+        <PinLockScreen
+          settings={data.settings}
+          onUnlock={handleUnlock}
+          onRecordFailedAttempt={handleRecordFailedAttempt}
+          onResetPin={handleResetPin}
+          onEraseAllData={handleEraseAllData}
+        />
+      </I18nProvider>
     );
   }
 
@@ -659,204 +674,205 @@ export default function App() {
     ).length;
 
   return (
-    <div className="app-shell min-h-screen bg-[#EBF3F3] text-[#1E293B]">
-      {/* Top Bar */}
-      <header className="bg-[#1F3A3D] text-white px-4 py-3 shadow-sm sticky top-0 z-10">
-        <div className="max-w-xl mx-auto flex items-center justify-between gap-2">
-          <div>
-            <h1 className="text-[19px] font-bold leading-tight">Tutor Tracker</h1>
-            <p className="text-[11px] text-[#D1E5E6]">የትምህርት መከታተያ</p>
+    <I18nProvider lang={lang}>
+      <div className="app-shell min-h-screen bg-[#EBF3F3] text-[#1E293B]">
+        {/* Top Bar */}
+        <header className="bg-[#1F3A3D] text-white px-4 py-3 shadow-sm sticky top-0 z-10">
+          <div className="max-w-xl mx-auto flex items-center justify-between gap-2">
+            <h1 className="text-[19px] font-bold leading-tight">
+              {t('app.name')}
+            </h1>
+            {modal.type === 'none' && tab === 'home' && data.families.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setModal({ type: 'add_payment' })}
+                className="min-h-[48px] px-3.5 rounded-xl bg-[#2C5357] text-white text-[15px] font-semibold cursor-pointer shrink-0"
+              >
+                + {t('home.paymentShort')}
+              </button>
+            )}
           </div>
-          {modal.type === 'none' && tab === 'home' && data.families.length > 0 && (
-            <button
-              type="button"
-              onClick={() => setModal({ type: 'add_payment' })}
-              className="min-h-[48px] px-3.5 rounded-xl bg-[#2C5357] text-white text-[15px] font-semibold cursor-pointer shrink-0"
-            >
-              + ክፍያ · Payment
-            </button>
+        </header>
+
+        <PwaUpdateBanner />
+
+        {/* Main content */}
+        <main className="max-w-xl mx-auto p-4 pb-24">
+          {loading ? (
+            <p className="text-center text-sm text-slate-500 py-10">
+              {t('common.loading')}
+            </p>
+          ) : modal.type === 'log_session' ? (
+            <LogSessionScreen
+              students={data.students}
+              subjects={data.subjects}
+              studentGrades={data.studentGrades}
+              gradePrices={data.gradePrices}
+              initialSession={modal.session}
+              onSave={handleSaveSession}
+              onCancel={() => setModal({ type: 'none' })}
+            />
+          ) : modal.type === 'add_payment' ? (
+            <AddPaymentScreen
+              families={data.families}
+              students={data.students}
+              sessions={data.sessions}
+              payments={data.payments}
+              initialFamilyId={modal.familyId}
+              initialPayment={modal.payment}
+              onSave={handleSavePayment}
+              onCancel={() => setModal({ type: 'none' })}
+            />
+          ) : tab === 'home' ? (
+            <HomeScreen
+              families={data.families}
+              students={data.students}
+              subjects={data.subjects}
+              sessions={data.sessions}
+              payments={data.payments}
+              monthResults={data.monthResults}
+              repeatingStudentIds={repeatingStudentIds}
+              seeding={seeding}
+              backupReminder={backupReminder}
+              onBackupNow={async () => {
+                await handleBackupNow();
+              }}
+              onDismissBackupReminder={handleDismissBackupReminder}
+              onLoadDemoData={handleLoadDemoData}
+              onOpenLogSession={() => setModal({ type: 'log_session' })}
+              onOpenAddPayment={(familyId) =>
+                setModal({ type: 'add_payment', familyId })
+              }
+              onOpenParentMessage={(family) => setMessageFamily(family)}
+              onRepeatLastSession={handleRepeatLastSession}
+              onDismissMonthResult={handleDismissMonthResult}
+            />
+          ) : tab === 'history' ? (
+            <HistoryScreen
+              families={data.families}
+              students={data.students}
+              subjects={data.subjects}
+              sessions={data.sessions}
+              payments={data.payments}
+              onEditSession={(session) =>
+                setModal({ type: 'log_session', session })
+              }
+              onDeleteSession={handleDeleteSession}
+              onEditPayment={(payment) =>
+                setModal({ type: 'add_payment', payment })
+              }
+              onDeletePayment={handleDeletePayment}
+            />
+          ) : tab === 'settings' ? (
+            <SettingsScreen
+              grades={data.grades}
+              gradePrices={data.gradePrices}
+              studentGrades={data.studentGrades}
+              sessions={data.sessions}
+              subjects={data.subjects}
+              settings={data.settings}
+              seeding={seeding}
+              onAddGrade={handleAddGrade}
+              onRenameGrade={handleRenameGrade}
+              onReorderGrade={handleReorderGrade}
+              onToggleGradeActive={handleToggleGradeActive}
+              onDeleteGrade={handleDeleteGrade}
+              onSetGradePrice={handleSetGradePrice}
+              onAddSubject={handleAddSubject}
+              onRenameSubject={handleRenameSubject}
+              onToggleSubjectActive={handleToggleSubjectActive}
+              onUpdateSettings={handleUpdateSettings}
+              onLoadDemoData={handleLoadDemoData}
+              onBackupNow={handleBackupNow}
+              onRestoreBackup={handleRestoreBackup}
+              onEraseAllData={handleEraseAllData}
+              onLockNow={() => setUnlocked(false)}
+            />
+          ) : (
+            <PeopleScreen
+              families={data.families}
+              students={data.students}
+              grades={data.grades}
+              studentGrades={data.studentGrades}
+              sessions={data.sessions}
+              settings={data.settings}
+              onSaveFamily={handleSaveFamily}
+              onToggleFamilyActive={handleToggleFamilyActive}
+              onSaveStudent={handleSaveStudent}
+              onToggleStudentActive={handleToggleStudentActive}
+            />
           )}
-        </div>
-      </header>
+        </main>
 
-      <PwaUpdateBanner />
-
-      {/* Main content */}
-      <main className="max-w-xl mx-auto p-4 pb-24">
-        {loading ? (
-          <p className="text-center text-sm text-slate-500 py-10">
-            በመጫን ላይ... / Loading...
-          </p>
-        ) : modal.type === 'log_session' ? (
-          <LogSessionScreen
-            students={data.students}
-            subjects={data.subjects}
-            studentGrades={data.studentGrades}
-            gradePrices={data.gradePrices}
-            initialSession={modal.session}
-            onSave={handleSaveSession}
-            onCancel={() => setModal({ type: 'none' })}
-          />
-        ) : modal.type === 'add_payment' ? (
-          <AddPaymentScreen
-            families={data.families}
+        {messageFamily && (
+          <ParentMessageModal
+            family={messageFamily}
             students={data.students}
             sessions={data.sessions}
             payments={data.payments}
-            initialFamilyId={modal.familyId}
-            initialPayment={modal.payment}
-            onSave={handleSavePayment}
-            onCancel={() => setModal({ type: 'none' })}
-          />
-        ) : tab === 'home' ? (
-          <HomeScreen
-            families={data.families}
-            students={data.students}
-            subjects={data.subjects}
-            sessions={data.sessions}
-            payments={data.payments}
-            monthResults={data.monthResults}
-            repeatingStudentIds={repeatingStudentIds}
-            seeding={seeding}
-            backupReminder={backupReminder}
-            onBackupNow={async () => {
-              await handleBackupNow();
-            }}
-            onDismissBackupReminder={handleDismissBackupReminder}
-            onLoadDemoData={handleLoadDemoData}
-            onOpenLogSession={() => setModal({ type: 'log_session' })}
-            onOpenAddPayment={(familyId) =>
-              setModal({ type: 'add_payment', familyId })
-            }
-            onOpenParentMessage={(family) => setMessageFamily(family)}
-            onRepeatLastSession={handleRepeatLastSession}
-            onDismissMonthResult={handleDismissMonthResult}
-          />
-        ) : tab === 'history' ? (
-          <HistoryScreen
-            families={data.families}
-            students={data.students}
-            subjects={data.subjects}
-            sessions={data.sessions}
-            payments={data.payments}
-            onEditSession={(session) =>
-              setModal({ type: 'log_session', session })
-            }
-            onDeleteSession={handleDeleteSession}
-            onEditPayment={(payment) =>
-              setModal({ type: 'add_payment', payment })
-            }
-            onDeletePayment={handleDeletePayment}
-          />
-        ) : tab === 'settings' ? (
-          <SettingsScreen
-            grades={data.grades}
-            gradePrices={data.gradePrices}
-            studentGrades={data.studentGrades}
-            sessions={data.sessions}
-            subjects={data.subjects}
-            settings={data.settings}
-            seeding={seeding}
-            onAddGrade={handleAddGrade}
-            onRenameGrade={handleRenameGrade}
-            onReorderGrade={handleReorderGrade}
-            onToggleGradeActive={handleToggleGradeActive}
-            onDeleteGrade={handleDeleteGrade}
-            onSetGradePrice={handleSetGradePrice}
-            onAddSubject={handleAddSubject}
-            onRenameSubject={handleRenameSubject}
-            onToggleSubjectActive={handleToggleSubjectActive}
-            onUpdateSettings={handleUpdateSettings}
-            onLoadDemoData={handleLoadDemoData}
-            onBackupNow={handleBackupNow}
-            onRestoreBackup={handleRestoreBackup}
-            onEraseAllData={handleEraseAllData}
-            onLockNow={() => setUnlocked(false)}
-          />
-        ) : (
-          <PeopleScreen
-            families={data.families}
-            students={data.students}
-            grades={data.grades}
-            studentGrades={data.studentGrades}
-            sessions={data.sessions}
-            settings={data.settings}
-            onSaveFamily={handleSaveFamily}
-            onToggleFamilyActive={handleToggleFamilyActive}
-            onSaveStudent={handleSaveStudent}
-            onToggleStudentActive={handleToggleStudentActive}
+            onClose={() => setMessageFamily(null)}
           />
         )}
-      </main>
 
-      {messageFamily && (
-        <ParentMessageModal
-          family={messageFamily}
-          students={data.students}
-          sessions={data.sessions}
-          payments={data.payments}
-          onClose={() => setMessageFamily(null)}
-        />
-      )}
-
-      {/* 5-second Undo toast for Repeat last session */}
-      {undoBanner && (
-        <div className="fixed bottom-20 left-4 right-4 max-w-xl mx-auto z-30">
-          <div className="rounded-xl bg-[#1F3A3D] text-white px-4 py-3 shadow-lg flex items-center justify-between gap-3">
-            <div className="text-sm">
-              <div className="font-semibold">
-                {undoBanner.studentName} · {undoBanner.subjectName} ({undoBanner.hours} ሰዓት) ተመዝግቧል
+        {/* 5-second Undo toast for Repeat last session */}
+        {undoBanner && (
+          <div className="fixed bottom-20 left-4 right-4 max-w-xl mx-auto z-30">
+            <div className="rounded-xl bg-[#1F3A3D] text-white px-4 py-3 shadow-lg flex items-center justify-between gap-3">
+              <div className="text-sm font-semibold">
+                {t('home.undoLogged', {
+                  student: undoBanner.studentName,
+                  subject: undoBanner.subjectName,
+                  hours: undoBanner.hours,
+                })}
               </div>
-              <div className="text-[11px] text-[#D1E5E6]">
-                Session logged
-              </div>
+              <button
+                type="button"
+                onClick={handleUndoRepeat}
+                className="min-h-[48px] px-4 rounded-xl bg-[#FEF3C7] text-[#92400E] font-bold text-[16px] shrink-0 cursor-pointer"
+              >
+                {t('common.undo')}
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={handleUndoRepeat}
-              className="min-h-[48px] px-4 rounded-xl bg-[#FEF3C7] text-[#92400E] font-bold text-[16px] shrink-0 cursor-pointer"
-            >
-              መልስ · Undo
-            </button>
           </div>
-        </div>
-      )}
+        )}
 
-      {/* Bottom Tab Bar */}
-      {modal.type === 'none' && (
-        <nav className="fixed bottom-0 left-0 right-0 bg-white border-t border-[#D1E5E6] z-20">
-          <div className="max-w-xl mx-auto grid grid-cols-4">
-            {(
-              [
-                { id: 'home', am: 'መነሻ', en: 'Home', badge: dueCount },
-                { id: 'history', am: 'ታሪክ', en: 'History', badge: 0 },
-                { id: 'people', am: 'ሰዎች', en: 'People', badge: 0 },
-                { id: 'settings', am: 'ቅንብር', en: 'Settings', badge: 0 },
-              ] as const
-            ).map((item) => {
-              const active = tab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setTab(item.id)}
-                  className={`min-h-[56px] py-2 px-1 flex flex-col items-center justify-center relative cursor-pointer ${
-                    active ? 'text-[#1F3A3D] font-bold' : 'text-slate-500'
-                  }`}
-                >
-                  <span className="text-[12px] leading-tight whitespace-nowrap">{item.am}</span>
-                  <span className="text-[10px] leading-tight mt-0.5 whitespace-nowrap">{item.en}</span>
-                  {item.badge > 0 && (
-                    <span className="absolute top-1.5 right-3 min-w-[18px] h-[18px] rounded-full bg-[#991B1B] text-white text-[10px] font-bold flex items-center justify-center px-1">
-                      {item.badge}
+        {/* Bottom Tab Bar */}
+        {modal.type === 'none' && (
+          <nav className="fixed bottom-0 left-0 right-0 bg-white border-t border-[#D1E5E6] z-20">
+            <div className="max-w-xl mx-auto grid grid-cols-4">
+              {(
+                [
+                  { id: 'home', labelKey: 'nav.home', badge: dueCount },
+                  { id: 'history', labelKey: 'nav.history', badge: 0 },
+                  { id: 'people', labelKey: 'nav.people', badge: 0 },
+                  { id: 'settings', labelKey: 'nav.settings', badge: 0 },
+                ] as const
+              ).map((item) => {
+                const active = tab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setTab(item.id)}
+                    className={`min-h-[56px] py-2 px-1 flex flex-col items-center justify-center relative cursor-pointer ${
+                      active ? 'text-[#1F3A3D] font-bold' : 'text-slate-500'
+                    }`}
+                  >
+                    <span className="text-[13px] leading-tight whitespace-nowrap">
+                      {t(item.labelKey)}
                     </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        </nav>
-      )}
-    </div>
+                    {item.badge > 0 && (
+                      <span className="absolute top-1.5 right-3 min-w-[18px] h-[18px] rounded-full bg-[#991B1B] text-white text-[10px] font-bold flex items-center justify-center px-1">
+                        {item.badge}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </nav>
+        )}
+      </div>
+    </I18nProvider>
   );
 }

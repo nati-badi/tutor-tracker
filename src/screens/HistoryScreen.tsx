@@ -7,6 +7,7 @@ import type {
   Student,
   Subject,
 } from '../db/types';
+import { getLocalizedName, useI18n, type TranslationKey } from '../i18n';
 import { formatEthiopianDate } from '../logic/dates';
 import {
   calculateFamilyLedger,
@@ -32,35 +33,31 @@ type HistoryEntry =
   | { kind: 'payment'; id: string; date: string; createdAt: string; payment: Payment };
 
 function getStatusBadge(status: SessionPaymentStatus): {
-  am: string;
-  en: string;
+  labelKey: TranslationKey;
   className: string;
 } {
   if (status === 'paid') {
     return {
-      am: 'ተከፍሏል',
-      en: 'Paid',
+      labelKey: 'history.statusPaid',
       className: 'bg-[#D1FAE5] text-[#065F46]',
     };
   }
   if (status === 'partly_paid') {
     return {
-      am: 'በከፊል',
-      en: 'Partly paid',
+      labelKey: 'history.statusPartlyPaid',
       className: 'bg-[#FEF3C7] text-[#92400E]',
     };
   }
   return {
-    am: 'ያልተከፈለ',
-    en: 'Unpaid',
+    labelKey: 'history.statusUnpaid',
     className: 'bg-[#FEE2E2] text-[#991B1B]',
   };
 }
 
-function getHomeworkLabel(status: HomeworkStatus): string {
-  if (status === 'done') return 'ተሠርቷል (Done)';
-  if (status === 'partly') return 'በከፊል (Partly)';
-  return 'አልተሠራም (Not done)';
+function getHomeworkKey(status: HomeworkStatus): TranslationKey {
+  if (status === 'done') return 'logSession.homeworkDone';
+  if (status === 'partly') return 'logSession.homeworkPartly';
+  return 'logSession.homeworkNotDone';
 }
 
 export function HistoryScreen({
@@ -74,6 +71,7 @@ export function HistoryScreen({
   onEditPayment,
   onDeletePayment,
 }: HistoryScreenProps) {
+  const { lang, t } = useI18n();
   const [selectedStudentId, setSelectedStudentId] = useState<string>('all');
   const [expandedKey, setExpandedKey] = useState<string | null>(null);
   const [confirmDeleteKey, setConfirmDeleteKey] = useState<string | null>(null);
@@ -170,14 +168,9 @@ export function HistoryScreen({
 
   return (
     <div className="space-y-4 pb-24">
-      <div>
-        <h2 className="text-[20px] font-bold text-[#1F3A3D] leading-tight">
-          ታሪክ
-        </h2>
-        <p className="text-[12px] text-slate-500">
-          History · Sessions and payments, newest first
-        </p>
-      </div>
+      <h2 className="text-[20px] font-bold text-[#1F3A3D] leading-tight">
+        {t('history.title')}
+      </h2>
 
       {/* Filter by student */}
       {students.length > 0 && (
@@ -191,7 +184,7 @@ export function HistoryScreen({
                 : 'bg-white text-[#1E293B] border-[#D1E5E6]'
             }`}
           >
-            ሁሉም · All
+            {t('history.all')}
           </button>
           {students.map((student) => {
             const active = selectedStudentId === student.id;
@@ -216,10 +209,10 @@ export function HistoryScreen({
       {/* Entries list */}
       {entries.length === 0 ? (
         <section className="rounded-2xl bg-white border border-[#D1E5E6] p-6 text-center space-y-1 shadow-sm">
-          <p className="text-[18px] font-bold text-[#1F3A3D]">ምንም ታሪክ የለም</p>
-          <p className="text-[12px] text-slate-500">
-            No sessions or payments recorded yet.
+          <p className="text-[18px] font-bold text-[#1F3A3D]">
+            {t('history.emptyTitle')}
           </p>
+          <p className="text-[13px] text-slate-500">{t('history.emptyBody')}</p>
         </section>
       ) : (
         <div className="space-y-2.5">
@@ -258,20 +251,24 @@ export function HistoryScreen({
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <div className="text-[17px] font-bold text-[#1E293B] leading-tight">
-                          {student?.name ?? 'Student'} · {subject?.nameAm ?? 'Subject'}
+                          {student?.name ?? t('history.studentFallback')} ·{' '}
+                          {subject
+                            ? getLocalizedName(subject, lang)
+                            : t('history.subjectFallback')}
                         </div>
                         <div className="text-[12px] text-slate-500 mt-0.5">
-                          {formatEthiopianDate(session.date)} · {session.hours} ሰዓት
+                          {formatEthiopianDate(session.date, lang)} ·{' '}
+                          {session.hours} {t('common.hoursShort')}
                         </div>
                       </div>
                       <div className="text-right shrink-0 space-y-1">
                         <div className="text-[16px] font-bold text-[#92400E]">
-                          {formatBirr(earned)} ብር
+                          {formatBirr(earned)} {t('common.birr')}
                         </div>
                         <span
                           className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${badge.className}`}
                         >
-                          {badge.am} · {badge.en}
+                          {t(badge.labelKey)}
                         </span>
                       </div>
                     </div>
@@ -281,7 +278,7 @@ export function HistoryScreen({
                         {session.topic && (
                           <div>
                             <span className="font-semibold text-[#1F3A3D]">
-                              ርዕስ / Topic:
+                              {t('history.topicLabel')}
                             </span>{' '}
                             {session.topic}
                           </div>
@@ -290,7 +287,7 @@ export function HistoryScreen({
                           {session.understanding != null && (
                             <span>
                               <span className="font-semibold text-[#1F3A3D]">
-                                መረዳት:
+                                {t('history.understandingLabel')}
                               </span>{' '}
                               {session.understanding}/5
                             </span>
@@ -298,16 +295,16 @@ export function HistoryScreen({
                           {session.homework && (
                             <span>
                               <span className="font-semibold text-[#1F3A3D]">
-                                የቤት ሥራ:
+                                {t('history.homeworkLabel')}
                               </span>{' '}
-                              {getHomeworkLabel(session.homework)}
+                              {t(getHomeworkKey(session.homework))}
                             </span>
                           )}
                         </div>
                         {session.nextPlan && (
                           <div>
                             <span className="font-semibold text-[#1F3A3D]">
-                              ቀጣይ እቅድ / Next:
+                              {t('history.nextPlanLabel')}
                             </span>{' '}
                             {session.nextPlan}
                           </div>
@@ -320,13 +317,8 @@ export function HistoryScreen({
                     <div className="px-4 pb-4 pt-2 border-t border-[#D1E5E6] space-y-2.5">
                       {isConfirmingDelete ? (
                         <div className="rounded-xl bg-[#FEE2E2] p-3 space-y-2.5">
-                          <div className="text-sm text-[#991B1B]">
-                            <div className="font-bold">
-                              ይህን ክፍለ ጊዜ መሰረዝ ይፈልጋሉ?
-                            </div>
-                            <div className="text-[12px]">
-                              Delete this session? This cannot be undone.
-                            </div>
+                          <div className="text-sm font-bold text-[#991B1B]">
+                            {t('history.confirmDeleteSession')}
                           </div>
                           <div className="grid grid-cols-2 gap-2">
                             <button
@@ -335,7 +327,7 @@ export function HistoryScreen({
                               onClick={() => setConfirmDeleteKey(null)}
                               className="min-h-[44px] rounded-xl bg-white border border-[#D1E5E6] text-[#1E293B] font-semibold text-sm cursor-pointer"
                             >
-                              ተው · Cancel
+                              {t('common.cancel')}
                             </button>
                             <button
                               type="button"
@@ -343,7 +335,9 @@ export function HistoryScreen({
                               onClick={() => handleConfirmDelete(entry)}
                               className="min-h-[44px] rounded-xl bg-[#991B1B] text-white font-semibold text-sm disabled:opacity-60 cursor-pointer"
                             >
-                              {deleting ? 'በመሰረዝ ላይ...' : 'አዎ፣ ሰርዝ · Delete'}
+                              {deleting
+                                ? t('common.deleting')
+                                : t('history.confirmDeleteYes')}
                             </button>
                           </div>
                         </div>
@@ -352,26 +346,16 @@ export function HistoryScreen({
                           <button
                             type="button"
                             onClick={() => onEditSession(session)}
-                            className="min-h-[48px] rounded-xl bg-[#2C5357] text-white px-3 py-2 text-center cursor-pointer"
+                            className="min-h-[48px] rounded-xl bg-[#2C5357] text-white px-3 py-2 text-center text-[15px] font-semibold cursor-pointer"
                           >
-                            <span className="block text-[15px] font-semibold leading-tight">
-                              አርትዕ
-                            </span>
-                            <span className="block text-[11px] text-[#D1E5E6]">
-                              Edit
-                            </span>
+                            {t('common.edit')}
                           </button>
                           <button
                             type="button"
                             onClick={() => setConfirmDeleteKey(key)}
-                            className="min-h-[48px] rounded-xl bg-[#FEE2E2] text-[#991B1B] px-3 py-2 text-center cursor-pointer"
+                            className="min-h-[48px] rounded-xl bg-[#FEE2E2] text-[#991B1B] px-3 py-2 text-center text-[15px] font-semibold cursor-pointer"
                           >
-                            <span className="block text-[15px] font-semibold leading-tight">
-                              ሰርዝ
-                            </span>
-                            <span className="block text-[11px] opacity-80">
-                              Delete
-                            </span>
+                            {t('common.delete')}
                           </button>
                         </div>
                       )}
@@ -398,18 +382,19 @@ export function HistoryScreen({
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <div className="text-[17px] font-bold text-[#065F46] leading-tight">
-                        ክፍያ · {family?.name ?? 'Family'}
+                        {t('history.paymentLabel')} ·{' '}
+                        {family?.name ?? t('history.familyFallback')}
                       </div>
                       <div className="text-[12px] text-slate-500 mt-0.5">
-                        {formatEthiopianDate(payment.date)}
+                        {formatEthiopianDate(payment.date, lang)}
                       </div>
                     </div>
                     <div className="text-right shrink-0 space-y-1">
                       <div className="text-[16px] font-bold text-[#065F46]">
-                        +{formatBirr(payment.amount)} ብር
+                        +{formatBirr(payment.amount)} {t('common.birr')}
                       </div>
                       <span className="inline-block rounded-full px-2.5 py-0.5 text-[11px] font-semibold bg-[#D1FAE5] text-[#065F46]">
-                        ክፍያ · Payment
+                        {t('history.paymentLabel')}
                       </span>
                     </div>
                   </div>
@@ -425,13 +410,8 @@ export function HistoryScreen({
                   <div className="px-4 pb-4 pt-2 border-t border-[#D1E5E6] space-y-2.5">
                     {isConfirmingDelete ? (
                       <div className="rounded-xl bg-[#FEE2E2] p-3 space-y-2.5">
-                        <div className="text-sm text-[#991B1B]">
-                          <div className="font-bold">
-                            ይህን ክፍያ መሰረዝ ይፈልጋሉ?
-                          </div>
-                          <div className="text-[12px]">
-                            Delete this payment? All balances will recalculate.
-                          </div>
+                        <div className="text-sm font-bold text-[#991B1B]">
+                          {t('history.confirmDeletePayment')}
                         </div>
                         <div className="grid grid-cols-2 gap-2">
                           <button
@@ -440,7 +420,7 @@ export function HistoryScreen({
                             onClick={() => setConfirmDeleteKey(null)}
                             className="min-h-[44px] rounded-xl bg-white border border-[#D1E5E6] text-[#1E293B] font-semibold text-sm cursor-pointer"
                           >
-                            ተው · Cancel
+                            {t('common.cancel')}
                           </button>
                           <button
                             type="button"
@@ -448,7 +428,9 @@ export function HistoryScreen({
                             onClick={() => handleConfirmDelete(entry)}
                             className="min-h-[44px] rounded-xl bg-[#991B1B] text-white font-semibold text-sm disabled:opacity-60 cursor-pointer"
                           >
-                            {deleting ? 'በመሰረዝ ላይ...' : 'አዎ፣ ሰርዝ · Delete'}
+                            {deleting
+                              ? t('common.deleting')
+                              : t('history.confirmDeleteYes')}
                           </button>
                         </div>
                       </div>
@@ -457,26 +439,16 @@ export function HistoryScreen({
                         <button
                           type="button"
                           onClick={() => onEditPayment(payment)}
-                          className="min-h-[48px] rounded-xl bg-[#2C5357] text-white px-3 py-2 text-center cursor-pointer"
+                          className="min-h-[48px] rounded-xl bg-[#2C5357] text-white px-3 py-2 text-center text-[15px] font-semibold cursor-pointer"
                         >
-                          <span className="block text-[15px] font-semibold leading-tight">
-                            አርትዕ
-                          </span>
-                          <span className="block text-[11px] text-[#D1E5E6]">
-                            Edit
-                          </span>
+                          {t('common.edit')}
                         </button>
                         <button
                           type="button"
                           onClick={() => setConfirmDeleteKey(key)}
-                          className="min-h-[48px] rounded-xl bg-[#FEE2E2] text-[#991B1B] px-3 py-2 text-center cursor-pointer"
+                          className="min-h-[48px] rounded-xl bg-[#FEE2E2] text-[#991B1B] px-3 py-2 text-center text-[15px] font-semibold cursor-pointer"
                         >
-                          <span className="block text-[15px] font-semibold leading-tight">
-                            ሰርዝ
-                          </span>
-                          <span className="block text-[11px] opacity-80">
-                            Delete
-                          </span>
+                          {t('common.delete')}
                         </button>
                       </div>
                     )}

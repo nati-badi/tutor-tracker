@@ -4,6 +4,8 @@ export interface EthiopianDate {
   day: number; // 1..30 (or 1..5 / 1..6 for Pagume)
 }
 
+export type DateLanguage = 'am' | 'en';
+
 export const ETHIOPIAN_MONTHS = [
   'መስከረም',
   'ጥቅምት',
@@ -20,6 +22,22 @@ export const ETHIOPIAN_MONTHS = [
   'ጳጉሜ',
 ] as const;
 
+export const ETHIOPIAN_MONTHS_EN = [
+  'Meskerem',
+  'Tikimt',
+  'Hidar',
+  'Tahsas',
+  'Tir',
+  'Yekatit',
+  'Megabit',
+  'Miazia',
+  'Ginbot',
+  'Sene',
+  'Hamle',
+  'Nehase',
+  'Pagume',
+] as const;
+
 export const ETHIOPIAN_WEEKDAYS = [
   'ሰኞ',
   'ማክሰኞ',
@@ -29,6 +47,20 @@ export const ETHIOPIAN_WEEKDAYS = [
   'ቅዳሜ',
   'እሑድ',
 ] as const;
+
+export const ETHIOPIAN_WEEKDAYS_EN = [
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+  'Sunday',
+] as const;
+
+export function getEthiopianMonths(lang: DateLanguage = 'am'): readonly string[] {
+  return lang === 'en' ? ETHIOPIAN_MONTHS_EN : ETHIOPIAN_MONTHS;
+}
 
 const MS_PER_DAY = 86_400_000;
 
@@ -103,17 +135,26 @@ export function ethiopianToGregorian(ethiopian: EthiopianDate): string {
   return unixDaysToGregorian(unixDays);
 }
 
-export function formatEthiopianDate(gregorian: string): string {
+export function formatEthiopianDate(
+  gregorian: string,
+  lang: DateLanguage = 'am',
+): string {
   const { year, month, day } = gregorianToEthiopian(gregorian);
-  const monthName = ETHIOPIAN_MONTHS[month - 1];
+  const months = getEthiopianMonths(lang);
+  const monthName = months[month - 1];
   return `${day} ${monthName} ${year}`;
 }
 
-export function getEthiopianWeekday(gregorian: string): string {
+export function getEthiopianWeekday(
+  gregorian: string,
+  lang: DateLanguage = 'am',
+): string {
   const unixDays = gregorianToUnixDays(gregorian);
   // 1970-01-01 (unixDays = 0) was Thursday (index 3 in Monday-first array).
   const weekdayIndex = mod(unixDays + 3, 7);
-  return ETHIOPIAN_WEEKDAYS[weekdayIndex];
+  return lang === 'en'
+    ? ETHIOPIAN_WEEKDAYS_EN[weekdayIndex]
+    : ETHIOPIAN_WEEKDAYS[weekdayIndex];
 }
 
 export function getTodayGregorian(now: Date = new Date()): string {

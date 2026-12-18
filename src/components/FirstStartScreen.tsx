@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useI18n } from '../i18n';
 import type { BackupPayload } from '../logic/backup';
 import {
   SECURITY_QUESTIONS,
@@ -30,6 +31,7 @@ export function FirstStartScreen({
   onFinishToAddFamily,
   onFinishToHome,
 }: FirstStartScreenProps) {
+  const { lang, t } = useI18n();
   const [step, setStep] = useState<'pin' | 'question' | 'start_data'>('pin');
 
   // Step 1: PIN
@@ -52,11 +54,11 @@ export function FirstStartScreen({
   function handlePinNext(e: React.FormEvent) {
     e.preventDefault();
     if (!isValidPin(pin)) {
-      setPinError('4 አሃዝ ቁጥር ብቻ ያስገቡ / Enter exactly 4 digits');
+      setPinError(t('firstStart.enter4Digits'));
       return;
     }
     if (pin !== confirmPin) {
-      setPinError('ሁለቱ ፒኖች አይመሳሰሉም / PINs do not match');
+      setPinError(t('settings.pinsDoNotMatch'));
       return;
     }
     setPinError(null);
@@ -65,19 +67,23 @@ export function FirstStartScreen({
 
   async function handleQuestionSave(e: React.FormEvent) {
     e.preventDefault();
+    const matchedQuestion =
+      SECURITY_QUESTIONS.find((q) => q.id === selectedQuestionId) ??
+      SECURITY_QUESTIONS[0];
     const questionText =
       selectedQuestionId === 'custom'
         ? customQuestion.trim()
-        : (SECURITY_QUESTIONS.find((q) => q.id === selectedQuestionId)?.am ??
-          SECURITY_QUESTIONS[0].am);
+        : lang === 'en'
+          ? matchedQuestion.en
+          : matchedQuestion.am;
 
     if (!questionText) {
-      setQuestionError('ጥያቄ ይጻፉ / Please write a question');
+      setQuestionError(t('firstStart.writeQuestionError'));
       return;
     }
     const normalized = normalizeSecurityAnswer(answer);
     if (!normalized) {
-      setQuestionError('መልስ ያስገቡ / Please enter an answer');
+      setQuestionError(t('firstStart.enterAnswerError'));
       return;
     }
 
@@ -113,39 +119,30 @@ export function FirstStartScreen({
   return (
     <div className="min-h-screen bg-[#EBF3F3] text-[#1E293B] flex flex-col justify-center p-4">
       <div className="max-w-md w-full mx-auto rounded-2xl bg-white border border-[#D1E5E6] p-6 shadow-sm space-y-5">
-        <div className="text-center space-y-1">
+        <div className="text-center">
           <h1 className="text-[22px] font-bold text-[#1F3A3D]">
-            Tutor Tracker
+            {t('app.name')}
           </h1>
-          <p className="text-[12px] text-slate-500">
-            የትምህርት መከታተያ · First-time setup
-          </p>
         </div>
 
         {step === 'pin' && (
           <form onSubmit={handlePinNext} className="space-y-4">
-            <div>
-              <h2 className="text-[18px] font-bold text-[#1F3A3D]">
-                1. ባለ 4 አሃዝ ፒን ያዘጋጁ
-              </h2>
-              <p className="text-[12px] text-slate-500">
-                Set a 4-digit PIN to lock the app
-              </p>
-            </div>
+            <h2 className="text-[18px] font-bold text-[#1F3A3D]">
+              {t('firstStart.step1Title')}
+            </h2>
 
             <label className="block space-y-1">
               <span className="block text-[16px] font-semibold">
-                አዲስ ፒን (4 አሃዝ)
-              </span>
-              <span className="block text-[12px] text-slate-500">
-                New 4-digit PIN
+                {t('firstStart.newPinLabel')}
               </span>
               <input
                 type="password"
                 inputMode="numeric"
                 maxLength={4}
                 value={pin}
-                onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                onChange={(e) =>
+                  setPin(e.target.value.replace(/\D/g, '').slice(0, 4))
+                }
                 placeholder="••••"
                 className="w-full min-h-[48px] px-4 rounded-xl border border-[#D1E5E6] text-xl tracking-[0.5em] text-center"
                 autoFocus
@@ -154,10 +151,7 @@ export function FirstStartScreen({
 
             <label className="block space-y-1">
               <span className="block text-[16px] font-semibold">
-                ፒንዎን በድጋሚ ያስገቡ
-              </span>
-              <span className="block text-[12px] text-slate-500">
-                Confirm 4-digit PIN
+                {t('firstStart.confirmPinLabel')}
               </span>
               <input
                 type="password"
@@ -182,28 +176,20 @@ export function FirstStartScreen({
               type="submit"
               className="w-full min-h-[48px] rounded-xl bg-[#1F3A3D] text-white font-semibold text-base cursor-pointer"
             >
-              ቀጥል · Next
+              {t('common.next')}
             </button>
           </form>
         )}
 
         {step === 'question' && (
           <form onSubmit={handleQuestionSave} className="space-y-4">
-            <div>
-              <h2 className="text-[18px] font-bold text-[#1F3A3D]">
-                2. የደህንነት ጥያቄ ያዘጋጁ
-              </h2>
-              <p className="text-[12px] text-slate-500">
-                Security question (used if you forget your PIN)
-              </p>
-            </div>
+            <h2 className="text-[18px] font-bold text-[#1F3A3D]">
+              {t('firstStart.step2Title')}
+            </h2>
 
             <label className="block space-y-1">
               <span className="block text-[16px] font-semibold">
-                ጥያቄ ይምረጡ
-              </span>
-              <span className="block text-[12px] text-slate-500">
-                Pick a question or write your own
+                {t('firstStart.pickQuestion')}
               </span>
               <select
                 value={selectedQuestionId}
@@ -212,22 +198,17 @@ export function FirstStartScreen({
               >
                 {SECURITY_QUESTIONS.map((q) => (
                   <option key={q.id} value={q.id}>
-                    {q.am} ({q.en})
+                    {lang === 'en' ? q.en : q.am}
                   </option>
                 ))}
-                <option value="custom">
-                  የራሴን ጥያቄ እጽፋለሁ (Write my own)
-                </option>
+                <option value="custom">{t('settings.writeOwnQuestion')}</option>
               </select>
             </label>
 
             {selectedQuestionId === 'custom' && (
               <label className="block space-y-1">
                 <span className="block text-[16px] font-semibold">
-                  የራስዎ ጥያቄ
-                </span>
-                <span className="block text-[12px] text-slate-500">
-                  Your custom question
+                  {t('settings.customQuestion')}
                 </span>
                 <input
                   type="text"
@@ -239,9 +220,8 @@ export function FirstStartScreen({
             )}
 
             <label className="block space-y-1">
-              <span className="block text-[16px] font-semibold">መልስ</span>
-              <span className="block text-[12px] text-slate-500">
-                Answer (capital letters and extra spaces are ignored)
+              <span className="block text-[16px] font-semibold">
+                {t('settings.answer')}
               </span>
               <input
                 type="text"
@@ -263,14 +243,14 @@ export function FirstStartScreen({
                 onClick={() => setStep('pin')}
                 className="min-h-[48px] px-4 rounded-xl border border-[#D1E5E6] font-semibold cursor-pointer"
               >
-                ተመለስ · Back
+                {t('common.back')}
               </button>
               <button
                 type="submit"
                 disabled={saving}
                 className="flex-1 min-h-[48px] rounded-xl bg-[#1F3A3D] text-white font-semibold text-base disabled:opacity-50 cursor-pointer"
               >
-                {saving ? 'በማስቀመጥ ላይ...' : 'አስቀምጥ · Save'}
+                {saving ? t('common.saving') : t('common.save')}
               </button>
             </div>
           </form>
@@ -278,39 +258,24 @@ export function FirstStartScreen({
 
         {step === 'start_data' && (
           <div className="space-y-4">
-            <div>
-              <h2 className="text-[18px] font-bold text-[#1F3A3D]">
-                3. እንዴት መጀመር ይፈልጋሉ?
-              </h2>
-              <p className="text-[12px] text-slate-500">
-                Restore a backup or add your first family
-              </p>
-            </div>
+            <h2 className="text-[18px] font-bold text-[#1F3A3D]">
+              {t('firstStart.step3Title')}
+            </h2>
 
             <button
               type="button"
               onClick={() => setShowRestoreModal(true)}
-              className="w-full min-h-[56px] rounded-xl bg-[#1F3A3D] text-white px-4 py-3 text-left cursor-pointer"
+              className="w-full min-h-[56px] rounded-xl bg-[#1F3A3D] text-white px-4 py-3 text-left text-[16px] font-bold cursor-pointer"
             >
-              <div className="text-[16px] font-bold">
-                መረጃ ከፋይል መልስ (Restore)
-              </div>
-              <div className="text-[12px] text-[#D1E5E6]">
-                Restore from a backup file
-              </div>
+              {t('firstStart.restoreOption')}
             </button>
 
             <button
               type="button"
               onClick={onFinishToAddFamily}
-              className="w-full min-h-[56px] rounded-xl bg-[#2C5357] text-white px-4 py-3 text-left cursor-pointer"
+              className="w-full min-h-[56px] rounded-xl bg-[#2C5357] text-white px-4 py-3 text-left text-[16px] font-bold cursor-pointer"
             >
-              <div className="text-[16px] font-bold">
-                የመጀመሪያውን ቤተሰብ ጨምር
-              </div>
-              <div className="text-[12px] text-[#D1E5E6]">
-                Add your first family
-              </div>
+              {t('firstStart.addFirstFamilyOption')}
             </button>
 
             <button
@@ -318,7 +283,7 @@ export function FirstStartScreen({
               onClick={onFinishToHome}
               className="w-full min-h-[48px] rounded-xl border border-[#D1E5E6] text-[#1E293B] font-semibold text-sm cursor-pointer"
             >
-              ወደ መነሻ ሂድ · Go to Home
+              {t('firstStart.goToHome')}
             </button>
           </div>
         )}

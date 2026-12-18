@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useI18n } from '../i18n';
 import {
   parseAndValidateBackup,
   type BackupPayload,
@@ -14,6 +15,7 @@ export function RestoreBackupModal({
   onConfirmRestore,
   onClose,
 }: RestoreBackupModalProps) {
+  const { t } = useI18n();
   const [error, setError] = useState<string | null>(null);
   const [payload, setPayload] = useState<BackupPayload | null>(null);
   const [summary, setSummary] = useState<BackupSummary | null>(null);
@@ -40,7 +42,7 @@ export function RestoreBackupModal({
       setPayload(result.payload);
       setSummary(result.summary);
     } catch {
-      setError('Could not read the selected file');
+      setError(t('restore.readError'));
     }
   }
 
@@ -52,7 +54,7 @@ export function RestoreBackupModal({
       await onConfirmRestore(payload);
       onClose();
     } catch {
-      setError('Restore failed. Your existing data was not changed.');
+      setError(t('restore.restoreFailed'));
     } finally {
       setRestoring(false);
     }
@@ -61,21 +63,13 @@ export function RestoreBackupModal({
   return (
     <div className="fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center p-4">
       <div className="w-full max-w-md rounded-2xl bg-white border border-[#D1E5E6] p-5 space-y-4 shadow-xl">
-        <div>
-          <h2 className="text-[18px] font-bold text-[#1F3A3D]">
-            መረጃ መልስ (Restore)
-          </h2>
-          <p className="text-[12px] text-slate-500">
-            Choose a Tutor Tracker backup file (.txt or .json)
-          </p>
-        </div>
+        <h2 className="text-[18px] font-bold text-[#1F3A3D]">
+          {t('restore.title')}
+        </h2>
 
         <label className="block">
-          <span className="block text-[16px] font-semibold text-[#1E293B]">
-            ፋይል ይምረጡ
-          </span>
-          <span className="block text-[12px] text-slate-500 mb-2">
-            Select backup file
+          <span className="block text-[16px] font-semibold text-[#1E293B] mb-2">
+            {t('restore.selectFile')}
           </span>
           <input
             type="file"
@@ -88,25 +82,22 @@ export function RestoreBackupModal({
         {fileName && !error && summary && (
           <div className="rounded-xl bg-[#EBF3F3] border border-[#D1E5E6] p-3.5 space-y-1.5">
             <div className="text-[16px] font-bold text-[#1F3A3D]">
-              {summary.families} ቤተሰቦች · {summary.students} ተማሪዎች ·{' '}
-              {summary.sessions} ክፍለ-ጊዜዎች · {summary.payments} ክፍያዎች
-            </div>
-            <div className="text-[12px] text-slate-600">
-              {summary.families} families, {summary.students} students,{' '}
-              {summary.sessions} sessions, {summary.payments} payments
+              {t('restore.summary', {
+                families: summary.families,
+                students: summary.students,
+                sessions: summary.sessions,
+                payments: summary.payments,
+              })}
             </div>
             <div className="text-[12px] text-[#991B1B] pt-1 font-medium">
-              ይህ በስልኩ ላይ ያለውን መረጃ ሁሉ ይተካል። ፒንዎ አይቀየርም።
-              <span className="block text-[11px] font-normal">
-                This replaces all current data on this phone. Your PIN stays the same.
-              </span>
+              {t('restore.replaceWarning')}
             </div>
           </div>
         )}
 
         {error && (
           <div className="rounded-xl bg-[#FEE2E2] border border-[#FCA5A5] text-[#991B1B] p-3 text-sm">
-            <div className="font-semibold">ፋይሉ ትክክል አይደለም</div>
+            <div className="font-semibold">{t('restore.invalidFile')}</div>
             <div className="text-xs mt-0.5">{error}</div>
           </div>
         )}
@@ -118,7 +109,7 @@ export function RestoreBackupModal({
             disabled={restoring}
             className="flex-1 min-h-[48px] rounded-xl border border-[#D1E5E6] text-[#1E293B] font-semibold text-base cursor-pointer"
           >
-            ተወው · Cancel
+            {t('common.cancel')}
           </button>
           <button
             type="button"
@@ -126,7 +117,7 @@ export function RestoreBackupModal({
             disabled={!payload || restoring}
             className="flex-1 min-h-[48px] rounded-xl bg-[#1F3A3D] text-white font-semibold text-base disabled:opacity-40 cursor-pointer"
           >
-            {restoring ? 'በመመለስ ላይ...' : 'መልስ · Restore'}
+            {restoring ? t('restore.restoring') : t('restore.confirmButton')}
           </button>
         </div>
       </div>

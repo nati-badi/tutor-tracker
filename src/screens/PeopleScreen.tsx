@@ -8,6 +8,7 @@ import type {
   Student,
   StudentGrade,
 } from '../db/types';
+import { getLocalizedName, useI18n } from '../i18n';
 import { formatEthiopianDate, getTodayGregorian } from '../logic/dates';
 import {
   birrToSantim,
@@ -34,25 +35,11 @@ interface PeopleScreenProps {
   onToggleFamilyActive: (familyId: string, active: boolean) => Promise<void>;
   onSaveStudent: (
     student: Student,
-    gradeSelection?: { mode: 'new'; gradeId: string } | { mode: 'change'; gradeId: string },
+    gradeSelection?:
+      | { mode: 'new'; gradeId: string }
+      | { mode: 'change'; gradeId: string },
   ) => Promise<void>;
   onToggleStudentActive: (studentId: string, active: boolean) => Promise<void>;
-}
-
-function getDueRuleLabel(rule: DueRule, familyDueHours?: number): {
-  am: string;
-  en: string;
-} {
-  if (rule === 'any') {
-    return { am: 'አንዱ ሲጨርስ', en: 'Any student finished' };
-  }
-  if (rule === 'familyHours') {
-    return {
-      am: `የቤተሰብ ${familyDueHours ?? 24} ሰዓት`,
-      en: `Family ${familyDueHours ?? 24} hrs`,
-    };
-  }
-  return { am: 'ሁሉም ሲጨርሱ', en: 'All students finished' };
 }
 
 function ContactButtons({
@@ -62,6 +49,7 @@ function ContactButtons({
   phone?: string;
   telegramUsername?: string;
 }) {
+  const { t } = useI18n();
   const callUrl = phone ? getCallUrl(phone) : null;
   const waUrl = phone ? getWhatsAppUrl(phone) : null;
   const tgUrl = getTelegramUrl(phone ?? '', telegramUsername);
@@ -77,7 +65,7 @@ function ContactButtons({
           href={callUrl}
           className="min-h-[36px] px-3 rounded-lg bg-[#EBF3F3] text-[#1F3A3D] text-xs font-semibold inline-flex items-center"
         >
-          ደውል · Call
+          {t('people.call')}
         </a>
       )}
       {tgUrl && (
@@ -87,7 +75,7 @@ function ContactButtons({
           rel="noopener noreferrer"
           className="min-h-[36px] px-3 rounded-lg bg-[#EBF3F3] text-[#1F3A3D] text-xs font-semibold inline-flex items-center"
         >
-          ቴሌግራም · Telegram
+          {t('people.telegram')}
         </a>
       )}
       {waUrl && (
@@ -97,7 +85,7 @@ function ContactButtons({
           rel="noopener noreferrer"
           className="min-h-[36px] px-3 rounded-lg bg-[#EBF3F3] text-[#1F3A3D] text-xs font-semibold inline-flex items-center"
         >
-          ዋትስአፕ · WhatsApp
+          {t('people.whatsapp')}
         </a>
       )}
     </div>
@@ -115,6 +103,7 @@ export function PeopleScreen({
   onSaveStudent,
   onToggleStudentActive,
 }: PeopleScreenProps) {
+  const { lang, t } = useI18n();
   const today = getTodayGregorian();
   const [showHidden, setShowHidden] = useState(false);
 
@@ -142,14 +131,28 @@ export function PeopleScreen({
   const [stuPhone, setStuPhone] = useState('');
   const [stuTelegram, setStuTelegram] = useState('');
   const [stuMonthStart, setStuMonthStart] = useState(today);
-  const [stuCycleHours, setStuCycleHours] = useState(String(settings.defaultCycleHours));
-  const [stuMonthDays, setStuMonthDays] = useState(String(settings.defaultMonthDays));
+  const [stuCycleHours, setStuCycleHours] = useState(
+    String(settings.defaultCycleHours),
+  );
+  const [stuMonthDays, setStuMonthDays] = useState(
+    String(settings.defaultMonthDays),
+  );
   const [stuExpectedHours, setStuExpectedHours] = useState(
     String(settings.defaultExpectedHours),
   );
   const [stuPriceOverride, setStuPriceOverride] = useState('');
 
   const [saving, setSaving] = useState(false);
+
+  function getDueRuleShortLabel(rule: DueRule, familyDueHours?: number): string {
+    if (rule === 'any') return t('people.dueRuleAnyShort');
+    if (rule === 'familyHours') {
+      return t('people.dueRuleFamilyHoursShort', {
+        hours: familyDueHours ?? 24,
+      });
+    }
+    return t('people.dueRuleAllShort');
+  }
 
   function openNewFamily() {
     setEditingFamily('new');
@@ -178,15 +181,21 @@ export function PeopleScreen({
     try {
       const parsedDueHours = Number(famDueHours);
       const family: Family = {
-        id: editingFamily && editingFamily !== 'new' ? editingFamily.id : crypto.randomUUID(),
+        id:
+          editingFamily && editingFamily !== 'new'
+            ? editingFamily.id
+            : crypto.randomUUID(),
         name: famName.trim(),
         parentName: famParentName.trim() || undefined,
         parentPhone: famParentPhone.trim(),
         parentTelegramUsername: famTelegram.trim() || undefined,
         dueRule: famDueRule,
         familyDueHours:
-          famDueRule === 'familyHours' && parsedDueHours > 0 ? parsedDueHours : undefined,
-        active: editingFamily && editingFamily !== 'new' ? editingFamily.active : true,
+          famDueRule === 'familyHours' && parsedDueHours > 0
+            ? parsedDueHours
+            : undefined,
+        active:
+          editingFamily && editingFamily !== 'new' ? editingFamily.active : true,
       };
       await onSaveFamily(family);
       setEditingFamily(null);
@@ -215,7 +224,9 @@ export function PeopleScreen({
     setEditingStudent({ mode: 'edit', student });
     setStuName(student.name);
     setStuFamilyId(student.familyId);
-    setStuGradeId(currentGradeId ?? activeGrades[0]?.id ?? orderedGrades[0]?.id ?? '');
+    setStuGradeId(
+      currentGradeId ?? activeGrades[0]?.id ?? orderedGrades[0]?.id ?? '',
+    );
     setStuInitialGradeId(currentGradeId);
     setStuPhone(student.phone ?? '');
     setStuTelegram(student.telegramUsername ?? '');
@@ -224,7 +235,9 @@ export function PeopleScreen({
     setStuMonthDays(String(student.monthDays));
     setStuExpectedHours(String(student.expectedHours));
     setStuPriceOverride(
-      student.priceOverride != null ? String(santimToBirr(student.priceOverride)) : '',
+      student.priceOverride != null
+        ? String(santimToBirr(student.priceOverride))
+        : '',
     );
   }
 
@@ -233,7 +246,9 @@ export function PeopleScreen({
     if (!editingStudent || !stuName.trim() || !stuFamilyId) return;
     setSaving(true);
     try {
-      const overrideBirr = stuPriceOverride.trim() ? Number(stuPriceOverride) : NaN;
+      const overrideBirr = stuPriceOverride.trim()
+        ? Number(stuPriceOverride)
+        : NaN;
       const student: Student = {
         id:
           editingStudent.mode === 'edit'
@@ -244,8 +259,14 @@ export function PeopleScreen({
         phone: stuPhone.trim() || undefined,
         telegramUsername: stuTelegram.trim() || undefined,
         monthStart: stuMonthStart,
-        cycleHours: Math.max(1, Number(stuCycleHours) || settings.defaultCycleHours),
-        monthDays: Math.max(1, Number(stuMonthDays) || settings.defaultMonthDays),
+        cycleHours: Math.max(
+          1,
+          Number(stuCycleHours) || settings.defaultCycleHours,
+        ),
+        monthDays: Math.max(
+          1,
+          Number(stuMonthDays) || settings.defaultMonthDays,
+        ),
         expectedHours: Math.max(
           1,
           Number(stuExpectedHours) || settings.defaultExpectedHours,
@@ -254,7 +275,8 @@ export function PeopleScreen({
           Number.isFinite(overrideBirr) && overrideBirr > 0
             ? birrToSantim(overrideBirr)
             : undefined,
-        active: editingStudent.mode === 'edit' ? editingStudent.student.active : true,
+        active:
+          editingStudent.mode === 'edit' ? editingStudent.student.active : true,
       };
 
       const gradeSelection =
@@ -280,29 +302,25 @@ export function PeopleScreen({
     return (
       <form onSubmit={handleSubmitFamily} className="space-y-4 pb-24">
         <div className="flex items-center justify-between">
-          <div>
-            <h2 className="text-[18px] font-bold text-[#1F3A3D]">
-              {editingFamily === 'new' ? 'አዲስ ቤተሰብ ጨምር' : 'ቤተሰብ አርትዕ'}
-            </h2>
-            <p className="text-[12px] text-slate-500">
-              {editingFamily === 'new' ? 'Add family' : 'Edit family'}
-            </p>
-          </div>
+          <h2 className="text-[18px] font-bold text-[#1F3A3D]">
+            {editingFamily === 'new'
+              ? t('people.newFamilyTitle')
+              : t('people.editFamily')}
+          </h2>
           <button
             type="button"
             onClick={() => setEditingFamily(null)}
             className="min-h-[40px] px-3 rounded-lg border border-[#D1E5E6] bg-white text-sm text-slate-600 cursor-pointer"
           >
-            ተመለስ · Back
+            {t('common.back')}
           </button>
         </div>
 
         <div className="rounded-2xl bg-white border border-[#D1E5E6] p-4 space-y-4 shadow-sm">
           <div>
-            <label className="block text-[16px] font-semibold text-[#1F3A3D]">
-              የቤተሰብ ስም
+            <label className="block text-[16px] font-semibold text-[#1F3A3D] mb-1">
+              {t('people.familyName')}
             </label>
-            <p className="text-[12px] text-slate-500 mb-1">Family name</p>
             <input
               type="text"
               required
@@ -314,12 +332,9 @@ export function PeopleScreen({
           </div>
 
           <div>
-            <label className="block text-[16px] font-semibold text-[#1F3A3D]">
-              የእናት ስም (አማራጭ)
+            <label className="block text-[16px] font-semibold text-[#1F3A3D] mb-1">
+              {t('people.parentName')}
             </label>
-            <p className="text-[12px] text-slate-500 mb-1">
-              Mother&apos;s name (optional)
-            </p>
             <input
               type="text"
               value={famParentName}
@@ -330,10 +345,9 @@ export function PeopleScreen({
           </div>
 
           <div>
-            <label className="block text-[16px] font-semibold text-[#1F3A3D]">
-              የእናት ስልክ ቁጥር
+            <label className="block text-[16px] font-semibold text-[#1F3A3D] mb-1">
+              {t('people.parentPhone')}
             </label>
-            <p className="text-[12px] text-slate-500 mb-1">Mother&apos;s phone number</p>
             <input
               type="tel"
               required
@@ -345,12 +359,9 @@ export function PeopleScreen({
           </div>
 
           <div>
-            <label className="block text-[16px] font-semibold text-[#1F3A3D]">
-              ቴሌግራም @username (አማራጭ)
+            <label className="block text-[16px] font-semibold text-[#1F3A3D] mb-1">
+              {t('people.telegramOptional')}
             </label>
-            <p className="text-[12px] text-slate-500 mb-1">
-              Telegram username (optional)
-            </p>
             <input
               type="text"
               value={famTelegram}
@@ -361,36 +372,28 @@ export function PeopleScreen({
           </div>
 
           <div>
-            <label className="block text-[16px] font-semibold text-[#1F3A3D]">
-              የክፍያ ማስታወሻ ህግ
+            <label className="block text-[16px] font-semibold text-[#1F3A3D] mb-1.5">
+              {t('people.dueRule')}
             </label>
-            <p className="text-[12px] text-slate-500 mb-1">Family payment due rule</p>
             <div className="grid grid-cols-1 gap-2">
               {(
                 [
-                  { id: 'all', am: 'ሁሉም ተማሪዎች ሲጨርሱ', en: 'All students finished' },
-                  { id: 'any', am: 'አንድ ተማሪ ሲጨርስ', en: 'Any student finished' },
-                  { id: 'familyHours', am: 'የቤተሰብ ጠቅላላ ሰዓት', en: 'Total family hours' },
+                  { id: 'all', key: 'people.dueRuleAll' },
+                  { id: 'any', key: 'people.dueRuleAny' },
+                  { id: 'familyHours', key: 'people.dueRuleFamilyHours' },
                 ] as const
               ).map((opt) => (
                 <button
                   key={opt.id}
                   type="button"
                   onClick={() => setFamDueRule(opt.id)}
-                  className={`min-h-[48px] rounded-xl border px-3 py-2 text-left cursor-pointer ${
+                  className={`min-h-[48px] rounded-xl border px-3 py-2 text-left text-[15px] font-semibold cursor-pointer ${
                     famDueRule === opt.id
                       ? 'bg-[#1F3A3D] text-white border-[#1F3A3D]'
                       : 'bg-white text-[#1E293B] border-[#D1E5E6]'
                   }`}
                 >
-                  <span className="block text-[15px] font-semibold">{opt.am}</span>
-                  <span
-                    className={`block text-[11px] ${
-                      famDueRule === opt.id ? 'text-[#D1E5E6]' : 'text-slate-500'
-                    }`}
-                  >
-                    {opt.en}
-                  </span>
+                  {t(opt.key)}
                 </button>
               ))}
             </div>
@@ -398,10 +401,9 @@ export function PeopleScreen({
 
           {famDueRule === 'familyHours' && (
             <div>
-              <label className="block text-[16px] font-semibold text-[#1F3A3D]">
-                የቤተሰብ ሰዓት ገደብ
+              <label className="block text-[16px] font-semibold text-[#1F3A3D] mb-1">
+                {t('people.familyDueHours')}
               </label>
-              <p className="text-[12px] text-slate-500 mb-1">Family due hours</p>
               <input
                 type="number"
                 min="1"
@@ -417,12 +419,9 @@ export function PeopleScreen({
         <button
           type="submit"
           disabled={saving}
-          className="w-full min-h-[52px] rounded-xl bg-[#1F3A3D] text-white px-4 py-3 text-center disabled:opacity-60 cursor-pointer"
+          className="w-full min-h-[52px] rounded-xl bg-[#1F3A3D] text-white px-4 py-3 text-center text-[18px] font-semibold disabled:opacity-60 cursor-pointer"
         >
-          <span className="block text-[18px] font-semibold leading-tight">
-            {saving ? 'በማስቀመጥ ላይ...' : 'አስቀምጥ'}
-          </span>
-          <span className="block text-[12px] text-[#D1E5E6]">Save family</span>
+          {saving ? t('common.saving') : t('common.save')}
         </button>
       </form>
     );
@@ -437,29 +436,25 @@ export function PeopleScreen({
     return (
       <form onSubmit={handleSubmitStudent} className="space-y-4 pb-24">
         <div className="flex items-center justify-between">
-          <div>
-            <h2 className="text-[18px] font-bold text-[#1F3A3D]">
-              {editingStudent.mode === 'new' ? 'አዲስ ተማሪ ጨምር' : 'ተማሪ አርትዕ'}
-            </h2>
-            <p className="text-[12px] text-slate-500">
-              {editingStudent.mode === 'new' ? 'Add student' : 'Edit student'}
-            </p>
-          </div>
+          <h2 className="text-[18px] font-bold text-[#1F3A3D]">
+            {editingStudent.mode === 'new'
+              ? t('people.newStudentTitle')
+              : t('people.editStudentTitle')}
+          </h2>
           <button
             type="button"
             onClick={() => setEditingStudent(null)}
             className="min-h-[40px] px-3 rounded-lg border border-[#D1E5E6] bg-white text-sm text-slate-600 cursor-pointer"
           >
-            ተመለስ · Back
+            {t('common.back')}
           </button>
         </div>
 
         <div className="rounded-2xl bg-white border border-[#D1E5E6] p-4 space-y-4 shadow-sm">
           <div>
-            <label className="block text-[16px] font-semibold text-[#1F3A3D]">
-              የተማሪ ስም
+            <label className="block text-[16px] font-semibold text-[#1F3A3D] mb-1">
+              {t('people.studentName')}
             </label>
-            <p className="text-[12px] text-slate-500 mb-1">Student name</p>
             <input
               type="text"
               required
@@ -471,12 +466,9 @@ export function PeopleScreen({
           </div>
 
           <div>
-            <label className="block text-[16px] font-semibold text-[#1F3A3D]">
-              ክፍል
+            <label className="block text-[16px] font-semibold text-[#1F3A3D] mb-1">
+              {t('people.grade')}
             </label>
-            <p className="text-[12px] text-slate-500 mb-1">
-              Grade (changing grade applies from today; past sessions keep their price)
-            </p>
             <select
               value={stuGradeId}
               onChange={(e) => setStuGradeId(e.target.value)}
@@ -484,18 +476,16 @@ export function PeopleScreen({
             >
               {selectableGrades.map((g) => (
                 <option key={g.id} value={g.id}>
-                  {g.nameAm}
-                  {g.nameEn ? ` (${g.nameEn})` : ''}
+                  {getLocalizedName(g, lang)}
                 </option>
               ))}
             </select>
           </div>
 
           <div>
-            <label className="block text-[16px] font-semibold text-[#1F3A3D]">
-              የትምህርት ወር መጀመሪያ ቀን
+            <label className="block text-[16px] font-semibold text-[#1F3A3D] mb-1">
+              {t('people.monthStart')}
             </label>
-            <p className="text-[12px] text-slate-500 mb-1">Teaching month start date</p>
             <EthiopianDatePicker
               value={stuMonthStart}
               onChange={setStuMonthStart}
@@ -504,10 +494,9 @@ export function PeopleScreen({
 
           <div className="grid grid-cols-3 gap-2">
             <div>
-              <label className="block text-[13px] font-semibold text-[#1F3A3D]">
-                የዑደት ሰዓት
+              <label className="block text-[13px] font-semibold text-[#1F3A3D] mb-1">
+                {t('people.cycleHours')}
               </label>
-              <p className="text-[11px] text-slate-500 mb-1">Cycle hrs</p>
               <input
                 type="number"
                 min="1"
@@ -518,10 +507,9 @@ export function PeopleScreen({
               />
             </div>
             <div>
-              <label className="block text-[13px] font-semibold text-[#1F3A3D]">
-                የወር ቀናት
+              <label className="block text-[13px] font-semibold text-[#1F3A3D] mb-1">
+                {t('people.monthDays')}
               </label>
-              <p className="text-[11px] text-slate-500 mb-1">Month days</p>
               <input
                 type="number"
                 min="1"
@@ -531,10 +519,9 @@ export function PeopleScreen({
               />
             </div>
             <div>
-              <label className="block text-[13px] font-semibold text-[#1F3A3D]">
-                የሚጠበቅ ሰዓት
+              <label className="block text-[13px] font-semibold text-[#1F3A3D] mb-1">
+                {t('people.expectedHours')}
               </label>
-              <p className="text-[11px] text-slate-500 mb-1">Expected hrs</p>
               <input
                 type="number"
                 min="1"
@@ -547,28 +534,24 @@ export function PeopleScreen({
           </div>
 
           <div>
-            <label className="block text-[16px] font-semibold text-[#1F3A3D]">
-              ልዩ የሰዓት ዋጋ (አማራጭ፣ በብር)
+            <label className="block text-[16px] font-semibold text-[#1F3A3D] mb-1">
+              {t('people.priceOverride')}
             </label>
-            <p className="text-[12px] text-slate-500 mb-1">
-              Special price override in Birr (optional; leaves old sessions unchanged)
-            </p>
             <input
               type="number"
               min="0"
               step="any"
               value={stuPriceOverride}
               onChange={(e) => setStuPriceOverride(e.target.value)}
-              placeholder="ባዶ ከሆነ የክፍል ዋጋ ይጠቀማል / Empty = grade price"
+              placeholder={t('people.priceOverridePlaceholder')}
               className="w-full min-h-[48px] rounded-xl border border-[#D1E5E6] px-3 text-base"
             />
           </div>
 
           <div>
-            <label className="block text-[16px] font-semibold text-[#1F3A3D]">
-              የተማሪ ስልክ (አማራጭ)
+            <label className="block text-[16px] font-semibold text-[#1F3A3D] mb-1">
+              {t('people.studentPhone')}
             </label>
-            <p className="text-[12px] text-slate-500 mb-1">Student phone (optional)</p>
             <input
               type="tel"
               value={stuPhone}
@@ -579,12 +562,9 @@ export function PeopleScreen({
           </div>
 
           <div>
-            <label className="block text-[16px] font-semibold text-[#1F3A3D]">
-              የተማሪ ቴሌግራም @username (አማራጭ)
+            <label className="block text-[16px] font-semibold text-[#1F3A3D] mb-1">
+              {t('people.studentTelegram')}
             </label>
-            <p className="text-[12px] text-slate-500 mb-1">
-              Student Telegram username (optional)
-            </p>
             <input
               type="text"
               value={stuTelegram}
@@ -598,12 +578,9 @@ export function PeopleScreen({
         <button
           type="submit"
           disabled={saving}
-          className="w-full min-h-[52px] rounded-xl bg-[#1F3A3D] text-white px-4 py-3 text-center disabled:opacity-60 cursor-pointer"
+          className="w-full min-h-[52px] rounded-xl bg-[#1F3A3D] text-white px-4 py-3 text-center text-[18px] font-semibold disabled:opacity-60 cursor-pointer"
         >
-          <span className="block text-[18px] font-semibold leading-tight">
-            {saving ? 'በማስቀመጥ ላይ...' : 'አስቀምጥ'}
-          </span>
-          <span className="block text-[12px] text-[#D1E5E6]">Save student</span>
+          {saving ? t('common.saving') : t('common.save')}
         </button>
       </form>
     );
@@ -612,16 +589,15 @@ export function PeopleScreen({
   return (
     <div className="space-y-4 pb-24">
       <div className="flex items-center justify-between gap-2">
-        <div>
-          <h2 className="text-[18px] font-bold text-[#1F3A3D]">ቤተሰቦች እና ተማሪዎች</h2>
-          <p className="text-[12px] text-slate-500">Families &amp; students</p>
-        </div>
+        <h2 className="text-[18px] font-bold text-[#1F3A3D]">
+          {t('people.title')}
+        </h2>
         <button
           type="button"
           onClick={openNewFamily}
           className="min-h-[44px] px-4 rounded-xl bg-[#1F3A3D] text-white text-sm font-semibold cursor-pointer"
         >
-          + ቤተሰብ · Add family
+          {t('people.addFamily')}
         </button>
       </div>
 
@@ -632,17 +608,15 @@ export function PeopleScreen({
           onChange={(e) => setShowHidden(e.target.checked)}
           className="w-4 h-4 accent-[#1F3A3D]"
         />
-        <span>የተደበቁ አሳይ · Show hidden</span>
+        <span>{t('common.showHidden')}</span>
       </label>
 
       {visibleFamilies.length === 0 ? (
         <section className="rounded-2xl bg-white border border-[#D1E5E6] p-6 text-center space-y-2 shadow-sm">
           <p className="text-[16px] font-semibold text-[#1F3A3D]">
-            ምንም ቤተሰብ የለም
+            {t('people.emptyTitle')}
           </p>
-          <p className="text-[12px] text-slate-500">
-            No families yet. Tap &ldquo;Add family&rdquo; above to get started.
-          </p>
+          <p className="text-[13px] text-slate-500">{t('people.emptyBody')}</p>
         </section>
       ) : (
         <div className="space-y-4">
@@ -650,7 +624,7 @@ export function PeopleScreen({
             const famStudents = students.filter(
               (s) => s.familyId === family.id && (showHidden || s.active),
             );
-            const dueRuleLabel = getDueRuleLabel(
+            const dueRuleLabel = getDueRuleShortLabel(
               family.dueRule,
               family.familyDueHours,
             );
@@ -670,15 +644,17 @@ export function PeopleScreen({
                       </h3>
                       {!family.active && (
                         <span className="text-[11px] px-2 py-0.5 rounded-full bg-slate-200 text-slate-700">
-                          ተደብቋል · Hidden
+                          {t('common.hidden')}
                         </span>
                       )}
                     </div>
                     {family.parentName && (
-                      <p className="text-xs text-slate-600">{family.parentName}</p>
+                      <p className="text-xs text-slate-600">
+                        {family.parentName}
+                      </p>
                     )}
                     <p className="text-xs text-slate-500 mt-0.5">
-                      {family.parentPhone} · {dueRuleLabel.am} ({dueRuleLabel.en})
+                      {family.parentPhone} · {dueRuleLabel}
                     </p>
                   </div>
 
@@ -688,14 +664,16 @@ export function PeopleScreen({
                       onClick={() => openEditFamily(family)}
                       className="min-h-[36px] px-3 rounded-lg border border-[#D1E5E6] text-xs font-semibold text-[#1F3A3D] cursor-pointer"
                     >
-                      አርትዕ · Edit
+                      {t('common.edit')}
                     </button>
                     <button
                       type="button"
-                      onClick={() => onToggleFamilyActive(family.id, !family.active)}
+                      onClick={() =>
+                        onToggleFamilyActive(family.id, !family.active)
+                      }
                       className="min-h-[36px] px-3 rounded-lg border border-[#D1E5E6] text-xs text-slate-600 cursor-pointer"
                     >
-                      {family.active ? 'ደብቅ · Hide' : 'መልስ · Show'}
+                      {family.active ? t('common.hide') : t('common.show')}
                     </button>
                   </div>
                 </div>
@@ -709,19 +687,23 @@ export function PeopleScreen({
                 <div className="pt-2 border-t border-[#D1E5E6] space-y-2.5">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-semibold text-[#2C5357]">
-                      ተማሪዎች · Students ({famStudents.length})
+                      {t('people.studentsCount', { count: famStudents.length })}
                     </span>
                     <button
                       type="button"
                       onClick={() => openNewStudent(family.id)}
                       className="min-h-[36px] px-3 rounded-lg bg-[#2C5357] text-white text-xs font-semibold cursor-pointer"
                     >
-                      + ተማሪ · Add student
+                      {t('people.addStudent')}
                     </button>
                   </div>
 
                   {famStudents.map((student) => {
-                    const gradeId = getGradeOnDate(studentGrades, student.id, today);
+                    const gradeId = getGradeOnDate(
+                      studentGrades,
+                      student.id,
+                      today,
+                    );
                     const grade = gradeId ? gradeById.get(gradeId) : undefined;
                     return (
                       <div
@@ -738,23 +720,29 @@ export function PeopleScreen({
                               </span>
                               {grade != null && (
                                 <span className="text-xs px-2 py-0.5 rounded-full bg-[#EBF3F3] text-[#2C5357] font-semibold">
-                                  {grade.nameAm}
-                                  {grade.nameEn ? ` · ${grade.nameEn}` : ''}
+                                  {getLocalizedName(grade, lang)}
                                 </span>
                               )}
                               {!student.active && (
                                 <span className="text-[11px] px-2 py-0.5 rounded-full bg-slate-200 text-slate-700">
-                                  ተደብቋል · Hidden
+                                  {t('common.hidden')}
                                 </span>
                               )}
                             </div>
                             <p className="text-xs text-slate-500 mt-0.5">
-                              ዑደት {student.cycleHours} ሰዓት · ወር ከ{' '}
-                              {formatEthiopianDate(student.monthStart)}
+                              {t('people.studentCycleSummary', {
+                                hours: student.cycleHours,
+                                date: formatEthiopianDate(
+                                  student.monthStart,
+                                  lang,
+                                ),
+                              })}
                             </p>
                             {student.priceOverride != null && (
                               <p className="text-xs font-semibold text-[#92400E] mt-0.5">
-                                ልዩ ዋጋ · Special price: {formatBirr(student.priceOverride)} ብር/ሰዓት
+                                {t('people.specialPrice', {
+                                  price: formatBirr(student.priceOverride),
+                                })}
                               </p>
                             )}
                           </div>
@@ -765,16 +753,21 @@ export function PeopleScreen({
                               onClick={() => openEditStudent(student)}
                               className="min-h-[36px] px-2.5 rounded-lg border border-[#D1E5E6] bg-white text-xs font-semibold text-[#1F3A3D] cursor-pointer"
                             >
-                              አርትዕ · Edit
+                              {t('common.edit')}
                             </button>
                             <button
                               type="button"
                               onClick={() =>
-                                onToggleStudentActive(student.id, !student.active)
+                                onToggleStudentActive(
+                                  student.id,
+                                  !student.active,
+                                )
                               }
                               className="min-h-[36px] px-2.5 rounded-lg border border-[#D1E5E6] bg-white text-xs text-slate-600 cursor-pointer"
                             >
-                              {student.active ? 'ደብቅ · Hide' : 'መልስ · Show'}
+                              {student.active
+                                ? t('common.hide')
+                                : t('common.show')}
                             </button>
                           </div>
                         </div>
