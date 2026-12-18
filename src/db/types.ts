@@ -1,0 +1,102 @@
+import type { DueRule } from '../logic/money';
+
+export type HomeworkStatus = 'done' | 'partly' | 'not_done';
+
+export type ThemeMode = 'light' | 'dark' | 'auto';
+
+export interface Family {
+  id: string;
+  name: string;
+  parentName?: string;
+  parentPhone: string;
+  parentTelegramUsername?: string;
+  dueRule: DueRule;
+  familyDueHours?: number;
+  active: boolean;
+}
+
+export interface Student {
+  id: string;
+  familyId: string;
+  name: string;
+  phone?: string;
+  monthStart: string; // YYYY-MM-DD
+  cycleHours: number;
+  monthDays: number;
+  expectedHours: number;
+  priceOverride?: number; // whole santim
+  telegramUsername?: string;
+  active: boolean;
+}
+
+export interface StudentGrade {
+  id: string;
+  studentId: string;
+  grade: number;
+  fromDate: string; // YYYY-MM-DD
+}
+
+export interface GradePrice {
+  id: string;
+  grade: number;
+  fromDate: string; // YYYY-MM-DD
+  pricePerHour: number; // whole santim
+}
+
+export interface Subject {
+  id: string;
+  name: string;
+  active: boolean;
+}
+
+export interface Session {
+  id: string;
+  studentId: string;
+  date: string; // YYYY-MM-DD
+  subjectId: string;
+  hours: number;
+  pricePerHour: number; // whole santim
+  topic?: string;
+  understanding?: 1 | 2 | 3 | 4 | 5;
+  homework?: HomeworkStatus;
+  nextPlan?: string;
+  createdAt: string; // ISO timestamp
+}
+
+export interface Payment {
+  id: string;
+  familyId: string;
+  date: string; // YYYY-MM-DD
+  amount: number; // whole santim
+  note?: string;
+  createdAt: string; // ISO timestamp
+}
+
+export interface Settings {
+  id: 'default';
+  pinHash?: string;
+  pinSalt?: string;
+  failedPinAttempts: number;
+  pinLockedUntil?: string;
+  securityQuestion?: string;
+  securityAnswerHash?: string;
+  securityAnswerSalt?: string;
+  theme: ThemeMode;
+  backupEveryDays: number;
+  backupReminderDismissedUntil?: string;
+  defaultCycleHours: number;
+  defaultMonthDays: number;
+  defaultExpectedHours: number;
+  defaultDueRule: DueRule;
+  lastBackupAt?: string;
+}
+
+export interface MonthResult {
+  id: string;
+  studentId: string;
+  monthStart: string; // YYYY-MM-DD
+  monthEnd: string; // YYYY-MM-DD
+  expectedHours: number;
+  doneHours: number;
+  dismissed: boolean;
+}
