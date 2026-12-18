@@ -1,1 +1,76 @@
 @import "tailwindcss";
+
+@layer base {
+  html,
+  body {
+    font-family: 'Noto Sans Ethiopic', system-ui, -apple-system, sans-serif;
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+/* Dark theme overrides matching BRD section 9 */
+html.dark body,
+html.dark .app-shell {
+  background-color: #0F1B1D;
+  color: #E6F0F0;
+}
+
+html.dark header {
+  background-color: #3E7A80;
+}
+
+html.dark nav {
+  background-color: #1A2E31;
+  border-color: #2C5357;
+}
+
+html.dark section,
+html.dark .bg-white {
+  background-color: #1A2E31;
+  border-color: #2C5357;
+  color: #E6F0F0;
+}
+
+html.dark .bg-\[\#F8FBFB\],
+html.dark .bg-\[\#EBF3F3\] {
+  background-color: #132326;
+  border-color: #2C5357;
+}
+
+html.dark .text-\[\#1F3A3D\],
+html.dark .text-\[\#1E293B\],
+html.dark .text-\[\#2C5357\] {
+  color: #E6F0F0;
+}
+
+html.dark .text-slate-500,
+html.dark .text-slate-600 {
+  color: #9FB5B7;
+}
+
+html.dark input,
+html.dark select,
+html.dark textarea {
+  background-color: #0F1B1D;
+  color: #E6F0F0;
+  border-color: #2C5357;
+}
+
+html.dark .bg-\[\#FEF3C7\] {
+  background-color: #3A2E0B;
+  color: #FCD34D;
+}
+
+html.dark .text-\[\#92400E\] {
+  color: #FCD34D;
+}
+
+html.dark .bg-\[\#D1FAE5\] {
+  background-color: #12372A;
+  color: #86EFAC;
+}
+
+html.dark .bg-\[\#FEE2E2\] {
+  background-color: #3F1A1A;
+  color: #FCA5A5;
+}
