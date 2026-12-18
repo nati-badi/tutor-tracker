@@ -92,6 +92,10 @@ export const am = {
   'logSession.noGradePrice': 'ለዚህ ቀን የክፍል ዋጋ አልተገኘም',
   'logSession.saveError': 'ክፍለ ጊዜውን ማስቀመጥ አልተቻለም።',
   'logSession.saveSession': 'አስቀምጥ',
+  'logSession.lastTime': 'ባለፈው',
+  'logSession.lastTimeTopic': 'ርዕስ፦',
+  'logSession.lastTimeHomework': 'የቤት ሥራ፦',
+  'logSession.lastTimeNext': 'ቀጣይ፦',
 
   // Add payment
   'addPayment.title': 'ክፍያ ጨምር',
@@ -131,10 +135,16 @@ export const am = {
   'history.understandingLabel': 'መረዳት፦',
   'history.homeworkLabel': 'የቤት ሥራ፦',
   'history.nextPlanLabel': 'ቀጣይ እቅድ፦',
-  'history.confirmDeleteSession': 'ይህን ክፍለ ጊዜ መሰረዝ ይፈልጋሉ?',
-  'history.confirmDeletePayment': 'ይህን ክፍያ መሰረዝ ይፈልጋሉ?',
+  'history.confirmDeleteSession':
+    'ይህን ክፍለ ጊዜ መሰረዝ ይፈልጋሉ? በ30 ቀን ውስጥ ከቅንብር መመለስ ይችላሉ።',
+  'history.confirmDeletePayment':
+    'ይህን ክፍያ መሰረዝ ይፈልጋሉ? በ30 ቀን ውስጥ ከቅንብር መመለስ ይችላሉ።',
   'history.confirmDeleteYes': 'አዎ፣ ሰርዝ',
   'history.paymentLabel': 'ክፍያ',
+  'history.thisMonthSummary': 'የዚህ ወር ማጠቃለያ',
+  'history.monthLate': '{hours} ሰዓት ዘግይቷል',
+  'history.monthEarly': '{hours} ሰዓት ቀድሟል',
+  'history.monthOnTrack': 'በሰዓቱ',
 
   // People
   'people.title': 'ቤተሰቦች እና ተማሪዎች',
@@ -220,6 +230,19 @@ export const am = {
   'settings.backupShared': 'ምትኬ ተጋርቷል ✓',
   'settings.backupDownloaded': 'ምትኬ ወደ ስልኩ ተቀምጧል ✓',
   'settings.backupCancelled': 'ምትኬ ተሰርዟል',
+  'settings.dataProtection': 'የመረጃ ጥበቃ',
+  'settings.dataProtectionProtected': 'ተጠብቋል',
+  'settings.dataProtectionNotProtected': 'አልተጠበቀም',
+  'settings.dataProtectionUnsupported': 'በዚህ አሳሽ አይደገፍም',
+  'settings.dataProtectionWarning':
+    'በተደጋጋሚ ምትኬ ይያዙ። የስልኩ ማከማቻ ሲሞላ የመተግበሪያውን መረጃ ሊሰርዝ ይችላል።',
+  'settings.recentlyDeleted': 'በቅርቡ የተሰረዙ',
+  'settings.recentlyDeletedCount': '{count} የተሰረዙ',
+  'settings.recentlyDeletedEmpty': 'በቅርቡ የተሰረዘ መረጃ የለም',
+  'settings.recentlyDeletedHint':
+    'የተሰረዙ ክፍለ ጊዜያት እና ክፍያዎች ለ30 ቀናት ይቀመጣሉ፣ ከዚያ በኋላ ለዘላለም ይጠፋሉ።',
+  'settings.deletedOn': 'የተሰረዘበት፦ {date}',
+  'settings.restoreItem': 'መልስ',
   'settings.pinAndSecurity': 'ፒን እና ደህንነት',
   'settings.changePin': 'ፒን ቀይር',
   'settings.securityQuestion': 'የደህንነት ጥያቄ',

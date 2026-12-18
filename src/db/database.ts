@@ -5,6 +5,7 @@ import {
   type LegacyV1StudentGrade,
   type LegacyV1Subject,
 } from '../logic/migration';
+import { partitionExpiredDeleted } from '../logic/softDelete';
 import type {
   Family,
   Grade,
@@ -105,10 +106,54 @@ export class TutorTrackerDB extends Dexie {
           await tx.table('subjects').bulkPut(migrated.subjects);
         }
       });
+
+    this.version(3)
+      .stores({
+        families: 'id, name, active',
+        students: 'id, familyId, name, active',
+        grades: 'id, sortOrder, active',
+        studentGrades: 'id, studentId, gradeId, [studentId+fromDate]',
+        gradePrices: 'id, gradeId, [gradeId+fromDate]',
+        subjects: 'id, nameAm, active',
+        sessions: 'id, studentId, date, subjectId, [studentId+date], deletedAt',
+        payments: 'id, familyId, date, [familyId+date], deletedAt',
+        settings: 'id',
+        monthResults: 'id, studentId, &[studentId+monthStart]',
+      })
+      .upgrade(async () => {
+        // Existing sessions and payments remain active (deletedAt undefined).
+      });
   }
 }
 
 export const db = new TutorTrackerDB();
+
+export async function purgeExpiredDeletedRecords(
+  nowMs: number = Date.now(),
+  database: TutorTrackerDB = db,
+): Promise<{ deletedSessions: number; deletedPayments: number }> {
+  const [sessions, payments] = await Promise.all([
+    database.sessions.toArray(),
+    database.payments.toArray(),
+  ]);
+
+  const sessionPartition = partitionExpiredDeleted(sessions, nowMs);
+  const paymentPartition = partitionExpiredDeleted(payments, nowMs);
+
+  await Promise.all([
+    sessionPartition.expiredIds.length > 0
+      ? database.sessions.bulkDelete(sessionPartition.expiredIds)
+      : Promise.resolve(),
+    paymentPartition.expiredIds.length > 0
+      ? database.payments.bulkDelete(paymentPartition.expiredIds)
+      : Promise.resolve(),
+  ]);
+
+  return {
+    deletedSessions: sessionPartition.expiredIds.length,
+    deletedPayments: paymentPartition.expiredIds.length,
+  };
+}
 
 export async function ensureDefaultSettings(
   database: TutorTrackerDB = db,

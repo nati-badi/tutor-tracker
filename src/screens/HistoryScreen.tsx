@@ -13,13 +13,14 @@ import type {
   Subject,
 } from '../db/types';
 import { getLocalizedName, useI18n, type TranslationKey } from '../i18n';
-import { formatEthiopianDate } from '../logic/dates';
+import { formatEthiopianDate, getTodayGregorian } from '../logic/dates';
 import {
   calculateFamilyLedger,
   computeSessionEarned,
   formatBirr,
   type SessionPaymentStatus,
 } from '../logic/money';
+import { getCurrentMonthSummaries } from '../logic/monthSummary';
 
 interface HistoryScreenProps {
   families: Family[];
@@ -65,6 +66,11 @@ function getHomeworkKey(status: HomeworkStatus): TranslationKey {
   return 'logSession.homeworkNotDone';
 }
 
+function formatCompactHours(hours: number): string {
+  const rounded = Math.round(hours * 10) / 10;
+  return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
+}
+
 export function HistoryScreen({
   families,
   students,
@@ -77,10 +83,16 @@ export function HistoryScreen({
   onDeletePayment,
 }: HistoryScreenProps) {
   const { lang, t } = useI18n();
+  const today = getTodayGregorian();
   const [selectedStudentId, setSelectedStudentId] = useState<string>('all');
   const [expandedKey, setExpandedKey] = useState<string | null>(null);
   const [confirmDeleteKey, setConfirmDeleteKey] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
+
+  const monthSummaries = useMemo(
+    () => getCurrentMonthSummaries({ students, sessions, today }),
+    [students, sessions, today],
+  );
 
   const familyById = useMemo(
     () => new Map(families.map((f) => [f.id, f])),
@@ -176,6 +188,55 @@ export function HistoryScreen({
       <h2 className="text-[20px] font-bold text-foreground leading-tight">
         {t('history.title')}
       </h2>
+
+      {/* Current teaching month summary (one compact line per student) */}
+      {monthSummaries.length > 0 && (
+        <Card className="p-3.5 space-y-2">
+          <div className="text-[12px] font-semibold text-muted-foreground">
+            {t('history.thisMonthSummary')}
+          </div>
+          <div className="space-y-1.5">
+            {monthSummaries.map((item) => (
+              <div
+                key={item.studentId}
+                className="flex items-center justify-between gap-2 text-[13px] leading-tight"
+              >
+                <span className="font-bold text-foreground truncate min-w-0">
+                  {item.studentName}
+                </span>
+                <div className="flex items-center gap-2 shrink-0 tabular-nums">
+                  <span className="text-muted-foreground">
+                    {formatCompactHours(item.doneHours)}/{item.expectedHours}{' '}
+                    {t('common.hoursShort')}
+                  </span>
+                  <span className="font-semibold text-money-fg">
+                    {formatBirr(item.earnedSantim)} {t('common.birr')}
+                  </span>
+                  {item.status === 'late' && (
+                    <span className="font-semibold text-due-fg">
+                      {t('history.monthLate', {
+                        hours: formatCompactHours(item.lateHours),
+                      })}
+                    </span>
+                  )}
+                  {item.status === 'early' && (
+                    <span className="font-semibold text-paid-fg">
+                      {t('history.monthEarly', {
+                        hours: formatCompactHours(item.earlyHours),
+                      })}
+                    </span>
+                  )}
+                  {item.status === 'on_track' && (
+                    <span className="font-semibold text-paid-fg">
+                      {t('history.monthOnTrack')}
+                    </span>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
 
       {/* Filter by student */}
       {students.length > 0 && (

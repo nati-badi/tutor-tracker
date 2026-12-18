@@ -17,6 +17,7 @@ import {
   type LegacyV1StudentGrade,
   type LegacyV1Subject,
 } from './migration';
+import { isExpiredDeleted } from './softDelete';
 
 export const BACKUP_APP_ID = 'tutor-tracker';
 export const BACKUP_SCHEMA_VERSION = 2;
@@ -81,6 +82,14 @@ export function createBackupPayload(
   },
   exportedAt: string = new Date().toISOString(),
 ): BackupPayload {
+  const exportedAtMs = Date.parse(exportedAt);
+  const sessions = Number.isNaN(exportedAtMs)
+    ? input.sessions
+    : input.sessions.filter((s) => !isExpiredDeleted(s.deletedAt, exportedAtMs));
+  const payments = Number.isNaN(exportedAtMs)
+    ? input.payments
+    : input.payments.filter((p) => !isExpiredDeleted(p.deletedAt, exportedAtMs));
+
   return {
     appId: BACKUP_APP_ID,
     schemaVersion: BACKUP_SCHEMA_VERSION,
@@ -92,8 +101,8 @@ export function createBackupPayload(
       studentGrades: input.studentGrades,
       gradePrices: input.gradePrices,
       subjects: input.subjects,
-      sessions: input.sessions,
-      payments: input.payments,
+      sessions,
+      payments,
       monthResults: input.monthResults,
       settings: {
         theme: input.settings.theme,
@@ -173,7 +182,8 @@ function validateCommonTables(d: Record<string, unknown>): string | null {
       !isNonEmptyString(ses.subjectId) ||
       !isNumber(ses.hours) ||
       !isNumber(ses.pricePerHour) ||
-      !isNonEmptyString(ses.createdAt)
+      !isNonEmptyString(ses.createdAt) ||
+      !isOptionalString(ses.deletedAt)
     ) {
       return 'Invalid session record in backup';
     }
@@ -186,7 +196,8 @@ function validateCommonTables(d: Record<string, unknown>): string | null {
       !isNonEmptyString(pay.familyId) ||
       !isNonEmptyString(pay.date) ||
       !isNumber(pay.amount) ||
-      !isNonEmptyString(pay.createdAt)
+      !isNonEmptyString(pay.createdAt) ||
+      !isOptionalString(pay.deletedAt)
     ) {
       return 'Invalid payment record in backup';
     }

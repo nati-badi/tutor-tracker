@@ -72,6 +72,7 @@ export interface Session {
   homework?: HomeworkStatus;
   nextPlan?: string;
   createdAt: string; // ISO timestamp
+  deletedAt?: string; // ISO timestamp
 }
 
 export interface Payment {
@@ -81,6 +82,7 @@ export interface Payment {
   amount: number; // whole santim
   note?: string;
   createdAt: string; // ISO timestamp
+  deletedAt?: string; // ISO timestamp
 }
 
 export interface Settings {

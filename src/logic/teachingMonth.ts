@@ -13,6 +13,7 @@ export interface TeachingMonthSession {
   studentId: string;
   date: string; // YYYY-MM-DD
   hours: number;
+  deletedAt?: string;
 }
 
 export interface TeachingMonthPeriod {
@@ -71,7 +72,11 @@ export function sumHoursInPeriod(
 ): number {
   return sessions
     .filter(
-      (s) => s.studentId === studentId && s.date >= monthStart && s.date <= monthEnd,
+      (s) =>
+        !s.deletedAt &&
+        s.studentId === studentId &&
+        s.date >= monthStart &&
+        s.date <= monthEnd,
     )
     .reduce((sum, s) => sum + s.hours, 0);
 }

@@ -109,6 +109,70 @@ describe('backup logic', () => {
     }
   });
 
+  it('keeps deleted records inside 30 days across backup and restore, and drops expired ones', () => {
+    const exportedAt = '2026-12-18T08:00:00.000Z';
+    const inputWithDeleted = {
+      ...sampleInput,
+      sessions: [
+        ...sampleInput.sessions,
+        {
+          id: 'ses-del-recent',
+          studentId: 'stu-1',
+          date: '2026-12-02',
+          subjectId: 'sub-1',
+          hours: 1,
+          pricePerHour: 47500,
+          createdAt: '2026-12-02T10:00:00.000Z',
+          deletedAt: '2026-12-10T10:00:00.000Z', // 8 days ago -> kept
+        },
+        {
+          id: 'ses-del-expired',
+          studentId: 'stu-1',
+          date: '2026-11-01',
+          subjectId: 'sub-1',
+          hours: 1,
+          pricePerHour: 47500,
+          createdAt: '2026-11-01T10:00:00.000Z',
+          deletedAt: '2026-11-10T10:00:00.000Z', // > 30 days ago -> dropped
+        },
+      ],
+      payments: [
+        ...sampleInput.payments,
+        {
+          id: 'pay-del-recent',
+          familyId: 'fam-1',
+          date: '2026-12-06',
+          amount: 20000,
+          createdAt: '2026-12-06T10:00:00.000Z',
+          deletedAt: '2026-12-12T10:00:00.000Z', // 6 days ago -> kept
+        },
+      ],
+    };
+
+    const exported = createBackupPayload(inputWithDeleted, exportedAt);
+    expect(exported.data.sessions.map((s) => s.id)).toEqual([
+      'ses-1',
+      'ses-del-recent',
+    ]);
+    expect(exported.data.payments.map((p) => p.id)).toEqual([
+      'pay-1',
+      'pay-del-recent',
+    ]);
+
+    const parsed = parseAndValidateBackup(JSON.stringify(exported));
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) {
+      expect(parsed.payload.data.sessions).toEqual(exported.data.sessions);
+      expect(parsed.payload.data.payments).toEqual(exported.data.payments);
+      expect(parsed.payload.data.sessions[1].deletedAt).toBe(
+        '2026-12-10T10:00:00.000Z',
+      );
+      expect(parsed.payload.data.payments[1].deletedAt).toBe(
+        '2026-12-12T10:00:00.000Z',
+      );
+    }
+  });
+
   it('accepts a schemaVersion 1 backup file and converts it to schemaVersion 2', () => {
     const v1Backup = {
       appId: BACKUP_APP_ID,

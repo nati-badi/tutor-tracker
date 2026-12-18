@@ -37,6 +37,7 @@ export interface MoneySession {
   hours: number;
   pricePerHour: number; // whole santim
   createdAt: string | number;
+  deletedAt?: string;
 }
 
 export interface MoneyPayment {
@@ -45,6 +46,7 @@ export interface MoneyPayment {
   date: string; // YYYY-MM-DD
   amount: number; // whole santim
   createdAt: string | number;
+  deletedAt?: string;
 }
 
 export interface SettledSession {
@@ -185,10 +187,12 @@ export function calculateFamilyLedger(params: {
   const studentIdSet = new Set(familyStudents.map((s) => s.id));
 
   const familySessions = sortSessionsFifo(
-    sessions.filter((s) => studentIdSet.has(s.studentId)),
+    sessions.filter((s) => !s.deletedAt && studentIdSet.has(s.studentId)),
   );
 
-  const familyPayments = payments.filter((p) => p.familyId === family.id);
+  const familyPayments = payments.filter(
+    (p) => !p.deletedAt && p.familyId === family.id,
+  );
   const totalPaid = familyPayments.reduce((sum, p) => sum + p.amount, 0);
 
   let remainingPayment = totalPaid;
@@ -367,7 +371,7 @@ export function getLastSessionForStudent<T extends MoneySession>(
   studentId: string,
 ): T | null {
   const studentSessions = sortSessionsFifo(
-    sessions.filter((s) => s.studentId === studentId),
+    sessions.filter((s) => !s.deletedAt && s.studentId === studentId),
   );
   if (studentSessions.length === 0) {
     return null;

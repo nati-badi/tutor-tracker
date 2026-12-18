@@ -15,7 +15,8 @@ import type {
   Subject,
 } from '../db/types';
 import { getLocalizedName, useI18n, type TranslationKey } from '../i18n';
-import { getTodayGregorian } from '../logic/dates';
+import { formatEthiopianDate, getTodayGregorian } from '../logic/dates';
+import { getLastTimeSummary } from '../logic/lastTime';
 import {
   computeSessionEarned,
   formatBirr,
@@ -27,6 +28,7 @@ interface LogSessionScreenProps {
   subjects: Subject[];
   studentGrades: StudentGrade[];
   gradePrices: GradePrice[];
+  sessions: Session[];
   initialSession?: Session;
   onSave: (session: Session) => Promise<void>;
   onCancel: () => void;
@@ -50,6 +52,7 @@ export function LogSessionScreen({
   subjects,
   studentGrades,
   gradePrices,
+  sessions,
   initialSession,
   onSave,
   onCancel,
@@ -95,6 +98,19 @@ export function LogSessionScreen({
 
   const selectedStudent =
     selectableStudents.find((s) => s.id === studentId) ?? null;
+
+  const lastTime = getLastTimeSummary(sessions, studentId, initialSession?.id);
+  const lastTimeSubject = lastTime
+    ? subjects.find((s) => s.id === lastTime.subjectId) ?? null
+    : null;
+  const lastTimeHomeworkKey: TranslationKey | null =
+    lastTime?.homework === 'done'
+      ? 'logSession.homeworkDone'
+      : lastTime?.homework === 'partly'
+        ? 'logSession.homeworkPartly'
+        : lastTime?.homework === 'not_done'
+          ? 'logSession.homeworkNotDone'
+          : null;
 
   // Rule 5 & Section 5 Rule 10: Keep saved price when editing unless student or date changed.
   const keepSavedPrice =
@@ -181,9 +197,9 @@ export function LogSessionScreen({
         </Card>
       ) : (
         <>
-          <Card className="p-5 space-y-6">
+          <Card className="p-4 space-y-4">
             {/* 1. Student */}
-            <section className="space-y-2.5">
+            <section className="space-y-2">
               <div className="text-[16px] font-semibold text-foreground leading-tight">
                 {t('logSession.pickStudent')}
               </div>
@@ -195,7 +211,7 @@ export function LogSessionScreen({
                       key={student.id}
                       type="button"
                       onClick={() => setStudentId(student.id)}
-                      className={`min-h-[56px] rounded-[20px] px-4 py-3 text-[16px] font-semibold transition-colors cursor-pointer ${
+                      className={`min-h-[52px] rounded-[20px] px-4 py-2.5 text-[16px] font-semibold transition-colors cursor-pointer ${
                         selected
                           ? 'bg-primary text-primary-foreground shadow-sm'
                           : 'bg-secondary/75 text-foreground hover:bg-secondary'
@@ -206,6 +222,53 @@ export function LogSessionScreen({
                   );
                 })}
               </div>
+
+              {/* Compact "Last time" card */}
+              {lastTime && (
+                <div className="rounded-[14px] bg-secondary/60 px-3 py-2 text-[12px] leading-snug text-foreground space-y-0.5">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="font-bold text-primary dark:text-foreground">
+                      {t('logSession.lastTime')}:
+                    </span>
+                    <span className="text-muted-foreground">
+                      {formatEthiopianDate(lastTime.date, lang)}
+                    </span>
+                    {lastTimeSubject && (
+                      <span className="font-semibold">
+                        · {getLocalizedName(lastTimeSubject, lang)}
+                      </span>
+                    )}
+                  </div>
+                  {(lastTime.topic || lastTimeHomeworkKey) && (
+                    <div className="flex items-center gap-x-2.5 gap-y-0.5 flex-wrap">
+                      {lastTime.topic && (
+                        <span className="truncate max-w-full">
+                          <span className="font-semibold text-muted-foreground">
+                            {t('logSession.lastTimeTopic')}
+                          </span>{' '}
+                          {lastTime.topic}
+                        </span>
+                      )}
+                      {lastTimeHomeworkKey && (
+                        <span className="shrink-0">
+                          <span className="font-semibold text-muted-foreground">
+                            {t('logSession.lastTimeHomework')}
+                          </span>{' '}
+                          {t(lastTimeHomeworkKey)}
+                        </span>
+                      )}
+                    </div>
+                  )}
+                  {lastTime.nextPlan && (
+                    <div className="truncate">
+                      <span className="font-semibold text-muted-foreground">
+                        {t('logSession.lastTimeNext')}
+                      </span>{' '}
+                      {lastTime.nextPlan}
+                    </div>
+                  )}
+                </div>
+              )}
             </section>
 
             {/* 2. Subject */}

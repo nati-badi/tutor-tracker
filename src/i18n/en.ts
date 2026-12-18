@@ -94,6 +94,10 @@ export const en: Record<keyof typeof am, string> = {
   'logSession.noGradePrice': 'No grade price found for this student on this date.',
   'logSession.saveError': 'Could not save session.',
   'logSession.saveSession': 'Save session',
+  'logSession.lastTime': 'Last time',
+  'logSession.lastTimeTopic': 'Topic:',
+  'logSession.lastTimeHomework': 'Homework:',
+  'logSession.lastTimeNext': 'Next:',
 
   // Add payment
   'addPayment.title': 'Add a payment',
@@ -133,10 +137,16 @@ export const en: Record<keyof typeof am, string> = {
   'history.understandingLabel': 'Understanding:',
   'history.homeworkLabel': 'Homework:',
   'history.nextPlanLabel': 'Next:',
-  'history.confirmDeleteSession': 'Delete this session? This cannot be undone.',
-  'history.confirmDeletePayment': 'Delete this payment? Balances will recalculate.',
+  'history.confirmDeleteSession':
+    'Delete this session? You can restore it within 30 days from Settings.',
+  'history.confirmDeletePayment':
+    'Delete this payment? You can restore it within 30 days from Settings.',
   'history.confirmDeleteYes': 'Delete',
   'history.paymentLabel': 'Payment',
+  'history.thisMonthSummary': 'This month',
+  'history.monthLate': '{hours} hrs late',
+  'history.monthEarly': '{hours} hrs early',
+  'history.monthOnTrack': 'On track',
 
   // People
   'people.title': 'Families & students',
@@ -222,6 +232,19 @@ export const en: Record<keyof typeof am, string> = {
   'settings.backupShared': 'Backup shared ✓',
   'settings.backupDownloaded': 'Backup downloaded ✓',
   'settings.backupCancelled': 'Backup cancelled',
+  'settings.dataProtection': 'Data protection',
+  'settings.dataProtectionProtected': 'Protected',
+  'settings.dataProtectionNotProtected': 'Not protected',
+  'settings.dataProtectionUnsupported': 'Not supported by this browser',
+  'settings.dataProtectionWarning':
+    'Back up often. The phone may delete app data when space runs low.',
+  'settings.recentlyDeleted': 'Recently deleted',
+  'settings.recentlyDeletedCount': '{count} items',
+  'settings.recentlyDeletedEmpty': 'No recently deleted items',
+  'settings.recentlyDeletedHint':
+    'Deleted sessions and payments are kept for 30 days, then removed for good.',
+  'settings.deletedOn': 'Deleted: {date}',
+  'settings.restoreItem': 'Restore',
   'settings.pinAndSecurity': 'PIN and security',
   'settings.changePin': 'Change PIN',
   'settings.securityQuestion': 'Security question',

@@ -3,7 +3,7 @@ import {
   DEFAULT_SETTINGS,
   db,
   ensureDefaultSettings,
-  requestPersistentStorage,
+  purgeExpiredDeletedRecords,
 } from './db/database';
 import {
   eraseAllData,
@@ -36,6 +36,11 @@ import {
   resolveSessionPrice,
 } from './logic/money';
 import { shouldLockAfterBackground } from './logic/security';
+import { filterActiveRecords, restoreDeletedRecord } from './logic/softDelete';
+import {
+  ensurePersistentStorage,
+  type StorageProtectionStatus,
+} from './logic/storage';
 import {
   INITIAL_PRICE_FROM_DATE,
   buildGradePriceSave,
@@ -89,11 +94,12 @@ interface UndoBanner {
 
 async function syncMonthResults(): Promise<void> {
   const today = getTodayGregorian();
-  const [students, sessions, existingResults] = await Promise.all([
+  const [students, rawSessions, existingResults] = await Promise.all([
     db.students.toArray(),
     db.sessions.toArray(),
     db.monthResults.toArray(),
   ]);
+  const sessions = filterActiveRecords(rawSessions);
 
   const toAdd: MonthResult[] = [];
   const toUpdate: Array<{ id: string; doneHours: number }> = [];
@@ -152,6 +158,8 @@ export default function App() {
     settings: { ...DEFAULT_SETTINGS },
   });
   const [loading, setLoading] = useState(true);
+  const [storageStatus, setStorageStatus] =
+    useState<StorageProtectionStatus>('unsupported');
   const [unlocked, setUnlocked] = useState(false);
   const [inFirstStart, setInFirstStart] = useState(false);
   const hiddenAtRef = useRef<number | null>(null);
@@ -208,11 +216,13 @@ export default function App() {
   useEffect(() => {
     let active = true;
     async function init() {
-      await requestPersistentStorage();
+      const protectionStatus = await ensurePersistentStorage();
+      await purgeExpiredDeletedRecords();
       const s = await ensureDefaultSettings();
       await ensureSeedGradesAndSubjects();
       await refreshData();
       if (active) {
+        setStorageStatus(protectionStatus);
         if (!s.pinHash) {
           setInFirstStart(true);
         }
@@ -239,10 +249,13 @@ export default function App() {
     }
   }
 
+  const activeSessions = filterActiveRecords(data.sessions);
+  const activePayments = filterActiveRecords(data.payments);
+
   async function handleSaveSession(session: Session) {
     const isEdit = modal.type === 'log_session' && modal.session != null;
     const isFirstSessionForStudent =
-      !isEdit && !data.sessions.some((s) => s.studentId === session.studentId);
+      !isEdit && !activeSessions.some((s) => s.studentId === session.studentId);
     await db.sessions.put(session);
     if (isFirstSessionForStudent) {
       await db.students.update(session.studentId, { monthStart: session.date });
@@ -265,20 +278,36 @@ export default function App() {
   }
 
   async function handleDeleteSession(sessionId: string) {
-    await db.sessions.delete(sessionId);
+    await db.sessions.update(sessionId, { deletedAt: new Date().toISOString() });
     await refreshData();
   }
 
   async function handleDeletePayment(paymentId: string) {
-    await db.payments.delete(paymentId);
+    await db.payments.update(paymentId, { deletedAt: new Date().toISOString() });
     await refreshData();
+  }
+
+  async function handleRestoreSession(sessionId: string) {
+    const existing = await db.sessions.get(sessionId);
+    if (existing) {
+      await db.sessions.put(restoreDeletedRecord(existing));
+      await refreshData();
+    }
+  }
+
+  async function handleRestorePayment(paymentId: string) {
+    const existing = await db.payments.get(paymentId);
+    if (existing) {
+      await db.payments.put(restoreDeletedRecord(existing));
+      await refreshData();
+    }
   }
 
   async function handleRepeatLastSession(student: Student) {
     if (repeatingRef.current.has(student.id)) {
       return;
     }
-    const lastSession = getLastSessionForStudent(data.sessions, student.id);
+    const lastSession = getLastSessionForStudent(activeSessions, student.id);
     if (!lastSession) {
       return;
     }
@@ -617,7 +646,7 @@ export default function App() {
     lastBackupAt: data.settings.lastBackupAt,
     backupEveryDays: data.settings.backupEveryDays,
     backupReminderDismissedUntil: data.settings.backupReminderDismissedUntil,
-    hasData: data.sessions.length > 0 || data.payments.length > 0,
+    hasData: activeSessions.length > 0 || activePayments.length > 0,
     todayGregorian: getTodayGregorian(),
   });
 
@@ -670,8 +699,8 @@ export default function App() {
         calculateFamilyLedger({
           family,
           students: data.students,
-          sessions: data.sessions,
-          payments: data.payments,
+          sessions: activeSessions,
+          payments: activePayments,
         }).isDue,
     ).length;
 
@@ -715,6 +744,7 @@ export default function App() {
               subjects={data.subjects}
               studentGrades={data.studentGrades}
               gradePrices={data.gradePrices}
+              sessions={activeSessions}
               initialSession={modal.session}
               onSave={handleSaveSession}
               onCancel={() => setModal({ type: 'none' })}
@@ -723,8 +753,8 @@ export default function App() {
             <AddPaymentScreen
               families={data.families}
               students={data.students}
-              sessions={data.sessions}
-              payments={data.payments}
+              sessions={activeSessions}
+              payments={activePayments}
               initialFamilyId={modal.familyId}
               initialPayment={modal.payment}
               onSave={handleSavePayment}
@@ -735,8 +765,8 @@ export default function App() {
               families={data.families}
               students={data.students}
               subjects={data.subjects}
-              sessions={data.sessions}
-              payments={data.payments}
+              sessions={activeSessions}
+              payments={activePayments}
               monthResults={data.monthResults}
               repeatingStudentIds={repeatingStudentIds}
               seeding={seeding}
@@ -759,8 +789,8 @@ export default function App() {
               families={data.families}
               students={data.students}
               subjects={data.subjects}
-              sessions={data.sessions}
-              payments={data.payments}
+              sessions={activeSessions}
+              payments={activePayments}
               onEditSession={(session) =>
                 setModal({ type: 'log_session', session })
               }
@@ -772,12 +802,16 @@ export default function App() {
             />
           ) : tab === 'settings' ? (
             <SettingsScreen
+              families={data.families}
+              students={data.students}
               grades={data.grades}
               gradePrices={data.gradePrices}
               studentGrades={data.studentGrades}
               sessions={data.sessions}
+              payments={data.payments}
               subjects={data.subjects}
               settings={data.settings}
+              storageStatus={storageStatus}
               seeding={seeding}
               onAddGrade={handleAddGrade}
               onRenameGrade={handleRenameGrade}
@@ -792,6 +826,8 @@ export default function App() {
               onLoadDemoData={handleLoadDemoData}
               onBackupNow={handleBackupNow}
               onRestoreBackup={handleRestoreBackup}
+              onRestoreSession={handleRestoreSession}
+              onRestorePayment={handleRestorePayment}
               onEraseAllData={handleEraseAllData}
               onLockNow={() => setUnlocked(false)}
             />
@@ -801,7 +837,7 @@ export default function App() {
               students={data.students}
               grades={data.grades}
               studentGrades={data.studentGrades}
-              sessions={data.sessions}
+              sessions={activeSessions}
               settings={data.settings}
               onSaveFamily={handleSaveFamily}
               onToggleFamilyActive={handleToggleFamilyActive}
@@ -816,8 +852,8 @@ export default function App() {
             family={messageFamily}
             students={data.students}
             subjects={data.subjects}
-            sessions={data.sessions}
-            payments={data.payments}
+            sessions={activeSessions}
+            payments={activePayments}
             paymentNote={data.settings.paymentNote}
             teacherName={data.settings.teacherName}
             onClose={() => setMessageFamily(null)}

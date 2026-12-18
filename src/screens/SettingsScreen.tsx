@@ -6,6 +6,7 @@ import {
   ChevronRight,
   Download,
   Lock,
+  RotateCcw,
   Trash2,
   Upload,
 } from 'lucide-react';
@@ -17,11 +18,14 @@ import { Separator } from '@/components/ui/separator';
 import { Textarea } from '@/components/ui/textarea';
 import { RestoreBackupModal } from '../components/RestoreBackupModal';
 import type {
+  Family,
   Grade,
   GradePrice,
   Language,
+  Payment,
   Session,
   Settings,
+  Student,
   StudentGrade,
   Subject,
   ThemeMode,
@@ -31,6 +35,7 @@ import type { BackupPayload } from '../logic/backup';
 import { formatEthiopianDate, getTodayGregorian } from '../logic/dates';
 import {
   birrToSantim,
+  computeSessionEarned,
   formatBirr,
   santimToBirr,
   type DueRule,
@@ -48,16 +53,22 @@ import {
   getCurrentGradePrice,
   sortGrades,
 } from '../logic/settingsRules';
+import { getRecentlyDeletedEntries } from '../logic/softDelete';
+import type { StorageProtectionStatus } from '../logic/storage';
 
-type SettingsSubScreen = 'main' | 'grades' | 'subjects';
+type SettingsSubScreen = 'main' | 'grades' | 'subjects' | 'recently_deleted';
 
 interface SettingsScreenProps {
+  families: Family[];
+  students: Student[];
   grades: Grade[];
   gradePrices: GradePrice[];
   studentGrades: StudentGrade[];
   sessions: Session[];
+  payments: Payment[];
   subjects: Subject[];
   settings: Settings;
+  storageStatus: StorageProtectionStatus;
   seeding: boolean;
   onAddGrade: (input: {
     nameAm: string;
@@ -76,17 +87,23 @@ interface SettingsScreenProps {
   onLoadDemoData: () => Promise<void>;
   onBackupNow: () => Promise<'shared' | 'downloaded' | 'cancelled'>;
   onRestoreBackup: (payload: BackupPayload) => Promise<void>;
+  onRestoreSession: (sessionId: string) => Promise<void>;
+  onRestorePayment: (paymentId: string) => Promise<void>;
   onEraseAllData: () => Promise<void>;
   onLockNow: () => void;
 }
 
 export function SettingsScreen({
+  families,
+  students,
   grades,
   gradePrices,
   studentGrades,
   sessions,
+  payments,
   subjects,
   settings,
+  storageStatus,
   seeding,
   onAddGrade,
   onRenameGrade,
@@ -101,6 +118,8 @@ export function SettingsScreen({
   onLoadDemoData,
   onBackupNow,
   onRestoreBackup,
+  onRestoreSession,
+  onRestorePayment,
   onEraseAllData,
   onLockNow,
 }: SettingsScreenProps) {
@@ -804,6 +823,137 @@ export function SettingsScreen({
     );
   }
 
+  // Recently deleted sub-screen
+  const recentlyDeleted = getRecentlyDeletedEntries(sessions, payments);
+
+  if (subScreen === 'recently_deleted') {
+    const familyById = new Map(families.map((f) => [f.id, f]));
+    const studentById = new Map(students.map((s) => [s.id, s]));
+    const subjectById = new Map(subjects.map((s) => [s.id, s]));
+
+    return (
+      <div className="space-y-5 pb-12">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-[20px] font-bold text-foreground leading-tight">
+            {t('settings.recentlyDeleted')}
+          </h2>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setSubScreen('main')}
+          >
+            <ArrowLeft className="w-4 h-4" />
+            <span>{t('common.back')}</span>
+          </Button>
+        </div>
+
+        <p className="text-xs text-muted-foreground px-1">
+          {t('settings.recentlyDeletedHint')}
+        </p>
+
+        {recentlyDeleted.length === 0 ? (
+          <Card className="p-7 text-center">
+            <p className="text-[15px] font-semibold text-muted-foreground">
+              {t('settings.recentlyDeletedEmpty')}
+            </p>
+          </Card>
+        ) : (
+          <Card className="overflow-hidden">
+            {recentlyDeleted.map((entry, idx) => {
+              const deletedDateStr = entry.deletedAt.slice(0, 10);
+              const formattedDeletedDate = /^\d{4}-\d{2}-\d{2}$/.test(deletedDateStr)
+                ? formatEthiopianDate(deletedDateStr, lang)
+                : deletedDateStr;
+
+              if (entry.kind === 'session') {
+                const { session } = entry;
+                const student = studentById.get(session.studentId);
+                const subject = subjectById.get(session.subjectId);
+                const earned = computeSessionEarned(
+                  session.hours,
+                  session.pricePerHour,
+                );
+
+                return (
+                  <div key={`session:${entry.id}`}>
+                    {idx > 0 && <Separator />}
+                    <div className="p-4 flex items-center justify-between gap-3">
+                      <div className="min-w-0 space-y-0.5">
+                        <div className="text-[15px] font-bold text-foreground leading-snug truncate">
+                          {student?.name ?? t('history.studentFallback')} ·{' '}
+                          {subject
+                            ? getLocalizedName(subject, lang)
+                            : t('history.subjectFallback')}
+                        </div>
+                        <div className="text-[12px] text-muted-foreground">
+                          {formatEthiopianDate(session.date, lang)} ·{' '}
+                          {session.hours} {t('common.hoursShort')} ·{' '}
+                          <span className="font-semibold text-money-fg tabular-nums">
+                            {formatBirr(earned)} {t('common.birr')}
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-muted-foreground">
+                          {t('settings.deletedOn', { date: formattedDeletedDate })}
+                        </div>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => void onRestoreSession(session.id)}
+                        className="shrink-0"
+                      >
+                        <RotateCcw className="w-4 h-4" />
+                        <span>{t('settings.restoreItem')}</span>
+                      </Button>
+                    </div>
+                  </div>
+                );
+              }
+
+              const { payment } = entry;
+              const family = familyById.get(payment.familyId);
+
+              return (
+                <div key={`payment:${entry.id}`}>
+                  {idx > 0 && <Separator />}
+                  <div className="p-4 flex items-center justify-between gap-3">
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="text-[15px] font-bold text-paid-fg leading-snug truncate">
+                        {t('history.paymentLabel')} ·{' '}
+                        {family?.name ?? t('history.familyFallback')}
+                      </div>
+                      <div className="text-[12px] text-muted-foreground">
+                        {formatEthiopianDate(payment.date, lang)} ·{' '}
+                        <span className="font-semibold text-paid-fg tabular-nums">
+                          +{formatBirr(payment.amount)} {t('common.birr')}
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-muted-foreground">
+                        {t('settings.deletedOn', { date: formattedDeletedDate })}
+                      </div>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => void onRestorePayment(payment.id)}
+                      className="shrink-0"
+                    >
+                      <RotateCcw className="w-4 h-4" />
+                      <span>{t('settings.restoreItem')}</span>
+                    </Button>
+                  </div>
+                </div>
+              );
+            })}
+          </Card>
+        )}
+      </div>
+    );
+  }
+
   // Main Settings screen
   const activeGradesCount = grades.filter((g) => g.active).length;
   const activeSubjectsCount = subjects.filter((s) => s.active).length;
@@ -1092,6 +1242,54 @@ export function SettingsScreen({
               {backupStatus}
             </p>
           )}
+
+          {/* Data protection status */}
+          <div className="rounded-[18px] bg-secondary/55 px-4 py-3 space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-sm font-semibold text-foreground">
+                {t('settings.dataProtection')}
+              </span>
+              {storageStatus === 'protected' ? (
+                <Badge variant="paid">
+                  {t('settings.dataProtectionProtected')}
+                </Badge>
+              ) : storageStatus === 'not_protected' ? (
+                <Badge variant="money">
+                  {t('settings.dataProtectionNotProtected')}
+                </Badge>
+              ) : (
+                <Badge variant="muted">
+                  {t('settings.dataProtectionUnsupported')}
+                </Badge>
+              )}
+            </div>
+            {storageStatus === 'not_protected' && (
+              <p className="text-xs text-muted-foreground leading-relaxed">
+                {t('settings.dataProtectionWarning')}
+              </p>
+            )}
+          </div>
+
+          {/* Recently deleted */}
+          <button
+            type="button"
+            onClick={() => setSubScreen('recently_deleted')}
+            className="w-full min-h-[54px] rounded-[20px] bg-secondary/65 hover:bg-secondary px-4 py-3 flex items-center justify-between gap-2 text-left cursor-pointer transition-colors"
+          >
+            <div>
+              <div className="text-[15px] font-bold text-foreground leading-tight">
+                {t('settings.recentlyDeleted')}
+              </div>
+              <div className="text-[12px] text-muted-foreground mt-0.5">
+                {recentlyDeleted.length > 0
+                  ? t('settings.recentlyDeletedCount', {
+                      count: recentlyDeleted.length,
+                    })
+                  : t('settings.recentlyDeletedEmpty')}
+              </div>
+            </div>
+            <ChevronRight className="w-5 h-5 text-muted-foreground shrink-0" />
+          </button>
         </div>
 
         <Separator />
