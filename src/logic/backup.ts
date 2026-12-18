@@ -30,6 +30,8 @@ export type BackupSettings = Pick<
   | 'defaultMonthDays'
   | 'defaultExpectedHours'
   | 'defaultDueRule'
+  | 'paymentNote'
+  | 'teacherName'
 >;
 
 export interface BackupData {
@@ -101,6 +103,8 @@ export function createBackupPayload(
         defaultMonthDays: input.settings.defaultMonthDays,
         defaultExpectedHours: input.settings.defaultExpectedHours,
         defaultDueRule: input.settings.defaultDueRule,
+        paymentNote: input.settings.paymentNote,
+        teacherName: input.settings.teacherName,
       },
     },
   };

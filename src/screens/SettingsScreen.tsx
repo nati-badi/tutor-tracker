@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Separator } from '@/components/ui/separator';
+import { Textarea } from '@/components/ui/textarea';
 import { RestoreBackupModal } from '../components/RestoreBackupModal';
 import type {
   Grade,
@@ -144,6 +145,11 @@ export function SettingsScreen({
     String(settings.backupEveryDays),
   );
   const [defaultsSaved, setDefaultsSaved] = useState(false);
+
+  // Parent message optional fields
+  const [paymentNote, setPaymentNote] = useState(settings.paymentNote ?? '');
+  const [teacherName, setTeacherName] = useState(settings.teacherName ?? '');
+  const [messageSettingsSaved, setMessageSettingsSaved] = useState(false);
 
   // Backup & restore state
   const [backupStatus, setBackupStatus] = useState<string | null>(null);
@@ -312,6 +318,16 @@ export function SettingsScreen({
     });
     setDefaultsSaved(true);
     window.setTimeout(() => setDefaultsSaved(false), 2500);
+  }
+
+  async function handleSaveMessageSettings(e: React.FormEvent) {
+    e.preventDefault();
+    await onUpdateSettings({
+      paymentNote: paymentNote.trim() || undefined,
+      teacherName: teacherName.trim() || undefined,
+    });
+    setMessageSettingsSaved(true);
+    window.setTimeout(() => setMessageSettingsSaved(false), 2500);
   }
 
   const orderedGrades = sortGrades(grades);
@@ -989,6 +1005,47 @@ export function SettingsScreen({
 
           <Button type="submit" variant="accent" className="w-full">
             {defaultsSaved ? t('common.saved') : t('settings.saveDefaults')}
+          </Button>
+        </form>
+      </Card>
+
+      {/* 2b. Parent message settings */}
+      <Card className="p-5 space-y-4">
+        <h2 className="text-[17px] font-bold text-foreground">
+          {t('settings.parentMessageSection')}
+        </h2>
+
+        <form onSubmit={handleSaveMessageSettings} className="space-y-3.5">
+          <div className="space-y-1.5">
+            <label className="block text-sm font-semibold text-foreground">
+              {t('settings.paymentNote')}
+            </label>
+            <Textarea
+              value={paymentNote}
+              onChange={(e) => setPaymentNote(e.target.value)}
+              rows={3}
+              placeholder={t('settings.paymentNotePlaceholder')}
+              className="text-sm"
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="block text-sm font-semibold text-foreground">
+              {t('settings.teacherName')}
+            </label>
+            <Input
+              type="text"
+              value={teacherName}
+              onChange={(e) => setTeacherName(e.target.value)}
+              placeholder={t('settings.teacherNamePlaceholder')}
+              className="text-sm"
+            />
+          </div>
+
+          <Button type="submit" variant="accent" className="w-full">
+            {messageSettingsSaved
+              ? t('common.saved')
+              : t('settings.saveMessageSettings')}
           </Button>
         </form>
       </Card>

@@ -145,6 +145,16 @@ export function formatEthiopianDate(
   return `${day} ${monthName} ${year}`;
 }
 
+export function formatEthiopianMonthDay(
+  gregorian: string,
+  lang: DateLanguage = 'am',
+): string {
+  const { month, day } = gregorianToEthiopian(gregorian);
+  const months = getEthiopianMonths(lang);
+  const monthName = months[month - 1];
+  return `${monthName} ${day}`;
+}
+
 export function getEthiopianWeekday(
   gregorian: string,
   lang: DateLanguage = 'am',

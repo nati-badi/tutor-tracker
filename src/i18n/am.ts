@@ -208,6 +208,12 @@ export const am = {
   'settings.dueRuleLabel': 'የክፍያ ህግ',
   'settings.backupDaysLabel': 'የምትኬ ቀናት',
   'settings.saveDefaults': 'ነባሪዎችን አስቀምጥ',
+  'settings.parentMessageSection': 'ለወላጅ መልእክት',
+  'settings.paymentNote': 'የክፍያ ማስታወሻ (አማራጭ)',
+  'settings.paymentNotePlaceholder': 'ለምሳሌ፡ የክፍያ መንገድ',
+  'settings.teacherName': 'የመምህር ስም (አማራጭ)',
+  'settings.teacherNamePlaceholder': 'ለምሳሌ፡ የመምህር ስም',
+  'settings.saveMessageSettings': 'የመልእክት ቅንብር አስቀምጥ',
   'settings.backupAndRestore': 'ምትኬ እና መመለስ',
   'settings.lastBackup': 'የመጨረሻው ምትኬ፦ {date}',
   'settings.restoreFromBackup': 'መረጃ መልስ',
@@ -248,6 +254,8 @@ export const am = {
 
   // Parent Message Modal
   'parentMessage.title': 'ለወላጅ መልእክት',
+  'parentMessage.showEachLesson': 'እያንዳንዱን ትምህርት አሳይ',
+  'parentMessage.editHint': 'ከመላክዎ በፊት ጽሑፉን ማስተካከል ይችላሉ',
   'parentMessage.copy': 'ቅዳ',
   'parentMessage.copied': 'መልእክቱ ተቀድቷል!',
   'parentMessage.copyFailed': 'መቅዳት አልተቻለም። ጽሑፉን ይምረጡና ይቅዱ።',

@@ -7,7 +7,8 @@ import {
   SheetDescription,
   SheetTitle,
 } from '@/components/ui/sheet';
-import type { Family, Payment, Session, Student } from '../db/types';
+import { Textarea } from '@/components/ui/textarea';
+import type { Family, Payment, Session, Student, Subject } from '../db/types';
 import { useI18n } from '../i18n';
 import { getTodayGregorian } from '../logic/dates';
 import { buildParentMessage } from '../logic/parentMessage';
@@ -16,8 +17,11 @@ import { getTelegramUrl, getWhatsAppUrl } from '../logic/phone';
 interface ParentMessageModalProps {
   family: Family;
   students: Student[];
+  subjects: Subject[];
   sessions: Session[];
   payments: Payment[];
+  paymentNote?: string;
+  teacherName?: string;
   onClose: () => void;
 }
 
@@ -49,33 +53,61 @@ async function copyToClipboard(text: string): Promise<boolean> {
 export function ParentMessageModal({
   family,
   students,
+  subjects,
   sessions,
   payments,
+  paymentNote,
+  teacherName,
   onClose,
 }: ParentMessageModalProps) {
   const { t } = useI18n();
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [showEachLesson, setShowEachLesson] = useState(false);
 
   const today = getTodayGregorian();
   // Parent message always stays Amharic in both languages.
-  const message = buildParentMessage({
-    family,
-    students,
-    sessions,
-    payments,
-    today,
-  });
+  const [messageText, setMessageText] = useState(() =>
+    buildParentMessage({
+      family,
+      students,
+      subjects,
+      sessions,
+      payments,
+      today,
+      paymentNote,
+      teacherName,
+      showEachLesson: false,
+    }),
+  );
+
+  function handleToggleShowEachLesson() {
+    const next = !showEachLesson;
+    setShowEachLesson(next);
+    setMessageText(
+      buildParentMessage({
+        family,
+        students,
+        subjects,
+        sessions,
+        payments,
+        today,
+        paymentNote,
+        teacherName,
+        showEachLesson: next,
+      }),
+    );
+  }
 
   const hasTelegramUsername = Boolean(family.parentTelegramUsername?.trim());
-  const whatsappUrl = getWhatsAppUrl(family.parentPhone, message);
+  const whatsappUrl = getWhatsAppUrl(family.parentPhone, messageText);
   const telegramUrl = getTelegramUrl(
     family.parentPhone,
     family.parentTelegramUsername,
-    hasTelegramUsername ? message : undefined,
+    hasTelegramUsername ? messageText : undefined,
   );
 
   async function handleCopy() {
-    const ok = await copyToClipboard(message);
+    const ok = await copyToClipboard(messageText);
     if (ok) {
       setStatusMessage(t('parentMessage.copied'));
     } else {
@@ -86,7 +118,7 @@ export function ParentMessageModal({
   async function handleTelegram() {
     if (!telegramUrl) return;
     if (!hasTelegramUsername) {
-      await copyToClipboard(message);
+      await copyToClipboard(messageText);
       setStatusMessage(t('parentMessage.telegramCopied'));
     }
     window.open(telegramUrl, '_blank', 'noopener,noreferrer');
@@ -118,8 +150,39 @@ export function ParentMessageModal({
             </Button>
           </div>
 
-          <div className="rounded-[20px] bg-secondary/75 p-4 text-[16px] leading-relaxed text-foreground select-all whitespace-pre-wrap">
-            {message}
+          <div className="flex items-center justify-between gap-3 rounded-[18px] bg-secondary/65 px-4 py-3">
+            <span className="text-[14px] font-semibold text-foreground">
+              {t('parentMessage.showEachLesson')}
+            </span>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={showEachLesson}
+              aria-label={t('parentMessage.showEachLesson')}
+              onClick={handleToggleShowEachLesson}
+              className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors cursor-pointer ${
+                showEachLesson ? 'bg-primary' : 'bg-border'
+              }`}
+            >
+              <span
+                className={`inline-block h-5 w-5 rounded-full bg-white shadow-xs transition-transform ${
+                  showEachLesson ? 'translate-x-6' : 'translate-x-1'
+                }`}
+              />
+            </button>
+          </div>
+
+          <div className="space-y-1.5">
+            <Textarea
+              value={messageText}
+              onChange={(e) => setMessageText(e.target.value)}
+              rows={11}
+              aria-label={t('parentMessage.title')}
+              className="min-h-[240px] rounded-[20px] bg-secondary/75 text-[15px] leading-relaxed"
+            />
+            <p className="text-[12px] text-muted-foreground px-1">
+              {t('parentMessage.editHint')}
+            </p>
           </div>
 
           {statusMessage && (

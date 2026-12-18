@@ -210,6 +210,12 @@ export const en: Record<keyof typeof am, string> = {
   'settings.dueRuleLabel': 'Due rule',
   'settings.backupDaysLabel': 'Backup days',
   'settings.saveDefaults': 'Save defaults',
+  'settings.parentMessageSection': 'Parent message',
+  'settings.paymentNote': 'Payment note (optional)',
+  'settings.paymentNotePlaceholder': 'e.g. How to pay',
+  'settings.teacherName': 'Teacher name (optional)',
+  'settings.teacherNamePlaceholder': 'e.g. Your name',
+  'settings.saveMessageSettings': 'Save message settings',
   'settings.backupAndRestore': 'Backup and restore',
   'settings.lastBackup': 'Last backup: {date}',
   'settings.restoreFromBackup': 'Restore from backup',
@@ -251,6 +257,8 @@ export const en: Record<keyof typeof am, string> = {
 
   // Parent Message Modal
   'parentMessage.title': 'Parent message',
+  'parentMessage.showEachLesson': 'Show each lesson',
+  'parentMessage.editHint': 'You can edit the text before sending',
   'parentMessage.copy': 'Copy message',
   'parentMessage.copied': 'Copied to clipboard.',
   'parentMessage.copyFailed':

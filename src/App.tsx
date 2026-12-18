@@ -815,8 +815,11 @@ export default function App() {
           <ParentMessageModal
             family={messageFamily}
             students={data.students}
+            subjects={data.subjects}
             sessions={data.sessions}
             payments={data.payments}
+            paymentNote={data.settings.paymentNote}
+            teacherName={data.settings.teacherName}
             onClose={() => setMessageFamily(null)}
           />
         )}

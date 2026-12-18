@@ -100,6 +100,8 @@ export interface Settings {
   defaultMonthDays: number;
   defaultExpectedHours: number;
   defaultDueRule: DueRule;
+  paymentNote?: string;
+  teacherName?: string;
   lastBackupAt?: string;
 }
 
