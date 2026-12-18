@@ -1,4 +1,10 @@
 import { useState } from 'react';
+import { ArrowLeft, ChevronDown, ChevronUp, Minus, Plus } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Separator } from '@/components/ui/separator';
+import { Textarea } from '@/components/ui/textarea';
 import { EthiopianDatePicker } from '../components/EthiopianDatePicker';
 import type {
   GradePrice,
@@ -153,270 +159,280 @@ export function LogSessionScreen({
   }
 
   return (
-    <div className="space-y-5 pb-24">
-      <div className="flex items-center justify-between">
-        <h2 className="text-[20px] font-bold text-[#1F3A3D] leading-tight">
+    <div className="space-y-5 pb-12">
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-[20px] font-bold text-foreground leading-tight">
           {isEditing ? t('logSession.editTitle') : t('logSession.title')}
         </h2>
-        <button
-          type="button"
-          onClick={onCancel}
-          className="min-h-[48px] px-4 rounded-xl border border-[#D1E5E6] bg-white text-[#2C5357] font-semibold text-[16px] cursor-pointer"
-        >
-          {t('common.back')}
-        </button>
+        <Button type="button" variant="outline" size="sm" onClick={onCancel}>
+          <ArrowLeft className="w-4 h-4" />
+          <span>{t('common.back')}</span>
+        </Button>
       </div>
 
       {selectableStudents.length === 0 ? (
-        <div className="rounded-2xl bg-white border border-[#D1E5E6] p-5 text-center space-y-1">
-          <p className="text-[18px] font-semibold text-[#1F3A3D]">
+        <Card className="p-6 text-center space-y-1.5">
+          <p className="text-[18px] font-semibold text-foreground">
             {t('logSession.noStudentsTitle')}
           </p>
-          <p className="text-[13px] text-slate-500">
+          <p className="text-[14px] text-muted-foreground">
             {t('logSession.noStudentsBody')}
           </p>
-        </div>
+        </Card>
       ) : (
         <>
-          {/* 1. Student */}
-          <section className="space-y-2">
-            <div className="text-[18px] font-semibold text-[#1F3A3D] leading-tight">
-              {t('logSession.pickStudent')}
-            </div>
-            <div className="grid grid-cols-2 gap-2.5">
-              {selectableStudents.map((student) => {
-                const selected = student.id === studentId;
-                return (
-                  <button
-                    key={student.id}
-                    type="button"
-                    onClick={() => setStudentId(student.id)}
-                    className={`min-h-[56px] rounded-xl px-4 py-3 text-[16px] font-semibold border transition cursor-pointer ${
-                      selected
-                        ? 'bg-[#1F3A3D] text-white border-[#1F3A3D]'
-                        : 'bg-white text-[#1E293B] border-[#D1E5E6]'
-                    }`}
-                  >
-                    {student.name}
-                  </button>
-                );
-              })}
-            </div>
-          </section>
-
-          {/* 2. Subject */}
-          <section className="space-y-2">
-            <div className="text-[18px] font-semibold text-[#1F3A3D] leading-tight">
-              {t('logSession.subject')}
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {selectableSubjects.map((subject) => {
-                const selected = subject.id === subjectId;
-                return (
-                  <button
-                    key={subject.id}
-                    type="button"
-                    onClick={() => setSubjectId(subject.id)}
-                    className={`min-h-[48px] rounded-xl px-4 py-2 text-[16px] font-medium border transition cursor-pointer ${
-                      selected
-                        ? 'bg-[#2C5357] text-white border-[#2C5357]'
-                        : 'bg-white text-[#1E293B] border-[#D1E5E6]'
-                    }`}
-                  >
-                    {getLocalizedName(subject, lang)}
-                  </button>
-                );
-              })}
-            </div>
-          </section>
-
-          {/* 3. Hours */}
-          <section className="space-y-2">
-            <div className="text-[18px] font-semibold text-[#1F3A3D] leading-tight">
-              {t('logSession.hours')}
-            </div>
-            <div className="rounded-xl bg-white border border-[#D1E5E6] p-3 flex items-center justify-between gap-4">
-              <button
-                type="button"
-                onClick={() => adjustHours(-HOUR_STEP)}
-                disabled={hours <= MIN_HOURS}
-                aria-label={t('logSession.decreaseHours')}
-                className="min-w-[56px] min-h-[52px] rounded-xl bg-[#EBF3F3] text-[#1F3A3D] text-2xl font-bold disabled:opacity-40 cursor-pointer"
-              >
-                −
-              </button>
-              <div className="text-center text-2xl font-bold text-[#1E293B]">
-                {hours} {t('common.hoursShort')}
+          <Card className="p-5 space-y-6">
+            {/* 1. Student */}
+            <section className="space-y-2.5">
+              <div className="text-[16px] font-semibold text-foreground leading-tight">
+                {t('logSession.pickStudent')}
               </div>
-              <button
-                type="button"
-                onClick={() => adjustHours(HOUR_STEP)}
-                disabled={hours >= MAX_HOURS}
-                aria-label={t('logSession.increaseHours')}
-                className="min-w-[56px] min-h-[52px] rounded-xl bg-[#EBF3F3] text-[#1F3A3D] text-2xl font-bold disabled:opacity-40 cursor-pointer"
-              >
-                +
-              </button>
-            </div>
-          </section>
+              <div className="grid grid-cols-2 gap-2.5">
+                {selectableStudents.map((student) => {
+                  const selected = student.id === studentId;
+                  return (
+                    <button
+                      key={student.id}
+                      type="button"
+                      onClick={() => setStudentId(student.id)}
+                      className={`min-h-[56px] rounded-[20px] px-4 py-3 text-[16px] font-semibold transition-colors cursor-pointer ${
+                        selected
+                          ? 'bg-primary text-primary-foreground shadow-sm'
+                          : 'bg-secondary/75 text-foreground hover:bg-secondary'
+                      }`}
+                    >
+                      {student.name}
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
 
-          {/* 4. Ethiopian Date */}
-          <section className="space-y-2">
-            <div className="text-[18px] font-semibold text-[#1F3A3D] leading-tight">
-              {t('logSession.date')}
-            </div>
-            <EthiopianDatePicker value={date} onChange={setDate} maxDate={today} />
-          </section>
+            {/* 2. Subject */}
+            <section className="space-y-2.5">
+              <div className="text-[16px] font-semibold text-foreground leading-tight">
+                {t('logSession.subject')}
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {selectableSubjects.map((subject) => {
+                  const selected = subject.id === subjectId;
+                  return (
+                    <button
+                      key={subject.id}
+                      type="button"
+                      onClick={() => setSubjectId(subject.id)}
+                      className={`min-h-[48px] rounded-[18px] px-4 py-2 text-[15px] font-semibold transition-colors cursor-pointer ${
+                        selected
+                          ? 'bg-accent text-accent-foreground shadow-xs'
+                          : 'bg-secondary/75 text-foreground hover:bg-secondary'
+                      }`}
+                    >
+                      {getLocalizedName(subject, lang)}
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+
+            {/* 3. Hours */}
+            <section className="space-y-2.5">
+              <div className="text-[16px] font-semibold text-foreground leading-tight">
+                {t('logSession.hours')}
+              </div>
+              <div className="rounded-[20px] bg-secondary/65 p-2.5 flex items-center justify-between gap-4">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  onClick={() => adjustHours(-HOUR_STEP)}
+                  disabled={hours <= MIN_HOURS}
+                  aria-label={t('logSession.decreaseHours')}
+                  className="min-w-[54px] min-h-[54px] rounded-[16px]"
+                >
+                  <Minus className="w-5 h-5" />
+                </Button>
+                <div className="text-center text-[26px] font-bold text-foreground tabular-nums">
+                  {hours}{' '}
+                  <span className="text-[16px] font-semibold text-muted-foreground">
+                    {t('common.hoursShort')}
+                  </span>
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  onClick={() => adjustHours(HOUR_STEP)}
+                  disabled={hours >= MAX_HOURS}
+                  aria-label={t('logSession.increaseHours')}
+                  className="min-w-[54px] min-h-[54px] rounded-[16px]"
+                >
+                  <Plus className="w-5 h-5" />
+                </Button>
+              </div>
+            </section>
+
+            {/* 4. Ethiopian Date */}
+            <section className="space-y-2.5">
+              <div className="text-[16px] font-semibold text-foreground leading-tight">
+                {t('logSession.date')}
+              </div>
+              <EthiopianDatePicker value={date} onChange={setDate} maxDate={today} />
+            </section>
+          </Card>
 
           {/* 5. More details (optional session notes) */}
-          <section className="rounded-2xl bg-white border border-[#D1E5E6] overflow-hidden">
+          <Card className="overflow-hidden">
             <button
               type="button"
               onClick={() => setShowNotes((prev) => !prev)}
-              className="w-full min-h-[52px] px-4 py-3 flex items-center justify-between text-left cursor-pointer"
+              className="w-full min-h-[56px] px-5 py-3.5 flex items-center justify-between text-left cursor-pointer"
             >
-              <span className="text-[17px] font-semibold text-[#1F3A3D] leading-tight">
+              <span className="text-[16px] font-semibold text-foreground leading-tight">
                 {t('logSession.moreDetails')}
               </span>
-              <span className="text-[#2C5357] font-bold text-lg">
-                {showNotes ? '▲' : '▼'}
-              </span>
+              {showNotes ? (
+                <ChevronUp className="w-5 h-5 text-muted-foreground" />
+              ) : (
+                <ChevronDown className="w-5 h-5 text-muted-foreground" />
+              )}
             </button>
 
             {showNotes && (
-              <div className="px-4 pb-4 pt-2 border-t border-[#D1E5E6] space-y-4">
-                {/* Topic */}
-                <div className="space-y-1.5">
-                  <label className="block text-[16px] font-semibold text-[#1F3A3D]">
-                    {t('logSession.topic')}
-                  </label>
-                  <input
-                    type="text"
-                    value={topic}
-                    onChange={(e) => setTopic(e.target.value)}
-                    placeholder={t('logSession.topicPlaceholder')}
-                    className="w-full min-h-[48px] rounded-xl border border-[#D1E5E6] bg-white px-3.5 text-[16px] text-[#1E293B]"
-                  />
-                </div>
+              <>
+                <Separator />
+                <div className="p-5 space-y-5">
+                  {/* Topic */}
+                  <div className="space-y-1.5">
+                    <label className="block text-[15px] font-semibold text-foreground">
+                      {t('logSession.topic')}
+                    </label>
+                    <Input
+                      type="text"
+                      value={topic}
+                      onChange={(e) => setTopic(e.target.value)}
+                      placeholder={t('logSession.topicPlaceholder')}
+                    />
+                  </div>
 
-                {/* Understanding 1..5 */}
-                <div className="space-y-1.5">
-                  <div className="text-[16px] font-semibold text-[#1F3A3D]">
-                    {t('logSession.understanding')}
+                  {/* Understanding 1..5 */}
+                  <div className="space-y-2">
+                    <div className="text-[15px] font-semibold text-foreground">
+                      {t('logSession.understanding')}
+                    </div>
+                    <div className="grid grid-cols-5 gap-2">
+                      {([1, 2, 3, 4, 5] as const).map((level) => {
+                        const selected = understanding === level;
+                        return (
+                          <button
+                            key={level}
+                            type="button"
+                            onClick={() =>
+                              setUnderstanding(selected ? undefined : level)
+                            }
+                            className={`min-h-[48px] rounded-[16px] font-bold text-[17px] transition-colors cursor-pointer ${
+                              selected
+                                ? 'bg-accent text-accent-foreground shadow-xs'
+                                : 'bg-secondary/75 text-foreground hover:bg-secondary'
+                            }`}
+                          >
+                            {level}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
-                  <div className="grid grid-cols-5 gap-2">
-                    {([1, 2, 3, 4, 5] as const).map((level) => {
-                      const selected = understanding === level;
-                      return (
-                        <button
-                          key={level}
-                          type="button"
-                          onClick={() =>
-                            setUnderstanding(selected ? undefined : level)
-                          }
-                          className={`min-h-[48px] rounded-xl font-bold text-[17px] border transition cursor-pointer ${
-                            selected
-                              ? 'bg-[#2C5357] text-white border-[#2C5357]'
-                              : 'bg-[#EBF3F3] text-[#1F3A3D] border-[#D1E5E6]'
-                          }`}
-                        >
-                          {level}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
 
-                {/* Homework */}
-                <div className="space-y-1.5">
-                  <div className="text-[16px] font-semibold text-[#1F3A3D]">
-                    {t('logSession.homework')}
+                  {/* Homework */}
+                  <div className="space-y-2">
+                    <div className="text-[15px] font-semibold text-foreground">
+                      {t('logSession.homework')}
+                    </div>
+                    <div className="grid grid-cols-3 gap-2">
+                      {HOMEWORK_OPTIONS.map((opt) => {
+                        const selected = homework === opt.value;
+                        return (
+                          <button
+                            key={opt.value}
+                            type="button"
+                            onClick={() =>
+                              setHomework(selected ? undefined : opt.value)
+                            }
+                            className={`min-h-[48px] rounded-[16px] px-2 py-2 text-center text-[14px] font-semibold transition-colors cursor-pointer ${
+                              selected
+                                ? 'bg-accent text-accent-foreground shadow-xs'
+                                : 'bg-secondary/75 text-foreground hover:bg-secondary'
+                            }`}
+                          >
+                            {t(opt.labelKey)}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
-                  <div className="grid grid-cols-3 gap-2">
-                    {HOMEWORK_OPTIONS.map((opt) => {
-                      const selected = homework === opt.value;
-                      return (
-                        <button
-                          key={opt.value}
-                          type="button"
-                          onClick={() =>
-                            setHomework(selected ? undefined : opt.value)
-                          }
-                          className={`min-h-[48px] rounded-xl px-2 py-2 text-center text-[14px] font-semibold border transition cursor-pointer ${
-                            selected
-                              ? 'bg-[#2C5357] text-white border-[#2C5357]'
-                              : 'bg-[#EBF3F3] text-[#1F3A3D] border-[#D1E5E6]'
-                          }`}
-                        >
-                          {t(opt.labelKey)}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
 
-                {/* Next lesson plan */}
-                <div className="space-y-1.5">
-                  <label className="block text-[16px] font-semibold text-[#1F3A3D]">
-                    {t('logSession.nextPlan')}
-                  </label>
-                  <textarea
-                    rows={2}
-                    value={nextPlan}
-                    onChange={(e) => setNextPlan(e.target.value)}
-                    placeholder={t('logSession.nextPlanPlaceholder')}
-                    className="w-full rounded-xl border border-[#D1E5E6] bg-white px-3.5 py-2.5 text-[16px] text-[#1E293B]"
-                  />
+                  {/* Next lesson plan */}
+                  <div className="space-y-1.5">
+                    <label className="block text-[15px] font-semibold text-foreground">
+                      {t('logSession.nextPlan')}
+                    </label>
+                    <Textarea
+                      rows={2}
+                      value={nextPlan}
+                      onChange={(e) => setNextPlan(e.target.value)}
+                      placeholder={t('logSession.nextPlanPlaceholder')}
+                    />
+                  </div>
                 </div>
-              </div>
+              </>
             )}
-          </section>
+          </Card>
 
           {/* Price preview */}
           {resolvedPrice != null && earnedPreview != null ? (
-            <div className="rounded-xl bg-[#FEF3C7] text-[#92400E] px-4 py-3 flex items-center justify-between">
+            <div className="rounded-[22px] bg-money-bg text-money-fg px-5 py-4 flex items-center justify-between gap-3">
               <div>
-                <div className="text-[16px] font-semibold">
+                <div className="text-[15px] font-semibold">
                   {t('logSession.sessionPrice')}
                 </div>
-                <div className="text-[12px] opacity-80">
+                <div className="text-[12px] opacity-85 mt-0.5">
                   {formatBirr(resolvedPrice)} {t('common.birrPerHour')}
                 </div>
               </div>
               <div className="text-right">
-                <div className="text-[20px] font-bold">
+                <div className="text-[22px] font-bold tabular-nums leading-tight">
                   {formatBirr(earnedPreview)} {t('common.birr')}
                 </div>
-                <div className="text-[12px] opacity-80">
+                <div className="text-[12px] opacity-85">
                   {t('logSession.total')}
                 </div>
               </div>
             </div>
           ) : (
-            <div className="rounded-xl bg-[#FEE2E2] text-[#991B1B] px-4 py-3 text-sm font-semibold">
+            <div className="rounded-[20px] bg-due-bg text-due-fg px-4 py-3.5 text-sm font-semibold">
               {t('logSession.noGradePrice')}
             </div>
           )}
 
           {error && (
-            <div className="rounded-xl bg-[#FEE2E2] text-[#991B1B] px-4 py-3 text-sm">
+            <div className="rounded-[20px] bg-due-bg text-due-fg px-4 py-3.5 text-sm font-medium">
               {error}
             </div>
           )}
 
           {/* Save button */}
-          <button
+          <Button
             type="button"
+            size="lg"
             onClick={handleSave}
             disabled={!canSave}
-            className="w-full min-h-[56px] rounded-xl bg-[#1F3A3D] text-white px-4 py-3 text-center text-[18px] font-semibold active:opacity-90 disabled:opacity-50 cursor-pointer"
+            className="w-full min-h-[56px] text-[17px]"
           >
             {saving
               ? t('common.saving')
               : isEditing
                 ? t('common.saveChanges')
                 : t('logSession.saveSession')}
-          </button>
+          </Button>
         </>
       )}
     </div>

@@ -1,4 +1,16 @@
 import { useState } from 'react';
+import {
+  ArrowLeft,
+  MessageCircle,
+  Pencil,
+  Phone,
+  Send,
+} from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Separator } from '@/components/ui/separator';
 import { EthiopianDatePicker } from '../components/EthiopianDatePicker';
 import type {
   Family,
@@ -59,13 +71,14 @@ function ContactButtons({
   }
 
   return (
-    <div className="flex flex-wrap gap-1.5 mt-1.5">
+    <div className="flex flex-wrap gap-2">
       {callUrl && (
         <a
           href={callUrl}
-          className="min-h-[36px] px-3 rounded-lg bg-[#EBF3F3] text-[#1F3A3D] text-xs font-semibold inline-flex items-center"
+          className="min-h-[48px] px-3.5 rounded-[16px] bg-secondary/80 hover:bg-secondary text-secondary-foreground text-[13px] font-semibold inline-flex items-center gap-1.5 transition-colors"
         >
-          {t('people.call')}
+          <Phone className="w-4 h-4" />
+          <span>{t('people.call')}</span>
         </a>
       )}
       {tgUrl && (
@@ -73,9 +86,10 @@ function ContactButtons({
           href={tgUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="min-h-[36px] px-3 rounded-lg bg-[#EBF3F3] text-[#1F3A3D] text-xs font-semibold inline-flex items-center"
+          className="min-h-[48px] px-3.5 rounded-[16px] bg-secondary/80 hover:bg-secondary text-secondary-foreground text-[13px] font-semibold inline-flex items-center gap-1.5 transition-colors"
         >
-          {t('people.telegram')}
+          <Send className="w-4 h-4" />
+          <span>{t('people.telegram')}</span>
         </a>
       )}
       {waUrl && (
@@ -83,9 +97,10 @@ function ContactButtons({
           href={waUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="min-h-[36px] px-3 rounded-lg bg-[#EBF3F3] text-[#1F3A3D] text-xs font-semibold inline-flex items-center"
+          className="min-h-[48px] px-3.5 rounded-[16px] bg-secondary/80 hover:bg-secondary text-secondary-foreground text-[13px] font-semibold inline-flex items-center gap-1.5 transition-colors"
         >
-          {t('people.whatsapp')}
+          <MessageCircle className="w-4 h-4" />
+          <span>{t('people.whatsapp')}</span>
         </a>
       )}
     </div>
@@ -300,79 +315,77 @@ export function PeopleScreen({
   // Render Family Form
   if (editingFamily) {
     return (
-      <form onSubmit={handleSubmitFamily} className="space-y-4 pb-24">
-        <div className="flex items-center justify-between">
-          <h2 className="text-[18px] font-bold text-[#1F3A3D]">
+      <form onSubmit={handleSubmitFamily} className="space-y-5 pb-12">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-[20px] font-bold text-foreground">
             {editingFamily === 'new'
               ? t('people.newFamilyTitle')
               : t('people.editFamily')}
           </h2>
-          <button
+          <Button
             type="button"
+            variant="outline"
+            size="sm"
             onClick={() => setEditingFamily(null)}
-            className="min-h-[40px] px-3 rounded-lg border border-[#D1E5E6] bg-white text-sm text-slate-600 cursor-pointer"
           >
-            {t('common.back')}
-          </button>
+            <ArrowLeft className="w-4 h-4" />
+            <span>{t('common.back')}</span>
+          </Button>
         </div>
 
-        <div className="rounded-2xl bg-white border border-[#D1E5E6] p-4 space-y-4 shadow-sm">
-          <div>
-            <label className="block text-[16px] font-semibold text-[#1F3A3D] mb-1">
+        <Card className="p-5 space-y-5">
+          <div className="space-y-1.5">
+            <label className="block text-[15px] font-semibold text-foreground">
               {t('people.familyName')}
             </label>
-            <input
+            <Input
               type="text"
               required
               value={famName}
               onChange={(e) => setFamName(e.target.value)}
               placeholder="Demo Family"
-              className="w-full min-h-[48px] rounded-xl border border-[#D1E5E6] px-3 text-base"
             />
           </div>
 
-          <div>
-            <label className="block text-[16px] font-semibold text-[#1F3A3D] mb-1">
+          <div className="space-y-1.5">
+            <label className="block text-[15px] font-semibold text-foreground">
               {t('people.parentName')}
             </label>
-            <input
+            <Input
               type="text"
               value={famParentName}
               onChange={(e) => setFamParentName(e.target.value)}
               placeholder="Parent A"
-              className="w-full min-h-[48px] rounded-xl border border-[#D1E5E6] px-3 text-base"
             />
           </div>
 
-          <div>
-            <label className="block text-[16px] font-semibold text-[#1F3A3D] mb-1">
+          <div className="space-y-1.5">
+            <label className="block text-[15px] font-semibold text-foreground">
               {t('people.parentPhone')}
             </label>
-            <input
+            <Input
               type="tel"
               required
               value={famParentPhone}
               onChange={(e) => setFamParentPhone(e.target.value)}
               placeholder="0900000000"
-              className="w-full min-h-[48px] rounded-xl border border-[#D1E5E6] px-3 text-base"
             />
           </div>
 
-          <div>
-            <label className="block text-[16px] font-semibold text-[#1F3A3D] mb-1">
+          <div className="space-y-1.5">
+            <label className="block text-[15px] font-semibold text-foreground">
               {t('people.telegramOptional')}
             </label>
-            <input
+            <Input
               type="text"
               value={famTelegram}
               onChange={(e) => setFamTelegram(e.target.value)}
               placeholder="@username"
-              className="w-full min-h-[48px] rounded-xl border border-[#D1E5E6] px-3 text-base"
             />
           </div>
 
-          <div>
-            <label className="block text-[16px] font-semibold text-[#1F3A3D] mb-1.5">
+          <div className="space-y-2">
+            <label className="block text-[15px] font-semibold text-foreground">
               {t('people.dueRule')}
             </label>
             <div className="grid grid-cols-1 gap-2">
@@ -387,10 +400,10 @@ export function PeopleScreen({
                   key={opt.id}
                   type="button"
                   onClick={() => setFamDueRule(opt.id)}
-                  className={`min-h-[48px] rounded-xl border px-3 py-2 text-left text-[15px] font-semibold cursor-pointer ${
+                  className={`min-h-[48px] rounded-[18px] px-4 py-2.5 text-left text-[15px] font-semibold transition-colors cursor-pointer ${
                     famDueRule === opt.id
-                      ? 'bg-[#1F3A3D] text-white border-[#1F3A3D]'
-                      : 'bg-white text-[#1E293B] border-[#D1E5E6]'
+                      ? 'bg-primary text-primary-foreground shadow-xs'
+                      : 'bg-secondary/75 text-foreground hover:bg-secondary'
                   }`}
                 >
                   {t(opt.key)}
@@ -400,29 +413,29 @@ export function PeopleScreen({
           </div>
 
           {famDueRule === 'familyHours' && (
-            <div>
-              <label className="block text-[16px] font-semibold text-[#1F3A3D] mb-1">
+            <div className="space-y-1.5">
+              <label className="block text-[15px] font-semibold text-foreground">
                 {t('people.familyDueHours')}
               </label>
-              <input
+              <Input
                 type="number"
                 min="1"
                 step="0.5"
                 value={famDueHours}
                 onChange={(e) => setFamDueHours(e.target.value)}
-                className="w-full min-h-[48px] rounded-xl border border-[#D1E5E6] px-3 text-base"
               />
             </div>
           )}
-        </div>
+        </Card>
 
-        <button
+        <Button
           type="submit"
+          size="lg"
           disabled={saving}
-          className="w-full min-h-[52px] rounded-xl bg-[#1F3A3D] text-white px-4 py-3 text-center text-[18px] font-semibold disabled:opacity-60 cursor-pointer"
+          className="w-full min-h-[56px] text-[17px]"
         >
           {saving ? t('common.saving') : t('common.save')}
-        </button>
+        </Button>
       </form>
     );
   }
@@ -434,45 +447,46 @@ export function PeopleScreen({
     );
 
     return (
-      <form onSubmit={handleSubmitStudent} className="space-y-4 pb-24">
-        <div className="flex items-center justify-between">
-          <h2 className="text-[18px] font-bold text-[#1F3A3D]">
+      <form onSubmit={handleSubmitStudent} className="space-y-5 pb-12">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-[20px] font-bold text-foreground">
             {editingStudent.mode === 'new'
               ? t('people.newStudentTitle')
               : t('people.editStudentTitle')}
           </h2>
-          <button
+          <Button
             type="button"
+            variant="outline"
+            size="sm"
             onClick={() => setEditingStudent(null)}
-            className="min-h-[40px] px-3 rounded-lg border border-[#D1E5E6] bg-white text-sm text-slate-600 cursor-pointer"
           >
-            {t('common.back')}
-          </button>
+            <ArrowLeft className="w-4 h-4" />
+            <span>{t('common.back')}</span>
+          </Button>
         </div>
 
-        <div className="rounded-2xl bg-white border border-[#D1E5E6] p-4 space-y-4 shadow-sm">
-          <div>
-            <label className="block text-[16px] font-semibold text-[#1F3A3D] mb-1">
+        <Card className="p-5 space-y-5">
+          <div className="space-y-1.5">
+            <label className="block text-[15px] font-semibold text-foreground">
               {t('people.studentName')}
             </label>
-            <input
+            <Input
               type="text"
               required
               value={stuName}
               onChange={(e) => setStuName(e.target.value)}
               placeholder="Student A"
-              className="w-full min-h-[48px] rounded-xl border border-[#D1E5E6] px-3 text-base"
             />
           </div>
 
-          <div>
-            <label className="block text-[16px] font-semibold text-[#1F3A3D] mb-1">
+          <div className="space-y-1.5">
+            <label className="block text-[15px] font-semibold text-foreground">
               {t('people.grade')}
             </label>
             <select
               value={stuGradeId}
               onChange={(e) => setStuGradeId(e.target.value)}
-              className="w-full min-h-[48px] rounded-xl border border-[#D1E5E6] px-3 text-base bg-white"
+              className="w-full min-h-[48px] rounded-[18px] border border-input bg-white/80 dark:bg-card px-3.5 text-[16px] text-foreground"
             >
               {selectableGrades.map((g) => (
                 <option key={g.id} value={g.id}>
@@ -482,8 +496,8 @@ export function PeopleScreen({
             </select>
           </div>
 
-          <div>
-            <label className="block text-[16px] font-semibold text-[#1F3A3D] mb-1">
+          <div className="space-y-1.5">
+            <label className="block text-[15px] font-semibold text-foreground">
               {t('people.monthStart')}
             </label>
             <EthiopianDatePicker
@@ -492,134 +506,130 @@ export function PeopleScreen({
             />
           </div>
 
-          <div className="grid grid-cols-3 gap-2">
-            <div>
-              <label className="block text-[13px] font-semibold text-[#1F3A3D] mb-1">
+          <div className="grid grid-cols-3 gap-2.5">
+            <div className="space-y-1.5">
+              <label className="block text-[13px] font-semibold text-foreground">
                 {t('people.cycleHours')}
               </label>
-              <input
+              <Input
                 type="number"
                 min="1"
                 step="0.5"
                 value={stuCycleHours}
                 onChange={(e) => setStuCycleHours(e.target.value)}
-                className="w-full min-h-[44px] rounded-xl border border-[#D1E5E6] px-2 text-base"
+                className="px-3"
               />
             </div>
-            <div>
-              <label className="block text-[13px] font-semibold text-[#1F3A3D] mb-1">
+            <div className="space-y-1.5">
+              <label className="block text-[13px] font-semibold text-foreground">
                 {t('people.monthDays')}
               </label>
-              <input
+              <Input
                 type="number"
                 min="1"
                 value={stuMonthDays}
                 onChange={(e) => setStuMonthDays(e.target.value)}
-                className="w-full min-h-[44px] rounded-xl border border-[#D1E5E6] px-2 text-base"
+                className="px-3"
               />
             </div>
-            <div>
-              <label className="block text-[13px] font-semibold text-[#1F3A3D] mb-1">
+            <div className="space-y-1.5">
+              <label className="block text-[13px] font-semibold text-foreground">
                 {t('people.expectedHours')}
               </label>
-              <input
+              <Input
                 type="number"
                 min="1"
                 step="0.5"
                 value={stuExpectedHours}
                 onChange={(e) => setStuExpectedHours(e.target.value)}
-                className="w-full min-h-[44px] rounded-xl border border-[#D1E5E6] px-2 text-base"
+                className="px-3"
               />
             </div>
           </div>
 
-          <div>
-            <label className="block text-[16px] font-semibold text-[#1F3A3D] mb-1">
+          <div className="space-y-1.5">
+            <label className="block text-[15px] font-semibold text-foreground">
               {t('people.priceOverride')}
             </label>
-            <input
+            <Input
               type="number"
               min="0"
               step="any"
               value={stuPriceOverride}
               onChange={(e) => setStuPriceOverride(e.target.value)}
               placeholder={t('people.priceOverridePlaceholder')}
-              className="w-full min-h-[48px] rounded-xl border border-[#D1E5E6] px-3 text-base"
             />
           </div>
 
-          <div>
-            <label className="block text-[16px] font-semibold text-[#1F3A3D] mb-1">
+          <div className="space-y-1.5">
+            <label className="block text-[15px] font-semibold text-foreground">
               {t('people.studentPhone')}
             </label>
-            <input
+            <Input
               type="tel"
               value={stuPhone}
               onChange={(e) => setStuPhone(e.target.value)}
               placeholder="0900000000"
-              className="w-full min-h-[48px] rounded-xl border border-[#D1E5E6] px-3 text-base"
             />
           </div>
 
-          <div>
-            <label className="block text-[16px] font-semibold text-[#1F3A3D] mb-1">
+          <div className="space-y-1.5">
+            <label className="block text-[15px] font-semibold text-foreground">
               {t('people.studentTelegram')}
             </label>
-            <input
+            <Input
               type="text"
               value={stuTelegram}
               onChange={(e) => setStuTelegram(e.target.value)}
               placeholder="@username"
-              className="w-full min-h-[48px] rounded-xl border border-[#D1E5E6] px-3 text-base"
             />
           </div>
-        </div>
+        </Card>
 
-        <button
+        <Button
           type="submit"
+          size="lg"
           disabled={saving}
-          className="w-full min-h-[52px] rounded-xl bg-[#1F3A3D] text-white px-4 py-3 text-center text-[18px] font-semibold disabled:opacity-60 cursor-pointer"
+          className="w-full min-h-[56px] text-[17px]"
         >
           {saving ? t('common.saving') : t('common.save')}
-        </button>
+        </Button>
       </form>
     );
   }
 
   return (
-    <div className="space-y-4 pb-24">
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="text-[18px] font-bold text-[#1F3A3D]">
+    <div className="space-y-5 pb-12">
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-[20px] font-bold text-foreground">
           {t('people.title')}
         </h2>
-        <button
-          type="button"
-          onClick={openNewFamily}
-          className="min-h-[44px] px-4 rounded-xl bg-[#1F3A3D] text-white text-sm font-semibold cursor-pointer"
-        >
+        <Button type="button" size="sm" onClick={openNewFamily}>
           {t('people.addFamily')}
-        </button>
+        </Button>
       </div>
 
-      <label className="inline-flex items-center gap-2 text-xs text-slate-600 cursor-pointer">
+      <label className="inline-flex items-center gap-2.5 min-h-[48px] px-1 text-sm text-muted-foreground cursor-pointer">
         <input
           type="checkbox"
           checked={showHidden}
           onChange={(e) => setShowHidden(e.target.checked)}
-          className="w-4 h-4 accent-[#1F3A3D]"
+          className="w-5 h-5 accent-primary rounded"
         />
         <span>{t('common.showHidden')}</span>
       </label>
 
       {visibleFamilies.length === 0 ? (
-        <section className="rounded-2xl bg-white border border-[#D1E5E6] p-6 text-center space-y-2 shadow-sm">
-          <p className="text-[16px] font-semibold text-[#1F3A3D]">
+        <Card className="p-7 text-center space-y-2">
+          <p className="text-[17px] font-semibold text-foreground">
             {t('people.emptyTitle')}
           </p>
-          <p className="text-[13px] text-slate-500">{t('people.emptyBody')}</p>
-        </section>
+          <p className="text-[14px] text-muted-foreground">
+            {t('people.emptyBody')}
+          </p>
+        </Card>
       ) : (
-        <div className="space-y-4">
+        <div className="space-y-5">
           {visibleFamilies.map((family) => {
             const famStudents = students.filter(
               (s) => s.familyId === family.id && (showHidden || s.active),
@@ -630,51 +640,52 @@ export function PeopleScreen({
             );
 
             return (
-              <section
+              <Card
                 key={family.id}
-                className={`rounded-2xl bg-white border border-[#D1E5E6] p-4 space-y-3 shadow-sm ${
-                  !family.active ? 'opacity-65' : ''
-                }`}
+                className={`p-5 space-y-4 ${!family.active ? 'opacity-65' : ''}`}
               >
-                <div className="flex items-start justify-between gap-2">
-                  <div>
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <h3 className="text-[18px] font-bold text-[#1F3A3D]">
+                      <h3 className="text-[18px] font-bold text-foreground">
                         {family.name}
                       </h3>
                       {!family.active && (
-                        <span className="text-[11px] px-2 py-0.5 rounded-full bg-slate-200 text-slate-700">
-                          {t('common.hidden')}
-                        </span>
+                        <Badge variant="muted">{t('common.hidden')}</Badge>
                       )}
                     </div>
                     {family.parentName && (
-                      <p className="text-xs text-slate-600">
+                      <p className="text-[13px] text-muted-foreground mt-0.5">
                         {family.parentName}
                       </p>
                     )}
-                    <p className="text-xs text-slate-500 mt-0.5">
+                    <p className="text-[13px] text-muted-foreground mt-0.5">
                       {family.parentPhone} · {dueRuleLabel}
                     </p>
                   </div>
 
                   <div className="flex gap-1.5 shrink-0">
-                    <button
+                    <Button
                       type="button"
+                      variant="outline"
+                      size="sm"
                       onClick={() => openEditFamily(family)}
-                      className="min-h-[36px] px-3 rounded-lg border border-[#D1E5E6] text-xs font-semibold text-[#1F3A3D] cursor-pointer"
+                      className="px-3"
                     >
-                      {t('common.edit')}
-                    </button>
-                    <button
+                      <Pencil className="w-3.5 h-3.5" />
+                      <span>{t('common.edit')}</span>
+                    </Button>
+                    <Button
                       type="button"
+                      variant="ghost"
+                      size="sm"
                       onClick={() =>
                         onToggleFamilyActive(family.id, !family.active)
                       }
-                      className="min-h-[36px] px-3 rounded-lg border border-[#D1E5E6] text-xs text-slate-600 cursor-pointer"
+                      className="px-3 text-muted-foreground"
                     >
                       {family.active ? t('common.hide') : t('common.show')}
-                    </button>
+                    </Button>
                   </div>
                 </div>
 
@@ -683,19 +694,22 @@ export function PeopleScreen({
                   telegramUsername={family.parentTelegramUsername}
                 />
 
+                <Separator />
+
                 {/* Students in this family */}
-                <div className="pt-2 border-t border-[#D1E5E6] space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-[#2C5357]">
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[13px] font-semibold text-muted-foreground">
                       {t('people.studentsCount', { count: famStudents.length })}
                     </span>
-                    <button
+                    <Button
                       type="button"
+                      variant="secondary"
+                      size="sm"
                       onClick={() => openNewStudent(family.id)}
-                      className="min-h-[36px] px-3 rounded-lg bg-[#2C5357] text-white text-xs font-semibold cursor-pointer"
                     >
                       {t('people.addStudent')}
-                    </button>
+                    </Button>
                   </div>
 
                   {famStudents.map((student) => {
@@ -708,28 +722,28 @@ export function PeopleScreen({
                     return (
                       <div
                         key={student.id}
-                        className={`rounded-xl border border-[#D1E5E6] p-3 bg-[#F8FBFB] space-y-1.5 ${
+                        className={`rounded-[20px] p-4 bg-secondary/55 space-y-3 ${
                           !student.active ? 'opacity-65' : ''
                         }`}
                       >
                         <div className="flex items-start justify-between gap-2">
-                          <div>
+                          <div className="min-w-0">
                             <div className="flex items-center gap-2 flex-wrap">
-                              <span className="text-[16px] font-bold text-[#1F3A3D]">
+                              <span className="text-[16px] font-bold text-foreground">
                                 {student.name}
                               </span>
                               {grade != null && (
-                                <span className="text-xs px-2 py-0.5 rounded-full bg-[#EBF3F3] text-[#2C5357] font-semibold">
+                                <Badge variant="default">
                                   {getLocalizedName(grade, lang)}
-                                </span>
+                                </Badge>
                               )}
                               {!student.active && (
-                                <span className="text-[11px] px-2 py-0.5 rounded-full bg-slate-200 text-slate-700">
+                                <Badge variant="muted">
                                   {t('common.hidden')}
-                                </span>
+                                </Badge>
                               )}
                             </div>
-                            <p className="text-xs text-slate-500 mt-0.5">
+                            <p className="text-[13px] text-muted-foreground mt-1">
                               {t('people.studentCycleSummary', {
                                 hours: student.cycleHours,
                                 date: formatEthiopianDate(
@@ -739,7 +753,7 @@ export function PeopleScreen({
                               })}
                             </p>
                             {student.priceOverride != null && (
-                              <p className="text-xs font-semibold text-[#92400E] mt-0.5">
+                              <p className="text-[13px] font-semibold text-money-fg mt-1">
                                 {t('people.specialPrice', {
                                   price: formatBirr(student.priceOverride),
                                 })}
@@ -748,27 +762,31 @@ export function PeopleScreen({
                           </div>
 
                           <div className="flex gap-1.5 shrink-0">
-                            <button
+                            <Button
                               type="button"
+                              variant="outline"
+                              size="sm"
                               onClick={() => openEditStudent(student)}
-                              className="min-h-[36px] px-2.5 rounded-lg border border-[#D1E5E6] bg-white text-xs font-semibold text-[#1F3A3D] cursor-pointer"
+                              className="px-3"
                             >
                               {t('common.edit')}
-                            </button>
-                            <button
+                            </Button>
+                            <Button
                               type="button"
+                              variant="ghost"
+                              size="sm"
                               onClick={() =>
                                 onToggleStudentActive(
                                   student.id,
                                   !student.active,
                                 )
                               }
-                              className="min-h-[36px] px-2.5 rounded-lg border border-[#D1E5E6] bg-white text-xs text-slate-600 cursor-pointer"
+                              className="px-2.5 text-muted-foreground"
                             >
                               {student.active
                                 ? t('common.hide')
                                 : t('common.show')}
-                            </button>
+                            </Button>
                           </div>
                         </div>
 
@@ -782,7 +800,7 @@ export function PeopleScreen({
                     );
                   })}
                 </div>
-              </section>
+              </Card>
             );
           })}
         </div>

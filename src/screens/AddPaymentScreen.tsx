@@ -1,4 +1,8 @@
 import { useState } from 'react';
+import { ArrowLeft } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
 import { EthiopianDatePicker } from '../components/EthiopianDatePicker';
 import type { Family, Payment, Session, Student } from '../db/types';
 import { useI18n } from '../i18n';
@@ -160,11 +164,11 @@ export function AddPaymentScreen({
     }
 
     return (
-      <div className="rounded-xl bg-[#D1FAE5] text-[#065F46] px-4 py-3 space-y-1">
+      <div className="rounded-[22px] bg-paid-bg text-paid-fg px-5 py-4 space-y-2">
         <div className="text-[16px] font-semibold leading-snug">{text}</div>
-        <div className="text-[12px] pt-1 border-t border-[#065F46]/15 flex justify-between">
+        <div className="text-[13px] pt-2 border-t border-current/15 flex justify-between gap-2">
           <span>{t('addPayment.balanceAfter')}</span>
-          <span className="font-bold">
+          <span className="font-bold tabular-nums">
             {preview.newBalanceOwed > 0
               ? `${formatBirr(preview.newBalanceOwed)} ${t('common.birr')}`
               : preview.newCredit > 0
@@ -179,139 +183,139 @@ export function AddPaymentScreen({
   }
 
   return (
-    <div className="space-y-5 pb-24">
-      <div className="flex items-center justify-between">
-        <h2 className="text-[20px] font-bold text-[#1F3A3D] leading-tight">
+    <div className="space-y-5 pb-12">
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-[20px] font-bold text-foreground leading-tight">
           {isEditing ? t('addPayment.editTitle') : t('addPayment.title')}
         </h2>
-        <button
-          type="button"
-          onClick={onCancel}
-          className="min-h-[48px] px-4 rounded-xl border border-[#D1E5E6] bg-white text-[#2C5357] font-semibold text-[16px] cursor-pointer"
-        >
-          {t('common.back')}
-        </button>
+        <Button type="button" variant="outline" size="sm" onClick={onCancel}>
+          <ArrowLeft className="w-4 h-4" />
+          <span>{t('common.back')}</span>
+        </Button>
       </div>
 
       {activeFamilies.length === 0 ? (
-        <div className="rounded-2xl bg-white border border-[#D1E5E6] p-5 text-center space-y-1">
-          <p className="text-[18px] font-semibold text-[#1F3A3D]">
+        <Card className="p-6 text-center space-y-1.5">
+          <p className="text-[18px] font-semibold text-foreground">
             {t('addPayment.noFamiliesTitle')}
           </p>
-          <p className="text-[13px] text-slate-500">
+          <p className="text-[14px] text-muted-foreground">
             {t('addPayment.noFamiliesBody')}
           </p>
-        </div>
+        </Card>
       ) : (
         <>
-          {/* 1. Family */}
-          <section className="space-y-2">
-            <div className="text-[18px] font-semibold text-[#1F3A3D] leading-tight">
-              {t('addPayment.family')}
-            </div>
-            <div className="space-y-2">
-              {activeFamilies.map((family) => {
-                const selected = family.id === familyId;
-                return (
-                  <button
-                    key={family.id}
-                    type="button"
-                    onClick={() => setFamilyId(family.id)}
-                    className={`w-full min-h-[52px] rounded-xl px-4 py-3 text-left text-[16px] font-semibold border transition cursor-pointer ${
-                      selected
-                        ? 'bg-[#1F3A3D] text-white border-[#1F3A3D]'
-                        : 'bg-white text-[#1E293B] border-[#D1E5E6]'
-                    }`}
-                  >
-                    {family.name}
-                  </button>
-                );
-              })}
-            </div>
-            {currentLedger && (
-              <div className="rounded-xl bg-[#FEF3C7] text-[#92400E] px-4 py-2.5 flex items-center justify-between text-sm">
-                <span>{t('addPayment.currentBalance')}</span>
-                <span className="font-bold text-[16px]">
-                  {formatBirr(currentLedger.balanceOwed)} {t('common.birr')}
-                </span>
+          <Card className="p-5 space-y-6">
+            {/* 1. Family */}
+            <section className="space-y-2.5">
+              <div className="text-[16px] font-semibold text-foreground leading-tight">
+                {t('addPayment.family')}
               </div>
-            )}
-          </section>
-
-          {/* 2. Date */}
-          <section className="space-y-2">
-            <div className="text-[18px] font-semibold text-[#1F3A3D] leading-tight">
-              {t('addPayment.date')}
-            </div>
-            <EthiopianDatePicker value={date} onChange={setDate} maxDate={today} />
-          </section>
-
-          {/* 3. Amount */}
-          <section className="space-y-2">
-            <div className="text-[18px] font-semibold text-[#1F3A3D] leading-tight">
-              {t('addPayment.amount')}
-            </div>
-            <input
-              type="number"
-              inputMode="decimal"
-              min="0"
-              step="any"
-              placeholder="4000"
-              value={amountInput}
-              onChange={(e) => setAmountInput(e.target.value)}
-              className="w-full min-h-[54px] rounded-xl border border-[#D1E5E6] bg-white px-4 text-[20px] font-bold text-[#1E293B]"
-            />
-            {currentLedger && currentLedger.balanceOwed > 0 && (
-              <button
-                type="button"
-                onClick={() =>
-                  setAmountInput(String(currentLedger.balanceOwed / 100))
-                }
-                className="min-h-[40px] px-3 rounded-lg bg-white border border-[#D1E5E6] text-xs font-semibold text-[#2C5357] cursor-pointer"
-              >
-                {t('addPayment.fillFullBalance', {
-                  amount: formatBirr(currentLedger.balanceOwed),
+              <div className="space-y-2">
+                {activeFamilies.map((family) => {
+                  const selected = family.id === familyId;
+                  return (
+                    <button
+                      key={family.id}
+                      type="button"
+                      onClick={() => setFamilyId(family.id)}
+                      className={`w-full min-h-[52px] rounded-[20px] px-4 py-3 text-left text-[16px] font-semibold transition-colors cursor-pointer ${
+                        selected
+                          ? 'bg-primary text-primary-foreground shadow-sm'
+                          : 'bg-secondary/75 text-foreground hover:bg-secondary'
+                      }`}
+                    >
+                      {family.name}
+                    </button>
+                  );
                 })}
-              </button>
-            )}
-          </section>
+              </div>
+              {currentLedger && (
+                <div className="rounded-[18px] bg-money-bg text-money-fg px-4 py-3 flex items-center justify-between text-sm">
+                  <span>{t('addPayment.currentBalance')}</span>
+                  <span className="font-bold text-[16px] tabular-nums">
+                    {formatBirr(currentLedger.balanceOwed)} {t('common.birr')}
+                  </span>
+                </div>
+              )}
+            </section>
+
+            {/* 2. Date */}
+            <section className="space-y-2.5">
+              <div className="text-[16px] font-semibold text-foreground leading-tight">
+                {t('addPayment.date')}
+              </div>
+              <EthiopianDatePicker value={date} onChange={setDate} maxDate={today} />
+            </section>
+
+            {/* 3. Amount */}
+            <section className="space-y-2.5">
+              <div className="text-[16px] font-semibold text-foreground leading-tight">
+                {t('addPayment.amount')}
+              </div>
+              <Input
+                type="number"
+                inputMode="decimal"
+                min="0"
+                step="any"
+                placeholder="4000"
+                value={amountInput}
+                onChange={(e) => setAmountInput(e.target.value)}
+                className="min-h-[56px] text-[22px] font-bold tabular-nums"
+              />
+              {currentLedger && currentLedger.balanceOwed > 0 && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() =>
+                    setAmountInput(String(currentLedger.balanceOwed / 100))
+                  }
+                >
+                  {t('addPayment.fillFullBalance', {
+                    amount: formatBirr(currentLedger.balanceOwed),
+                  })}
+                </Button>
+              )}
+            </section>
+
+            {/* Optional note */}
+            <section className="space-y-2">
+              <div className="text-[15px] font-semibold text-foreground leading-tight">
+                {t('addPayment.note')}
+              </div>
+              <Input
+                type="text"
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                placeholder={t('addPayment.notePlaceholder')}
+              />
+            </section>
+          </Card>
 
           {/* Live settlement preview */}
           {renderPreviewText()}
 
-          {/* Optional note */}
-          <section className="space-y-2">
-            <div className="text-[16px] font-semibold text-[#1F3A3D] leading-tight">
-              {t('addPayment.note')}
-            </div>
-            <input
-              type="text"
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              placeholder={t('addPayment.notePlaceholder')}
-              className="w-full min-h-[48px] rounded-xl border border-[#D1E5E6] bg-white px-4 text-[16px] text-[#1E293B]"
-            />
-          </section>
-
           {error && (
-            <div className="rounded-xl bg-[#FEE2E2] text-[#991B1B] px-4 py-3 text-sm">
+            <div className="rounded-[20px] bg-due-bg text-due-fg px-4 py-3.5 text-sm font-medium">
               {error}
             </div>
           )}
 
           {/* Save button */}
-          <button
+          <Button
             type="button"
+            size="lg"
             onClick={handleSave}
             disabled={!canSave}
-            className="w-full min-h-[56px] rounded-xl bg-[#1F3A3D] text-white px-4 py-3 text-center text-[18px] font-semibold active:opacity-90 disabled:opacity-50 cursor-pointer"
+            className="w-full min-h-[56px] text-[17px]"
           >
             {saving
               ? t('common.saving')
               : isEditing
                 ? t('common.saveChanges')
                 : t('addPayment.savePayment')}
-          </button>
+          </Button>
         </>
       )}
     </div>

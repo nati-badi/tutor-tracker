@@ -1,76 +1,283 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --background: #e8f2f2;
+  --foreground: #102427;
+  --card: #ffffff;
+  --card-foreground: #102427;
+  --popover: #ffffff;
+  --popover-foreground: #102427;
+  --primary: #1f3a3d;
+  --primary-foreground: #f7fafa;
+  --secondary: #dfefef;
+  --secondary-foreground: #1f3a3d;
+  --muted: #e5f0f0;
+  --muted-foreground: #465f63;
+  --accent: #2c5357;
+  --accent-foreground: #ffffff;
+  --destructive: #991b1b;
+  --destructive-foreground: #ffffff;
+  --border: rgba(31, 58, 61, 0.1);
+  --input: rgba(31, 58, 61, 0.14);
+  --ring: #2c5357;
+  --radius: 1.25rem;
+
+  /* Semantic status tokens (WCAG AA+) */
+  --money-bg: rgba(254, 243, 199, 0.86);
+  --money-fg: #854d0e;
+  --paid-bg: rgba(209, 250, 229, 0.86);
+  --paid-fg: #065f46;
+  --due-bg: rgba(254, 226, 226, 0.86);
+  --due-fg: #991b1b;
+
+  /* Liquid glass tokens — Light */
+  --glass-card-bg: rgba(255, 255, 255, 0.72);
+  --glass-card-solid: #ffffff;
+  --glass-card-border: rgba(255, 255, 255, 0.78);
+  --glass-card-shadow:
+    0 10px 30px -12px rgba(15, 45, 48, 0.12),
+    0 1px 2px rgba(15, 45, 48, 0.04),
+    inset 0 1px 0 rgba(255, 255, 255, 0.75);
+
+  --glass-dock-bg: rgba(255, 255, 255, 0.82);
+  --glass-dock-solid: #ffffff;
+  --glass-dock-border: rgba(255, 255, 255, 0.86);
+  --glass-dock-shadow:
+    0 12px 32px -10px rgba(15, 45, 48, 0.18),
+    0 2px 6px rgba(15, 45, 48, 0.06),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85);
+
+  --glass-sheet-bg: rgba(255, 255, 255, 0.88);
+  --glass-sheet-solid: #ffffff;
+  --glass-sheet-border: rgba(255, 255, 255, 0.88);
+  --glass-sheet-shadow:
+    0 -8px 40px -12px rgba(15, 45, 48, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+
+  --glass-due-bg: rgba(254, 226, 226, 0.8);
+  --glass-due-solid: #fee2e2;
+  --glass-due-border: rgba(220, 38, 38, 0.24);
+  --glass-due-shadow:
+    0 10px 28px -12px rgba(153, 27, 27, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.6);
+}
+
+html.dark {
+  --background: #0b1719;
+  --foreground: #ebf4f4;
+  --card: #15282c;
+  --card-foreground: #ebf4f4;
+  --popover: #15282c;
+  --popover-foreground: #ebf4f4;
+  --primary: #357076;
+  --primary-foreground: #ffffff;
+  --secondary: #1b3438;
+  --secondary-foreground: #ebf4f4;
+  --muted: #172d31;
+  --muted-foreground: #9bb6b9;
+  --accent: #2c5357;
+  --accent-foreground: #f0fafa;
+  --destructive: #b91c1c;
+  --destructive-foreground: #ffffff;
+  --border: rgba(205, 235, 237, 0.11);
+  --input: rgba(205, 235, 237, 0.16);
+  --ring: #539da4;
+
+  /* Semantic status tokens (WCAG AA+) */
+  --money-bg: rgba(66, 48, 12, 0.85);
+  --money-fg: #fde68a;
+  --paid-bg: rgba(18, 59, 44, 0.85);
+  --paid-fg: #86efac;
+  --due-bg: rgba(69, 26, 26, 0.85);
+  --due-fg: #fecaca;
+
+  /* Liquid glass tokens — Dark */
+  --glass-card-bg: rgba(22, 42, 46, 0.74);
+  --glass-card-solid: #162a2e;
+  --glass-card-border: rgba(185, 232, 235, 0.13);
+  --glass-card-shadow:
+    0 14px 36px -14px rgba(0, 0, 0, 0.5),
+    0 1px 2px rgba(0, 0, 0, 0.25),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+
+  --glass-dock-bg: rgba(17, 34, 38, 0.84);
+  --glass-dock-solid: #112226;
+  --glass-dock-border: rgba(185, 232, 235, 0.15);
+  --glass-dock-shadow:
+    0 16px 38px -10px rgba(0, 0, 0, 0.6),
+    inset 0 1px 0 rgba(255, 255, 255, 0.09);
+
+  --glass-sheet-bg: rgba(19, 37, 41, 0.88);
+  --glass-sheet-solid: #132529;
+  --glass-sheet-border: rgba(185, 232, 235, 0.16);
+  --glass-sheet-shadow:
+    0 -12px 44px -10px rgba(0, 0, 0, 0.6),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+
+  --glass-due-bg: rgba(82, 25, 25, 0.8);
+  --glass-due-solid: #451a1a;
+  --glass-due-border: rgba(252, 165, 165, 0.24);
+  --glass-due-shadow:
+    0 12px 30px -12px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(254, 202, 202, 0.12);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-money-bg: var(--money-bg);
+  --color-money-fg: var(--money-fg);
+  --color-paid-bg: var(--paid-bg);
+  --color-paid-fg: var(--paid-fg);
+  --color-due-bg: var(--due-bg);
+  --color-due-fg: var(--due-fg);
+}
+
 @layer base {
+  * {
+    border-color: var(--border);
+  }
+
   html,
   body {
     font-family: 'Noto Sans Ethiopic', system-ui, -apple-system, sans-serif;
     -webkit-tap-highlight-color: transparent;
+    color: var(--foreground);
+    background-color: var(--background);
   }
 }
 
-/* Dark theme overrides matching BRD section 9 */
-html.dark body,
-html.dark .app-shell {
-  background-color: #0F1B1D;
-  color: #E6F0F0;
+/* Soft calm teal gradient canvas (light & dark) */
+.app-canvas {
+  background-color: var(--background);
+  background-image:
+    radial-gradient(at 10% 0%, rgba(164, 218, 218, 0.45) 0px, transparent 55%),
+    radial-gradient(at 92% 14%, rgba(188, 232, 224, 0.42) 0px, transparent 52%),
+    radial-gradient(at 50% 100%, rgba(154, 206, 210, 0.35) 0px, transparent 60%),
+    linear-gradient(180deg, #eff7f7 0%, #dfeded 52%, #e8f3f1 100%);
+  background-attachment: fixed;
 }
 
-html.dark header {
-  background-color: #3E7A80;
+html.dark .app-canvas {
+  background-color: var(--background);
+  background-image:
+    radial-gradient(at 12% 0%, rgba(44, 102, 108, 0.32) 0px, transparent 55%),
+    radial-gradient(at 88% 18%, rgba(29, 77, 82, 0.28) 0px, transparent 52%),
+    radial-gradient(at 50% 100%, rgba(34, 86, 92, 0.24) 0px, transparent 60%),
+    linear-gradient(180deg, #0a1517 0%, #0e1f22 54%, #0b181b 100%);
+  background-attachment: fixed;
 }
 
-html.dark nav {
-  background-color: #1A2E31;
-  border-color: #2C5357;
+/*
+ * Liquid Glass surfaces — used ONLY on:
+ * 1. Cards (.glass-card)
+ * 2. Bottom tab bar (.glass-dock)
+ * 3. Bottom sheets (.glass-sheet)
+ * 4. Due banner (.glass-due-banner)
+ *
+ * No animated blur (static backdrop-filter only).
+ */
+.glass-card {
+  background-color: var(--glass-card-bg);
+  border: 1px solid var(--glass-card-border);
+  box-shadow: var(--glass-card-shadow);
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
+  backdrop-filter: blur(20px) saturate(140%);
 }
 
-html.dark section,
-html.dark .bg-white {
-  background-color: #1A2E31;
-  border-color: #2C5357;
-  color: #E6F0F0;
+.glass-dock {
+  background-color: var(--glass-dock-bg);
+  border: 1px solid var(--glass-dock-border);
+  box-shadow: var(--glass-dock-shadow);
+  -webkit-backdrop-filter: blur(22px) saturate(145%);
+  backdrop-filter: blur(22px) saturate(145%);
 }
 
-html.dark .bg-\[\#F8FBFB\],
-html.dark .bg-\[\#EBF3F3\] {
-  background-color: #132326;
-  border-color: #2C5357;
+.glass-sheet {
+  background-color: var(--glass-sheet-bg);
+  border: 1px solid var(--glass-sheet-border);
+  box-shadow: var(--glass-sheet-shadow);
+  -webkit-backdrop-filter: blur(24px) saturate(145%);
+  backdrop-filter: blur(24px) saturate(145%);
 }
 
-html.dark .text-\[\#1F3A3D\],
-html.dark .text-\[\#1E293B\],
-html.dark .text-\[\#2C5357\] {
-  color: #E6F0F0;
+.glass-due-banner {
+  background-color: var(--glass-due-bg);
+  border: 1px solid var(--glass-due-border);
+  box-shadow: var(--glass-due-shadow);
+  -webkit-backdrop-filter: blur(18px) saturate(135%);
+  backdrop-filter: blur(18px) saturate(135%);
 }
 
-html.dark .text-slate-500,
-html.dark .text-slate-600 {
-  color: #9FB5B7;
+/* Solid colour fallbacks when backdrop-filter is unsupported */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass-card {
+    background-color: var(--glass-card-solid);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  .glass-dock {
+    background-color: var(--glass-dock-solid);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  .glass-sheet {
+    background-color: var(--glass-sheet-solid);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  .glass-due-banner {
+    background-color: var(--glass-due-solid);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
 }
 
-html.dark input,
-html.dark select,
-html.dark textarea {
-  background-color: #0F1B1D;
-  color: #E6F0F0;
-  border-color: #2C5357;
-}
+/* Solid colour fallbacks when reduced transparency is preferred */
+@media (prefers-reduced-transparency: reduce) {
+  .glass-card {
+    background-color: var(--glass-card-solid);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
 
-html.dark .bg-\[\#FEF3C7\] {
-  background-color: #3A2E0B;
-  color: #FCD34D;
-}
+  .glass-dock {
+    background-color: var(--glass-dock-solid);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
 
-html.dark .text-\[\#92400E\] {
-  color: #FCD34D;
-}
+  .glass-sheet {
+    background-color: var(--glass-sheet-solid);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
 
-html.dark .bg-\[\#D1FAE5\] {
-  background-color: #12372A;
-  color: #86EFAC;
-}
-
-html.dark .bg-\[\#FEE2E2\] {
-  background-color: #3F1A1A;
-  color: #FCA5A5;
+  .glass-due-banner {
+    background-color: var(--glass-due-solid);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
 }

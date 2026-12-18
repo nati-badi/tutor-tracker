@@ -1,4 +1,19 @@
 import { useState } from 'react';
+import {
+  ArrowDown,
+  ArrowLeft,
+  ArrowUp,
+  ChevronRight,
+  Download,
+  Lock,
+  Trash2,
+  Upload,
+} from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Separator } from '@/components/ui/separator';
 import { RestoreBackupModal } from '../components/RestoreBackupModal';
 import type {
   Grade,
@@ -306,37 +321,39 @@ export function SettingsScreen({
   // Grades sub-screen
   if (subScreen === 'grades') {
     return (
-      <div className="space-y-4 pb-24">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="text-[20px] font-bold text-[#1F3A3D] leading-tight">
+      <div className="space-y-5 pb-12">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-[20px] font-bold text-foreground leading-tight">
             {t('settings.gradesAndPrices')}
           </h2>
-          <button
+          <Button
             type="button"
+            variant="outline"
+            size="sm"
             onClick={() => setSubScreen('main')}
-            className="min-h-[44px] px-3.5 rounded-xl border border-[#D1E5E6] bg-white text-sm font-semibold text-[#1F3A3D] cursor-pointer"
           >
-            {t('common.back')}
-          </button>
+            <ArrowLeft className="w-4 h-4" />
+            <span>{t('common.back')}</span>
+          </Button>
         </div>
 
-        <section className="rounded-2xl bg-white border border-[#D1E5E6] p-4 space-y-3 shadow-sm">
-          <label className="inline-flex items-center gap-2 text-xs text-slate-600 cursor-pointer">
+        <Card className="p-5 space-y-4">
+          <label className="inline-flex items-center gap-2.5 min-h-[48px] text-sm text-muted-foreground cursor-pointer">
             <input
               type="checkbox"
               checked={showHiddenGrades}
               onChange={(e) => setShowHiddenGrades(e.target.checked)}
-              className="w-4 h-4 accent-[#1F3A3D]"
+              className="w-5 h-5 accent-primary rounded"
             />
             <span>{t('common.showHidden')}</span>
           </label>
 
           {visibleGrades.length === 0 ? (
-            <p className="text-sm text-slate-500 py-2">
+            <p className="text-sm text-muted-foreground py-2">
               {t('settings.noGrades')}
             </p>
           ) : (
-            <ul className="space-y-2.5">
+            <ul className="space-y-3">
               {visibleGrades.map((grade) => {
                 const currentPrice = getCurrentGradePrice(
                   gradePrices,
@@ -362,150 +379,154 @@ export function SettingsScreen({
                 return (
                   <li
                     key={grade.id}
-                    className={`rounded-xl border border-[#D1E5E6] p-3 bg-[#F8FBFB] space-y-2.5 ${
+                    className={`rounded-[20px] p-4 bg-secondary/55 space-y-3 ${
                       !grade.active ? 'opacity-65' : ''
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-[16px] font-bold text-[#1F3A3D] leading-tight">
+                        <span className="text-[16px] font-bold text-foreground leading-tight">
                           {getLocalizedName(grade, lang)}
                         </span>
                         {!grade.active && (
-                          <span className="text-[11px] px-2 py-0.5 rounded-full bg-slate-200 text-slate-700">
-                            {t('common.hidden')}
-                          </span>
+                          <Badge variant="muted">{t('common.hidden')}</Badge>
                         )}
                       </div>
 
                       {currentPrice ? (
-                        <span className="px-2.5 py-1 rounded-lg bg-[#FEF3C7] text-[#92400E] text-sm font-bold shrink-0">
+                        <Badge variant="money" className="px-3 py-1 text-[13px] shrink-0">
                           {formatBirr(currentPrice.pricePerHour)}{' '}
                           {t('common.birrPerHour')}
-                        </span>
+                        </Badge>
                       ) : (
-                        <span className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-500 text-xs shrink-0">
+                        <Badge variant="muted" className="px-3 py-1 text-xs shrink-0">
                           {t('settings.noPrice')}
-                        </span>
+                        </Badge>
                       )}
                     </div>
 
                     {isRenaming && (
-                      <div className="space-y-2 pt-1 border-t border-[#D1E5E6]">
-                        <input
+                      <div className="space-y-2.5 pt-2 border-t border-border">
+                        <Input
                           type="text"
                           value={renameGradeAm}
                           onChange={(e) => setRenameGradeAm(e.target.value)}
                           placeholder={t('settings.amharicName')}
-                          className="w-full min-h-[42px] rounded-lg border border-[#D1E5E6] px-3 text-sm bg-white"
                         />
-                        <input
+                        <Input
                           type="text"
                           value={renameGradeEn}
                           onChange={(e) => setRenameGradeEn(e.target.value)}
                           placeholder={t('settings.englishNameOptional')}
-                          className="w-full min-h-[42px] rounded-lg border border-[#D1E5E6] px-3 text-sm bg-white"
                         />
                         <div className="flex gap-2">
-                          <button
+                          <Button
                             type="button"
+                            size="sm"
                             onClick={() => void handleSaveGradeRename(grade.id)}
-                            className="min-h-[40px] px-3.5 rounded-lg bg-[#1F3A3D] text-white text-xs font-semibold cursor-pointer"
                           >
                             {t('common.save')}
-                          </button>
-                          <button
+                          </Button>
+                          <Button
                             type="button"
+                            variant="outline"
+                            size="sm"
                             onClick={() => setRenamingGradeId(null)}
-                            className="min-h-[40px] px-3 rounded-lg border border-[#D1E5E6] bg-white text-xs text-slate-600 cursor-pointer"
                           >
                             {t('common.cancel')}
-                          </button>
+                          </Button>
                         </div>
                       </div>
                     )}
 
                     {isEditingPrice && (
-                      <div className="space-y-2 pt-1 border-t border-[#D1E5E6]">
-                        <label className="block text-xs font-semibold text-[#1F3A3D]">
+                      <div className="space-y-2.5 pt-2 border-t border-border">
+                        <label className="block text-xs font-semibold text-foreground">
                           {t('settings.newPriceLabel')}
                         </label>
                         <div className="flex gap-2">
-                          <input
+                          <Input
                             type="number"
                             min="1"
                             step="any"
                             value={editPriceBirr}
                             onChange={(e) => setEditPriceBirr(e.target.value)}
                             placeholder="500"
-                            className="flex-1 min-h-[42px] rounded-lg border border-[#D1E5E6] px-3 text-sm bg-white"
+                            className="flex-1"
                           />
-                          <button
+                          <Button
                             type="button"
+                            size="sm"
                             onClick={() => void handleSaveGradePrice(grade.id)}
-                            className="min-h-[42px] px-3.5 rounded-lg bg-[#1F3A3D] text-white text-xs font-semibold cursor-pointer"
                           >
                             {t('common.save')}
-                          </button>
-                          <button
+                          </Button>
+                          <Button
                             type="button"
+                            variant="outline"
+                            size="sm"
                             onClick={() => setEditingPriceGradeId(null)}
-                            className="min-h-[42px] px-3 rounded-lg border border-[#D1E5E6] bg-white text-xs text-slate-600 cursor-pointer"
                           >
                             {t('common.cancel')}
-                          </button>
+                          </Button>
                         </div>
                       </div>
                     )}
 
                     {isConfirmingDelete && (
-                      <div className="rounded-lg bg-[#FEE2E2] p-2.5 flex items-center justify-between gap-2">
-                        <span className="text-xs font-semibold text-[#991B1B]">
+                      <div className="rounded-[16px] bg-due-bg p-3 flex items-center justify-between gap-2">
+                        <span className="text-xs font-semibold text-due-fg">
                           {t('settings.confirmDeleteGrade')}
                         </span>
-                        <div className="flex gap-1.5">
-                          <button
+                        <div className="flex gap-2 shrink-0">
+                          <Button
                             type="button"
+                            variant="outline"
+                            size="sm"
                             onClick={() => setConfirmDeleteGradeId(null)}
-                            className="min-h-[34px] px-2.5 rounded bg-white text-xs text-slate-600 cursor-pointer"
                           >
                             {t('common.cancel')}
-                          </button>
-                          <button
+                          </Button>
+                          <Button
                             type="button"
+                            variant="destructive"
+                            size="sm"
                             onClick={async () => {
                               await onDeleteGrade(grade.id);
                               setConfirmDeleteGradeId(null);
                             }}
-                            className="min-h-[34px] px-2.5 rounded bg-[#991B1B] text-white text-xs font-semibold cursor-pointer"
                           >
                             {t('common.delete')}
-                          </button>
+                          </Button>
                         </div>
                       </div>
                     )}
 
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <button
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button
                         type="button"
+                        variant="outline"
+                        size="icon"
                         disabled={!canMoveUp}
                         onClick={() => void onReorderGrade(grade.id, 'up')}
                         aria-label={t('settings.moveGradeUp')}
-                        className="min-h-[36px] min-w-[36px] px-2 rounded-lg border border-[#D1E5E6] bg-white text-xs font-bold text-[#1F3A3D] disabled:opacity-35 cursor-pointer"
                       >
-                        ↑
-                      </button>
-                      <button
+                        <ArrowUp className="w-4 h-4" />
+                      </Button>
+                      <Button
                         type="button"
+                        variant="outline"
+                        size="icon"
                         disabled={!canMoveDown}
                         onClick={() => void onReorderGrade(grade.id, 'down')}
                         aria-label={t('settings.moveGradeDown')}
-                        className="min-h-[36px] min-w-[36px] px-2 rounded-lg border border-[#D1E5E6] bg-white text-xs font-bold text-[#1F3A3D] disabled:opacity-35 cursor-pointer"
                       >
-                        ↓
-                      </button>
-                      <button
+                        <ArrowDown className="w-4 h-4" />
+                      </Button>
+                      <Button
                         type="button"
+                        variant="accent"
+                        size="sm"
                         onClick={() => {
                           setEditingPriceGradeId(grade.id);
                           setEditPriceBirr(
@@ -515,39 +536,42 @@ export function SettingsScreen({
                           );
                           setRenamingGradeId(null);
                         }}
-                        className="min-h-[36px] px-2.5 rounded-lg bg-[#2C5357] text-white text-xs font-semibold cursor-pointer"
                       >
                         {t('settings.price')}
-                      </button>
-                      <button
+                      </Button>
+                      <Button
                         type="button"
+                        variant="outline"
+                        size="sm"
                         onClick={() => {
                           setRenamingGradeId(grade.id);
                           setRenameGradeAm(grade.nameAm);
                           setRenameGradeEn(grade.nameEn ?? '');
                           setEditingPriceGradeId(null);
                         }}
-                        className="min-h-[36px] px-2.5 rounded-lg border border-[#D1E5E6] bg-white text-xs font-semibold text-[#1F3A3D] cursor-pointer"
                       >
                         {t('common.rename')}
-                      </button>
-                      <button
+                      </Button>
+                      <Button
                         type="button"
+                        variant="ghost"
+                        size="sm"
                         onClick={() =>
                           void onToggleGradeActive(grade.id, !grade.active)
                         }
-                        className="min-h-[36px] px-2.5 rounded-lg border border-[#D1E5E6] bg-white text-xs text-slate-600 cursor-pointer"
+                        className="text-muted-foreground"
                       >
                         {grade.active ? t('common.hide') : t('common.show')}
-                      </button>
+                      </Button>
                       {deletable && (
-                        <button
+                        <Button
                           type="button"
+                          variant="destructiveSoft"
+                          size="sm"
                           onClick={() => setConfirmDeleteGradeId(grade.id)}
-                          className="min-h-[36px] px-2.5 rounded-lg border border-[#FCA5A5] bg-white text-xs font-semibold text-[#991B1B] cursor-pointer"
                         >
                           {t('common.delete')}
-                        </button>
+                        </Button>
                       )}
                     </div>
                   </li>
@@ -555,61 +579,55 @@ export function SettingsScreen({
               })}
             </ul>
           )}
-        </section>
+        </Card>
 
         {/* Add grade form */}
-        <section className="rounded-2xl bg-white border border-[#D1E5E6] p-4 space-y-3 shadow-sm">
-          <h3 className="text-[17px] font-bold text-[#1F3A3D]">
+        <Card className="p-5 space-y-4">
+          <h3 className="text-[17px] font-bold text-foreground">
             {t('settings.addNewGrade')}
           </h3>
-          <form onSubmit={handleAddGradeSubmit} className="space-y-3">
-            <div>
-              <label className="block text-xs font-semibold text-[#1F3A3D]">
+          <form onSubmit={handleAddGradeSubmit} className="space-y-3.5">
+            <div className="space-y-1.5">
+              <label className="block text-sm font-semibold text-foreground">
                 {t('settings.amharicName')}
               </label>
-              <input
+              <Input
                 type="text"
                 required
                 value={newGradeNameAm}
                 onChange={(e) => setNewGradeNameAm(e.target.value)}
                 placeholder={t('settings.gradeAmPlaceholder')}
-                className="w-full min-h-[46px] rounded-xl border border-[#D1E5E6] px-3 text-base mt-1"
               />
             </div>
-            <div>
-              <label className="block text-xs font-semibold text-[#1F3A3D]">
+            <div className="space-y-1.5">
+              <label className="block text-sm font-semibold text-foreground">
                 {t('settings.englishNameOptional')}
               </label>
-              <input
+              <Input
                 type="text"
                 value={newGradeNameEn}
                 onChange={(e) => setNewGradeNameEn(e.target.value)}
                 placeholder={t('settings.gradeEnPlaceholder')}
-                className="w-full min-h-[46px] rounded-xl border border-[#D1E5E6] px-3 text-base mt-1"
               />
             </div>
-            <div>
-              <label className="block text-xs font-semibold text-[#1F3A3D]">
+            <div className="space-y-1.5">
+              <label className="block text-sm font-semibold text-foreground">
                 {t('settings.pricePerHourOptional')}
               </label>
-              <input
+              <Input
                 type="number"
                 min="1"
                 step="any"
                 value={newGradePriceBirr}
                 onChange={(e) => setNewGradePriceBirr(e.target.value)}
                 placeholder="400"
-                className="w-full min-h-[46px] rounded-xl border border-[#D1E5E6] px-3 text-base mt-1"
               />
             </div>
-            <button
-              type="submit"
-              className="w-full min-h-[48px] rounded-xl bg-[#1F3A3D] text-white px-4 py-2 text-center text-[16px] font-semibold cursor-pointer"
-            >
+            <Button type="submit" size="lg" className="w-full">
               {t('settings.addGradeButton')}
-            </button>
+            </Button>
           </form>
-        </section>
+        </Card>
       </div>
     );
   }
@@ -617,110 +635,113 @@ export function SettingsScreen({
   // Subjects sub-screen
   if (subScreen === 'subjects') {
     return (
-      <div className="space-y-4 pb-24">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="text-[20px] font-bold text-[#1F3A3D] leading-tight">
+      <div className="space-y-5 pb-12">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-[20px] font-bold text-foreground leading-tight">
             {t('settings.subjects')}
           </h2>
-          <button
+          <Button
             type="button"
+            variant="outline"
+            size="sm"
             onClick={() => setSubScreen('main')}
-            className="min-h-[44px] px-3.5 rounded-xl border border-[#D1E5E6] bg-white text-sm font-semibold text-[#1F3A3D] cursor-pointer"
           >
-            {t('common.back')}
-          </button>
+            <ArrowLeft className="w-4 h-4" />
+            <span>{t('common.back')}</span>
+          </Button>
         </div>
 
-        <section className="rounded-2xl bg-white border border-[#D1E5E6] p-4 space-y-4 shadow-sm">
-          <label className="inline-flex items-center gap-2 text-xs text-slate-600 cursor-pointer">
+        <Card className="p-5 space-y-4">
+          <label className="inline-flex items-center gap-2.5 min-h-[48px] text-sm text-muted-foreground cursor-pointer">
             <input
               type="checkbox"
               checked={showHiddenSubjects}
               onChange={(e) => setShowHiddenSubjects(e.target.checked)}
-              className="w-4 h-4 accent-[#1F3A3D]"
+              className="w-5 h-5 accent-primary rounded"
             />
             <span>{t('common.showHidden')}</span>
           </label>
 
-          <ul className="space-y-2">
+          <ul className="space-y-2.5">
             {visibleSubjects.map((subject) => {
               const isRenaming = renamingSubjectId === subject.id;
               return (
                 <li
                   key={subject.id}
-                  className={`rounded-xl border border-[#D1E5E6] px-3 py-2.5 bg-[#F8FBFB] ${
+                  className={`rounded-[20px] px-4 py-3.5 bg-secondary/55 ${
                     !subject.active ? 'opacity-65' : ''
                   }`}
                 >
                   {isRenaming ? (
-                    <div className="space-y-2">
-                      <input
+                    <div className="space-y-2.5">
+                      <Input
                         type="text"
                         value={renameSubjectAm}
                         onChange={(e) => setRenameSubjectAm(e.target.value)}
                         placeholder={t('settings.amharicName')}
-                        className="w-full min-h-[42px] rounded-lg border border-[#D1E5E6] px-2.5 text-sm bg-white"
                       />
-                      <input
+                      <Input
                         type="text"
                         value={renameSubjectEn}
                         onChange={(e) => setRenameSubjectEn(e.target.value)}
                         placeholder={t('settings.englishNameOptional')}
-                        className="w-full min-h-[42px] rounded-lg border border-[#D1E5E6] px-2.5 text-sm bg-white"
                       />
                       <div className="flex gap-2">
-                        <button
+                        <Button
                           type="button"
+                          size="sm"
                           onClick={() => void handleSaveSubjectRename(subject.id)}
-                          className="min-h-[38px] px-3 rounded-lg bg-[#1F3A3D] text-white text-xs font-semibold cursor-pointer"
                         >
                           {t('common.save')}
-                        </button>
-                        <button
+                        </Button>
+                        <Button
                           type="button"
+                          variant="outline"
+                          size="sm"
                           onClick={() => setRenamingSubjectId(null)}
-                          className="min-h-[38px] px-2.5 rounded-lg border border-[#D1E5E6] bg-white text-xs text-slate-600 cursor-pointer"
                         >
                           {t('common.cancel')}
-                        </button>
+                        </Button>
                       </div>
                     </div>
                   ) : (
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-[16px] font-semibold text-[#1F3A3D]">
+                        <span className="text-[16px] font-semibold text-foreground">
                           {getLocalizedName(subject, lang)}
                         </span>
                         {!subject.active && (
-                          <span className="text-[11px] px-2 py-0.5 rounded-full bg-slate-200 text-slate-700">
-                            {t('common.hidden')}
-                          </span>
+                          <Badge variant="muted">{t('common.hidden')}</Badge>
                         )}
                       </div>
                       <div className="flex items-center gap-1.5 shrink-0">
-                        <button
+                        <Button
                           type="button"
+                          variant="outline"
+                          size="sm"
                           onClick={() => {
                             setRenamingSubjectId(subject.id);
                             setRenameSubjectAm(subject.nameAm);
                             setRenameSubjectEn(subject.nameEn ?? '');
                           }}
-                          className="min-h-[36px] px-2.5 rounded-lg border border-[#D1E5E6] bg-white text-xs font-semibold text-[#1F3A3D] cursor-pointer"
+                          className="px-3"
                         >
                           {t('common.rename')}
-                        </button>
-                        <button
+                        </Button>
+                        <Button
                           type="button"
+                          variant="ghost"
+                          size="sm"
                           onClick={() =>
                             void onToggleSubjectActive(
                               subject.id,
                               !subject.active,
                             )
                           }
-                          className="min-h-[36px] px-2.5 rounded-lg border border-[#D1E5E6] bg-white text-xs text-slate-600 cursor-pointer"
+                          className="px-3 text-muted-foreground"
                         >
                           {subject.active ? t('common.hide') : t('common.show')}
-                        </button>
+                        </Button>
                       </div>
                     </div>
                   )}
@@ -728,46 +749,41 @@ export function SettingsScreen({
               );
             })}
           </ul>
-        </section>
+        </Card>
 
-        <section className="rounded-2xl bg-white border border-[#D1E5E6] p-4 space-y-3 shadow-sm">
-          <h3 className="text-[17px] font-bold text-[#1F3A3D]">
+        <Card className="p-5 space-y-4">
+          <h3 className="text-[17px] font-bold text-foreground">
             {t('settings.addNewSubject')}
           </h3>
-          <form onSubmit={handleSubmitSubject} className="space-y-3">
-            <div>
-              <label className="block text-xs font-semibold text-[#1F3A3D]">
+          <form onSubmit={handleSubmitSubject} className="space-y-3.5">
+            <div className="space-y-1.5">
+              <label className="block text-sm font-semibold text-foreground">
                 {t('settings.amharicName')}
               </label>
-              <input
+              <Input
                 type="text"
                 required
                 value={newSubjectNameAm}
                 onChange={(e) => setNewSubjectNameAm(e.target.value)}
                 placeholder={t('settings.subjectAmPlaceholder')}
-                className="w-full min-h-[46px] rounded-xl border border-[#D1E5E6] px-3 text-base mt-1"
               />
             </div>
-            <div>
-              <label className="block text-xs font-semibold text-[#1F3A3D]">
+            <div className="space-y-1.5">
+              <label className="block text-sm font-semibold text-foreground">
                 {t('settings.englishNameOptional')}
               </label>
-              <input
+              <Input
                 type="text"
                 value={newSubjectNameEn}
                 onChange={(e) => setNewSubjectNameEn(e.target.value)}
                 placeholder={t('settings.subjectEnPlaceholder')}
-                className="w-full min-h-[46px] rounded-xl border border-[#D1E5E6] px-3 text-base mt-1"
               />
             </div>
-            <button
-              type="submit"
-              className="w-full min-h-[48px] rounded-xl bg-[#2C5357] text-white px-4 py-2 text-center text-[16px] font-semibold cursor-pointer"
-            >
+            <Button type="submit" variant="accent" size="lg" className="w-full">
               {t('settings.addSubjectButton')}
-            </button>
+            </Button>
           </form>
-        </section>
+        </Card>
       </div>
     );
   }
@@ -777,169 +793,178 @@ export function SettingsScreen({
   const activeSubjectsCount = subjects.filter((s) => s.active).length;
 
   return (
-    <div className="space-y-5 pb-24">
-      {/* 1. Grades & Subjects navigation */}
-      <section className="rounded-2xl bg-white border border-[#D1E5E6] p-4 space-y-3 shadow-sm">
-        <h2 className="text-[18px] font-bold text-[#1F3A3D]">
-          {t('settings.gradesAndSubjects')}
-        </h2>
+    <div className="space-y-5 pb-12">
+      {/* 1. Grades & Subjects + Appearance */}
+      <Card className="p-5 space-y-5">
+        <div className="space-y-3">
+          <h2 className="text-[17px] font-bold text-foreground">
+            {t('settings.gradesAndSubjects')}
+          </h2>
 
-        <button
-          type="button"
-          onClick={() => setSubScreen('grades')}
-          className="w-full min-h-[56px] rounded-xl border border-[#D1E5E6] bg-[#F8FBFB] px-4 py-3 flex items-center justify-between gap-2 text-left cursor-pointer"
-        >
-          <div>
-            <div className="text-[17px] font-bold text-[#1F3A3D] leading-tight">
-              {t('settings.gradesAndPrices')}
-            </div>
-            <div className="text-[12px] text-slate-500">
-              {t('settings.gradesCount', { count: activeGradesCount })}
-            </div>
+          <div className="space-y-2.5">
+            <button
+              type="button"
+              onClick={() => setSubScreen('grades')}
+              className="w-full min-h-[58px] rounded-[20px] bg-secondary/65 hover:bg-secondary px-4 py-3 flex items-center justify-between gap-2 text-left cursor-pointer transition-colors"
+            >
+              <div>
+                <div className="text-[16px] font-bold text-foreground leading-tight">
+                  {t('settings.gradesAndPrices')}
+                </div>
+                <div className="text-[12px] text-muted-foreground mt-0.5">
+                  {t('settings.gradesCount', { count: activeGradesCount })}
+                </div>
+              </div>
+              <ChevronRight className="w-5 h-5 text-muted-foreground shrink-0" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setSubScreen('subjects')}
+              className="w-full min-h-[58px] rounded-[20px] bg-secondary/65 hover:bg-secondary px-4 py-3 flex items-center justify-between gap-2 text-left cursor-pointer transition-colors"
+            >
+              <div>
+                <div className="text-[16px] font-bold text-foreground leading-tight">
+                  {t('settings.subjects')}
+                </div>
+                <div className="text-[12px] text-muted-foreground mt-0.5">
+                  {t('settings.subjectsCount', { count: activeSubjectsCount })}
+                </div>
+              </div>
+              <ChevronRight className="w-5 h-5 text-muted-foreground shrink-0" />
+            </button>
           </div>
-          <span className="text-lg font-bold text-[#2C5357]">›</span>
-        </button>
+        </div>
 
-        <button
-          type="button"
-          onClick={() => setSubScreen('subjects')}
-          className="w-full min-h-[56px] rounded-xl border border-[#D1E5E6] bg-[#F8FBFB] px-4 py-3 flex items-center justify-between gap-2 text-left cursor-pointer"
-        >
-          <div>
-            <div className="text-[17px] font-bold text-[#1F3A3D] leading-tight">
-              {t('settings.subjects')}
-            </div>
-            <div className="text-[12px] text-slate-500">
-              {t('settings.subjectsCount', { count: activeSubjectsCount })}
-            </div>
+        <Separator />
+
+        {/* Language */}
+        <div className="space-y-2.5">
+          <h2 className="text-[16px] font-bold text-foreground">
+            {t('settings.language')}
+          </h2>
+          <div className="grid grid-cols-2 gap-2.5">
+            {(
+              [
+                { id: 'am', label: 'አማርኛ' },
+                { id: 'en', label: 'English' },
+              ] as const satisfies ReadonlyArray<{ id: Language; label: string }>
+            ).map((opt) => {
+              const selected = (settings.language ?? 'am') === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => onUpdateSettings({ language: opt.id })}
+                  className={`min-h-[48px] rounded-[18px] px-3 py-2 text-center text-[15px] font-semibold transition-colors cursor-pointer ${
+                    selected
+                      ? 'bg-primary text-primary-foreground shadow-xs'
+                      : 'bg-secondary/75 text-foreground hover:bg-secondary'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
           </div>
-          <span className="text-lg font-bold text-[#2C5357]">›</span>
-        </button>
-      </section>
-
-      {/* 2. Language */}
-      <section className="rounded-2xl bg-white border border-[#D1E5E6] p-4 space-y-3 shadow-sm">
-        <h2 className="text-[18px] font-bold text-[#1F3A3D]">
-          {t('settings.language')}
-        </h2>
-        <div className="grid grid-cols-2 gap-2">
-          {(
-            [
-              { id: 'am', label: 'አማርኛ' },
-              { id: 'en', label: 'English' },
-            ] as const satisfies ReadonlyArray<{ id: Language; label: string }>
-          ).map((opt) => {
-            const selected = (settings.language ?? 'am') === opt.id;
-            return (
-              <button
-                key={opt.id}
-                type="button"
-                onClick={() => onUpdateSettings({ language: opt.id })}
-                className={`min-h-[48px] rounded-xl border px-3 py-2 text-center text-[16px] font-semibold cursor-pointer ${
-                  selected
-                    ? 'bg-[#1F3A3D] text-white border-[#1F3A3D]'
-                    : 'bg-white text-[#1E293B] border-[#D1E5E6]'
-                }`}
-              >
-                {opt.label}
-              </button>
-            );
-          })}
         </div>
-      </section>
 
-      {/* 3. Theme */}
-      <section className="rounded-2xl bg-white border border-[#D1E5E6] p-4 space-y-3 shadow-sm">
-        <h2 className="text-[18px] font-bold text-[#1F3A3D]">
-          {t('settings.theme')}
-        </h2>
-        <div className="grid grid-cols-3 gap-2">
-          {(
-            [
-              { id: 'light', labelKey: 'settings.themeLight' },
-              { id: 'dark', labelKey: 'settings.themeDark' },
-              { id: 'auto', labelKey: 'settings.themeAuto' },
-            ] as const satisfies ReadonlyArray<{
-              id: ThemeMode;
-              labelKey: 'settings.themeLight' | 'settings.themeDark' | 'settings.themeAuto';
-            }>
-          ).map((opt) => {
-            const selected = settings.theme === opt.id;
-            return (
-              <button
-                key={opt.id}
-                type="button"
-                onClick={() => onUpdateSettings({ theme: opt.id })}
-                className={`min-h-[48px] rounded-xl border px-2 py-2 text-center text-[15px] font-semibold cursor-pointer ${
-                  selected
-                    ? 'bg-[#1F3A3D] text-white border-[#1F3A3D]'
-                    : 'bg-white text-[#1E293B] border-[#D1E5E6]'
-                }`}
-              >
-                {t(opt.labelKey)}
-              </button>
-            );
-          })}
+        {/* Theme */}
+        <div className="space-y-2.5">
+          <h2 className="text-[16px] font-bold text-foreground">
+            {t('settings.theme')}
+          </h2>
+          <div className="grid grid-cols-3 gap-2">
+            {(
+              [
+                { id: 'light', labelKey: 'settings.themeLight' },
+                { id: 'dark', labelKey: 'settings.themeDark' },
+                { id: 'auto', labelKey: 'settings.themeAuto' },
+              ] as const satisfies ReadonlyArray<{
+                id: ThemeMode;
+                labelKey:
+                  | 'settings.themeLight'
+                  | 'settings.themeDark'
+                  | 'settings.themeAuto';
+              }>
+            ).map((opt) => {
+              const selected = settings.theme === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => onUpdateSettings({ theme: opt.id })}
+                  className={`min-h-[48px] rounded-[18px] px-2 py-2 text-center text-[14px] font-semibold transition-colors cursor-pointer ${
+                    selected
+                      ? 'bg-primary text-primary-foreground shadow-xs'
+                      : 'bg-secondary/75 text-foreground hover:bg-secondary'
+                  }`}
+                >
+                  {t(opt.labelKey)}
+                </button>
+              );
+            })}
+          </div>
         </div>
-      </section>
+      </Card>
 
-      {/* 4. Defaults */}
-      <section className="rounded-2xl bg-white border border-[#D1E5E6] p-4 space-y-4 shadow-sm">
-        <h2 className="text-[18px] font-bold text-[#1F3A3D]">
+      {/* 2. Defaults */}
+      <Card className="p-5 space-y-4">
+        <h2 className="text-[17px] font-bold text-foreground">
           {t('settings.defaults')}
         </h2>
 
-        <form onSubmit={handleSaveDefaults} className="space-y-3">
-          <div className="grid grid-cols-3 gap-2">
-            <div>
-              <label className="block text-xs font-semibold text-[#1F3A3D] mb-1">
+        <form onSubmit={handleSaveDefaults} className="space-y-4">
+          <div className="grid grid-cols-3 gap-2.5">
+            <div className="space-y-1.5">
+              <label className="block text-xs font-semibold text-foreground">
                 {t('people.cycleHours')}
               </label>
-              <input
+              <Input
                 type="number"
                 min="1"
                 step="0.5"
                 value={defaultCycleHours}
                 onChange={(e) => setDefaultCycleHours(e.target.value)}
-                className="w-full min-h-[44px] rounded-xl border border-[#D1E5E6] px-2 text-sm"
+                className="px-3 text-sm"
               />
             </div>
-            <div>
-              <label className="block text-xs font-semibold text-[#1F3A3D] mb-1">
+            <div className="space-y-1.5">
+              <label className="block text-xs font-semibold text-foreground">
                 {t('people.monthDays')}
               </label>
-              <input
+              <Input
                 type="number"
                 min="1"
                 value={defaultMonthDays}
                 onChange={(e) => setDefaultMonthDays(e.target.value)}
-                className="w-full min-h-[44px] rounded-xl border border-[#D1E5E6] px-2 text-sm"
+                className="px-3 text-sm"
               />
             </div>
-            <div>
-              <label className="block text-xs font-semibold text-[#1F3A3D] mb-1">
+            <div className="space-y-1.5">
+              <label className="block text-xs font-semibold text-foreground">
                 {t('people.expectedHours')}
               </label>
-              <input
+              <Input
                 type="number"
                 min="1"
                 step="0.5"
                 value={defaultExpectedHours}
                 onChange={(e) => setDefaultExpectedHours(e.target.value)}
-                className="w-full min-h-[44px] rounded-xl border border-[#D1E5E6] px-2 text-sm"
+                className="px-3 text-sm"
               />
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-2">
-            <div>
-              <label className="block text-xs font-semibold text-[#1F3A3D]">
+          <div className="grid grid-cols-2 gap-2.5">
+            <div className="space-y-1.5">
+              <label className="block text-xs font-semibold text-foreground">
                 {t('settings.dueRuleLabel')}
               </label>
               <select
                 value={defaultDueRule}
                 onChange={(e) => setDefaultDueRule(e.target.value as DueRule)}
-                className="w-full min-h-[44px] rounded-xl border border-[#D1E5E6] px-2.5 text-sm bg-white mt-1"
+                className="w-full min-h-[48px] rounded-[18px] border border-input bg-white/80 dark:bg-card px-3 text-sm text-foreground"
               >
                 <option value="all">{t('people.dueRuleAllShort')}</option>
                 <option value="any">{t('people.dueRuleAnyShort')}</option>
@@ -948,260 +973,263 @@ export function SettingsScreen({
                 </option>
               </select>
             </div>
-            <div>
-              <label className="block text-xs font-semibold text-[#1F3A3D]">
+            <div className="space-y-1.5">
+              <label className="block text-xs font-semibold text-foreground">
                 {t('settings.backupDaysLabel')}
               </label>
-              <input
+              <Input
                 type="number"
                 min="0"
                 value={backupEveryDays}
                 onChange={(e) => setBackupEveryDays(e.target.value)}
-                className="w-full min-h-[44px] rounded-xl border border-[#D1E5E6] px-2.5 text-sm mt-1"
+                className="px-3 text-sm"
               />
             </div>
           </div>
 
-          <button
-            type="submit"
-            className="w-full min-h-[48px] rounded-xl bg-[#2C5357] text-white px-4 py-2 text-center text-[16px] font-semibold cursor-pointer"
-          >
+          <Button type="submit" variant="accent" className="w-full">
             {defaultsSaved ? t('common.saved') : t('settings.saveDefaults')}
-          </button>
+          </Button>
         </form>
-      </section>
+      </Card>
 
-      {/* 5. Backup & Restore */}
-      <section className="rounded-2xl bg-white border border-[#D1E5E6] p-4 space-y-3 shadow-sm">
-        <h2 className="text-[18px] font-bold text-[#1F3A3D]">
-          {t('settings.backupAndRestore')}
-        </h2>
+      {/* 3. Backup, Security & Data */}
+      <Card className="p-5 space-y-5">
+        {/* Backup & Restore */}
+        <div className="space-y-3">
+          <h2 className="text-[17px] font-bold text-foreground">
+            {t('settings.backupAndRestore')}
+          </h2>
 
-        {settings.lastBackupAt && (
-          <p className="text-xs text-slate-500">
-            {t('settings.lastBackup', {
-              date: formatEthiopianDate(settings.lastBackupAt.slice(0, 10), lang),
-            })}
-          </p>
-        )}
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          <button
-            type="button"
-            onClick={() => void handleBackupClick()}
-            className="min-h-[48px] rounded-xl bg-[#1F3A3D] text-white px-4 py-2.5 text-center text-[16px] font-semibold cursor-pointer"
-          >
-            {t('home.backupNow')}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setShowRestoreModal(true)}
-            className="min-h-[48px] rounded-xl bg-[#2C5357] text-white px-4 py-2.5 text-center text-[16px] font-semibold cursor-pointer"
-          >
-            {t('settings.restoreFromBackup')}
-          </button>
-        </div>
-
-        {backupStatus && (
-          <p className="text-xs font-semibold text-[#065F46] bg-[#D1FAE5] rounded-xl px-3 py-2">
-            {backupStatus}
-          </p>
-        )}
-      </section>
-
-      {/* 6. PIN & Security */}
-      <section className="rounded-2xl bg-white border border-[#D1E5E6] p-4 space-y-3 shadow-sm">
-        <h2 className="text-[18px] font-bold text-[#1F3A3D]">
-          {t('settings.pinAndSecurity')}
-        </h2>
-
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={() => {
-              setShowChangePin((v) => !v);
-              setPinMsg(null);
-            }}
-            className="min-h-[44px] px-3.5 rounded-xl border border-[#D1E5E6] text-sm font-semibold text-[#1F3A3D] cursor-pointer"
-          >
-            {t('settings.changePin')}
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setShowChangeQuestion((v) => !v);
-              setQMsg(null);
-            }}
-            className="min-h-[44px] px-3.5 rounded-xl border border-[#D1E5E6] text-sm font-semibold text-[#1F3A3D] cursor-pointer"
-          >
-            {t('settings.securityQuestion')}
-          </button>
-          <button
-            type="button"
-            onClick={onLockNow}
-            className="min-h-[44px] px-3.5 rounded-xl bg-[#EBF3F3] text-sm font-semibold text-[#1F3A3D] cursor-pointer"
-          >
-            {t('settings.lockNow')}
-          </button>
-        </div>
-
-        {pinMsg && (
-          <p className="text-xs font-semibold text-[#1F3A3D] bg-[#EBF3F3] rounded-xl px-3 py-2">
-            {pinMsg}
-          </p>
-        )}
-
-        {showChangePin && (
-          <form onSubmit={handleChangePinSubmit} className="space-y-2.5 pt-1">
-            <input
-              type="password"
-              inputMode="numeric"
-              maxLength={4}
-              value={currentPin}
-              onChange={(e) =>
-                setCurrentPin(e.target.value.replace(/\D/g, '').slice(0, 4))
-              }
-              placeholder={t('settings.currentPin')}
-              className="w-full min-h-[44px] rounded-xl border border-[#D1E5E6] px-3 text-sm"
-            />
-            <input
-              type="password"
-              inputMode="numeric"
-              maxLength={4}
-              value={newPin}
-              onChange={(e) =>
-                setNewPin(e.target.value.replace(/\D/g, '').slice(0, 4))
-              }
-              placeholder={t('settings.newPin')}
-              className="w-full min-h-[44px] rounded-xl border border-[#D1E5E6] px-3 text-sm"
-            />
-            <input
-              type="password"
-              inputMode="numeric"
-              maxLength={4}
-              value={confirmNewPin}
-              onChange={(e) =>
-                setConfirmNewPin(e.target.value.replace(/\D/g, '').slice(0, 4))
-              }
-              placeholder={t('settings.confirmNewPin')}
-              className="w-full min-h-[44px] rounded-xl border border-[#D1E5E6] px-3 text-sm"
-            />
-            <button
-              type="submit"
-              className="w-full min-h-[44px] rounded-xl bg-[#1F3A3D] text-white text-sm font-semibold cursor-pointer"
-            >
-              {t('settings.savePin')}
-            </button>
-          </form>
-        )}
-
-        {qMsg && (
-          <p className="text-xs font-semibold text-[#1F3A3D] bg-[#EBF3F3] rounded-xl px-3 py-2">
-            {qMsg}
-          </p>
-        )}
-
-        {showChangeQuestion && (
-          <form onSubmit={handleChangeQuestionSubmit} className="space-y-2.5 pt-1">
-            <input
-              type="password"
-              inputMode="numeric"
-              maxLength={4}
-              value={qCurrentPin}
-              onChange={(e) =>
-                setQCurrentPin(e.target.value.replace(/\D/g, '').slice(0, 4))
-              }
-              placeholder={t('settings.currentPin')}
-              className="w-full min-h-[44px] rounded-xl border border-[#D1E5E6] px-3 text-sm"
-            />
-            <select
-              value={qSelectedId}
-              onChange={(e) => setQSelectedId(e.target.value)}
-              className="w-full min-h-[44px] rounded-xl border border-[#D1E5E6] px-3 text-sm bg-white"
-            >
-              {SECURITY_QUESTIONS.map((q) => (
-                <option key={q.id} value={q.id}>
-                  {lang === 'en' ? q.en : q.am}
-                </option>
-              ))}
-              <option value="custom">{t('settings.writeOwnQuestion')}</option>
-            </select>
-            {qSelectedId === 'custom' && (
-              <input
-                type="text"
-                value={qCustom}
-                onChange={(e) => setQCustom(e.target.value)}
-                placeholder={t('settings.customQuestion')}
-                className="w-full min-h-[44px] rounded-xl border border-[#D1E5E6] px-3 text-sm"
-              />
-            )}
-            <input
-              type="text"
-              value={qAnswer}
-              onChange={(e) => setQAnswer(e.target.value)}
-              placeholder={t('settings.answer')}
-              className="w-full min-h-[44px] rounded-xl border border-[#D1E5E6] px-3 text-sm"
-            />
-            <button
-              type="submit"
-              className="w-full min-h-[44px] rounded-xl bg-[#1F3A3D] text-white text-sm font-semibold cursor-pointer"
-            >
-              {t('settings.saveSecurityQuestion')}
-            </button>
-          </form>
-        )}
-      </section>
-
-      {/* 7. Demo Data & Erase */}
-      <section className="rounded-2xl bg-white border border-[#D1E5E6] p-4 space-y-3 shadow-sm">
-        <h2 className="text-[18px] font-bold text-[#1F3A3D]">
-          {t('settings.demoAndErase')}
-        </h2>
-        <button
-          type="button"
-          onClick={onLoadDemoData}
-          disabled={seeding}
-          className="w-full min-h-[52px] rounded-xl bg-[#1F3A3D] text-white px-4 py-3 text-center text-[17px] font-semibold active:opacity-90 disabled:opacity-60 cursor-pointer"
-        >
-          {seeding ? t('common.loading') : t('common.loadDemoData')}
-        </button>
-
-        {!confirmErase ? (
-          <button
-            type="button"
-            onClick={() => setConfirmErase(true)}
-            className="w-full min-h-[48px] rounded-xl border border-[#FCA5A5] text-[#991B1B] font-semibold text-sm cursor-pointer"
-          >
-            {t('settings.eraseAllData')}
-          </button>
-        ) : (
-          <div className="rounded-xl bg-[#FEE2E2] border border-[#FCA5A5] p-3 space-y-2">
-            <p className="text-sm font-semibold text-[#991B1B]">
-              {t('settings.confirmEraseWarning')}
+          {settings.lastBackupAt && (
+            <p className="text-xs text-muted-foreground">
+              {t('settings.lastBackup', {
+                date: formatEthiopianDate(settings.lastBackupAt.slice(0, 10), lang),
+              })}
             </p>
-            <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={() => setConfirmErase(false)}
-                className="flex-1 min-h-[44px] rounded-xl bg-white border border-[#D1E5E6] text-sm font-semibold cursor-pointer"
-              >
-                {t('common.cancel')}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setConfirmErase(false);
-                  void onEraseAllData();
-                }}
-                className="flex-1 min-h-[44px] rounded-xl bg-[#991B1B] text-white text-sm font-semibold cursor-pointer"
-              >
-                {t('settings.confirmEraseButton')}
-              </button>
-            </div>
+          )}
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <Button
+              type="button"
+              onClick={() => void handleBackupClick()}
+              className="w-full"
+            >
+              <Download className="w-4 h-4" />
+              <span>{t('home.backupNow')}</span>
+            </Button>
+
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => setShowRestoreModal(true)}
+              className="w-full"
+            >
+              <Upload className="w-4 h-4" />
+              <span>{t('settings.restoreFromBackup')}</span>
+            </Button>
           </div>
-        )}
-      </section>
+
+          {backupStatus && (
+            <p className="text-xs font-semibold text-paid-fg bg-paid-bg rounded-[16px] px-3.5 py-2.5">
+              {backupStatus}
+            </p>
+          )}
+        </div>
+
+        <Separator />
+
+        {/* PIN & Security */}
+        <div className="space-y-3">
+          <h2 className="text-[17px] font-bold text-foreground">
+            {t('settings.pinAndSecurity')}
+          </h2>
+
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setShowChangePin((v) => !v);
+                setPinMsg(null);
+              }}
+            >
+              {t('settings.changePin')}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setShowChangeQuestion((v) => !v);
+                setQMsg(null);
+              }}
+            >
+              {t('settings.securityQuestion')}
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={onLockNow}
+            >
+              <Lock className="w-4 h-4" />
+              <span>{t('settings.lockNow')}</span>
+            </Button>
+          </div>
+
+          {pinMsg && (
+            <p className="text-xs font-semibold text-foreground bg-secondary/80 rounded-[16px] px-3.5 py-2.5">
+              {pinMsg}
+            </p>
+          )}
+
+          {showChangePin && (
+            <form onSubmit={handleChangePinSubmit} className="space-y-2.5 pt-1">
+              <Input
+                type="password"
+                inputMode="numeric"
+                maxLength={4}
+                value={currentPin}
+                onChange={(e) =>
+                  setCurrentPin(e.target.value.replace(/\D/g, '').slice(0, 4))
+                }
+                placeholder={t('settings.currentPin')}
+              />
+              <Input
+                type="password"
+                inputMode="numeric"
+                maxLength={4}
+                value={newPin}
+                onChange={(e) =>
+                  setNewPin(e.target.value.replace(/\D/g, '').slice(0, 4))
+                }
+                placeholder={t('settings.newPin')}
+              />
+              <Input
+                type="password"
+                inputMode="numeric"
+                maxLength={4}
+                value={confirmNewPin}
+                onChange={(e) =>
+                  setConfirmNewPin(e.target.value.replace(/\D/g, '').slice(0, 4))
+                }
+                placeholder={t('settings.confirmNewPin')}
+              />
+              <Button type="submit" className="w-full">
+                {t('settings.savePin')}
+              </Button>
+            </form>
+          )}
+
+          {qMsg && (
+            <p className="text-xs font-semibold text-foreground bg-secondary/80 rounded-[16px] px-3.5 py-2.5">
+              {qMsg}
+            </p>
+          )}
+
+          {showChangeQuestion && (
+            <form onSubmit={handleChangeQuestionSubmit} className="space-y-2.5 pt-1">
+              <Input
+                type="password"
+                inputMode="numeric"
+                maxLength={4}
+                value={qCurrentPin}
+                onChange={(e) =>
+                  setQCurrentPin(e.target.value.replace(/\D/g, '').slice(0, 4))
+                }
+                placeholder={t('settings.currentPin')}
+              />
+              <select
+                value={qSelectedId}
+                onChange={(e) => setQSelectedId(e.target.value)}
+                className="w-full min-h-[48px] rounded-[18px] border border-input bg-white/80 dark:bg-card px-3.5 text-sm text-foreground"
+              >
+                {SECURITY_QUESTIONS.map((q) => (
+                  <option key={q.id} value={q.id}>
+                    {lang === 'en' ? q.en : q.am}
+                  </option>
+                ))}
+                <option value="custom">{t('settings.writeOwnQuestion')}</option>
+              </select>
+              {qSelectedId === 'custom' && (
+                <Input
+                  type="text"
+                  value={qCustom}
+                  onChange={(e) => setQCustom(e.target.value)}
+                  placeholder={t('settings.customQuestion')}
+                />
+              )}
+              <Input
+                type="text"
+                value={qAnswer}
+                onChange={(e) => setQAnswer(e.target.value)}
+                placeholder={t('settings.answer')}
+              />
+              <Button type="submit" className="w-full">
+                {t('settings.saveSecurityQuestion')}
+              </Button>
+            </form>
+          )}
+        </div>
+
+        <Separator />
+
+        {/* Demo Data & Erase */}
+        <div className="space-y-3">
+          <h2 className="text-[17px] font-bold text-foreground">
+            {t('settings.demoAndErase')}
+          </h2>
+          <Button
+            type="button"
+            variant="secondary"
+            size="lg"
+            onClick={onLoadDemoData}
+            disabled={seeding}
+            className="w-full"
+          >
+            {seeding ? t('common.loading') : t('common.loadDemoData')}
+          </Button>
+
+          {!confirmErase ? (
+            <Button
+              type="button"
+              variant="destructiveSoft"
+              onClick={() => setConfirmErase(true)}
+              className="w-full"
+            >
+              <Trash2 className="w-4 h-4" />
+              <span>{t('settings.eraseAllData')}</span>
+            </Button>
+          ) : (
+            <div className="rounded-[20px] bg-due-bg p-4 space-y-3">
+              <p className="text-sm font-semibold text-due-fg">
+                {t('settings.confirmEraseWarning')}
+              </p>
+              <div className="grid grid-cols-2 gap-2.5">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setConfirmErase(false)}
+                >
+                  {t('common.cancel')}
+                </Button>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  onClick={() => {
+                    setConfirmErase(false);
+                    void onEraseAllData();
+                  }}
+                >
+                  {t('settings.confirmEraseButton')}
+                </Button>
+              </div>
+            </div>
+          )}
+        </div>
+      </Card>
 
       {showRestoreModal && (
         <RestoreBackupModal

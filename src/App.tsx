@@ -48,6 +48,8 @@ import {
   sumHoursInPeriod,
 } from './logic/teachingMonth';
 import { getLocalizedName, I18nProvider, translate } from './i18n';
+import { Clock, Home, Plus, Settings as SettingsIcon, Users } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import { FirstStartScreen } from './components/FirstStartScreen';
 import { ParentMessageModal } from './components/ParentMessageModal';
 import { PinLockScreen } from './components/PinLockScreen';
@@ -675,21 +677,24 @@ export default function App() {
 
   return (
     <I18nProvider lang={lang}>
-      <div className="app-shell min-h-screen bg-[#EBF3F3] text-[#1E293B]">
-        {/* Top Bar */}
-        <header className="bg-[#1F3A3D] text-white px-4 py-3 shadow-sm sticky top-0 z-10">
-          <div className="max-w-xl mx-auto flex items-center justify-between gap-2">
-            <h1 className="text-[19px] font-bold leading-tight">
+      <div className="app-shell app-canvas min-h-screen text-foreground">
+        {/* Minimal Top Header */}
+        <header className="px-4 pt-5 pb-2">
+          <div className="max-w-lg mx-auto flex items-center justify-between gap-3">
+            <h1 className="text-[22px] font-bold tracking-tight text-primary dark:text-foreground leading-tight">
               {t('app.name')}
             </h1>
             {modal.type === 'none' && tab === 'home' && data.families.length > 0 && (
-              <button
+              <Button
                 type="button"
+                variant="secondary"
+                size="sm"
                 onClick={() => setModal({ type: 'add_payment' })}
-                className="min-h-[48px] px-3.5 rounded-xl bg-[#2C5357] text-white text-[15px] font-semibold cursor-pointer shrink-0"
+                className="shrink-0 px-4"
               >
-                + {t('home.paymentShort')}
-              </button>
+                <Plus className="w-4 h-4" />
+                <span>{t('home.paymentShort')}</span>
+              </Button>
             )}
           </div>
         </header>
@@ -697,9 +702,9 @@ export default function App() {
         <PwaUpdateBanner />
 
         {/* Main content */}
-        <main className="max-w-xl mx-auto p-4 pb-24">
+        <main className="max-w-lg mx-auto px-4 pt-2 pb-32">
           {loading ? (
-            <p className="text-center text-sm text-slate-500 py-10">
+            <p className="text-center text-sm text-muted-foreground py-12">
               {t('common.loading')}
             </p>
           ) : modal.type === 'log_session' ? (
@@ -816,54 +821,58 @@ export default function App() {
 
         {/* 5-second Undo toast for Repeat last session */}
         {undoBanner && (
-          <div className="fixed bottom-20 left-4 right-4 max-w-xl mx-auto z-30">
-            <div className="rounded-xl bg-[#1F3A3D] text-white px-4 py-3 shadow-lg flex items-center justify-between gap-3">
-              <div className="text-sm font-semibold">
+          <div className="fixed bottom-24 left-4 right-4 max-w-lg mx-auto z-30">
+            <div className="rounded-[22px] bg-primary text-primary-foreground px-4 py-3 shadow-lg flex items-center justify-between gap-3">
+              <div className="text-sm font-semibold leading-snug">
                 {t('home.undoLogged', {
                   student: undoBanner.studentName,
                   subject: undoBanner.subjectName,
                   hours: undoBanner.hours,
                 })}
               </div>
-              <button
+              <Button
                 type="button"
+                size="sm"
                 onClick={handleUndoRepeat}
-                className="min-h-[48px] px-4 rounded-xl bg-[#FEF3C7] text-[#92400E] font-bold text-[16px] shrink-0 cursor-pointer"
+                className="bg-money-bg text-money-fg hover:opacity-90 shrink-0 rounded-[16px]"
               >
                 {t('common.undo')}
-              </button>
+              </Button>
             </div>
           </div>
         )}
 
-        {/* Bottom Tab Bar */}
+        {/* Liquid Glass Floating Bottom Tab Bar */}
         {modal.type === 'none' && (
-          <nav className="fixed bottom-0 left-0 right-0 bg-white border-t border-[#D1E5E6] z-20">
-            <div className="max-w-xl mx-auto grid grid-cols-4">
+          <nav className="fixed bottom-3 left-3 right-3 z-20 pointer-events-none">
+            <div className="glass-dock pointer-events-auto max-w-lg mx-auto rounded-[24px] p-1.5 grid grid-cols-4 gap-1">
               {(
                 [
-                  { id: 'home', labelKey: 'nav.home', badge: dueCount },
-                  { id: 'history', labelKey: 'nav.history', badge: 0 },
-                  { id: 'people', labelKey: 'nav.people', badge: 0 },
-                  { id: 'settings', labelKey: 'nav.settings', badge: 0 },
+                  { id: 'home', labelKey: 'nav.home', badge: dueCount, Icon: Home },
+                  { id: 'history', labelKey: 'nav.history', badge: 0, Icon: Clock },
+                  { id: 'people', labelKey: 'nav.people', badge: 0, Icon: Users },
+                  { id: 'settings', labelKey: 'nav.settings', badge: 0, Icon: SettingsIcon },
                 ] as const
-              ).map((item) => {
-                const active = tab === item.id;
+              ).map(({ id, labelKey, badge, Icon }) => {
+                const active = tab === id;
                 return (
                   <button
-                    key={item.id}
+                    key={id}
                     type="button"
-                    onClick={() => setTab(item.id)}
-                    className={`min-h-[56px] py-2 px-1 flex flex-col items-center justify-center relative cursor-pointer ${
-                      active ? 'text-[#1F3A3D] font-bold' : 'text-slate-500'
+                    onClick={() => setTab(id)}
+                    className={`min-h-[56px] rounded-[18px] py-1.5 px-1 flex flex-col items-center justify-center gap-0.5 relative cursor-pointer transition-colors ${
+                      active
+                        ? 'bg-primary text-primary-foreground font-bold shadow-xs'
+                        : 'text-muted-foreground hover:text-foreground'
                     }`}
                   >
-                    <span className="text-[13px] leading-tight whitespace-nowrap">
-                      {t(item.labelKey)}
+                    <Icon className="w-5 h-5 shrink-0" strokeWidth={active ? 2.25 : 1.85} />
+                    <span className="text-[11px] leading-tight whitespace-nowrap">
+                      {t(labelKey)}
                     </span>
-                    {item.badge > 0 && (
-                      <span className="absolute top-1.5 right-3 min-w-[18px] h-[18px] rounded-full bg-[#991B1B] text-white text-[10px] font-bold flex items-center justify-center px-1">
-                        {item.badge}
+                    {badge > 0 && (
+                      <span className="absolute top-1.5 right-2.5 min-w-[18px] h-[18px] rounded-full bg-destructive text-destructive-foreground text-[10px] font-bold flex items-center justify-center px-1 shadow-xs">
+                        {badge}
                       </span>
                     )}
                   </button>

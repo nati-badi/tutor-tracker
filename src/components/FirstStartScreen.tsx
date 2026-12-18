@@ -1,4 +1,8 @@
 import { useState } from 'react';
+import { ShieldCheck } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
 import { useI18n } from '../i18n';
 import type { BackupPayload } from '../logic/backup';
 import {
@@ -117,25 +121,28 @@ export function FirstStartScreen({
   }
 
   return (
-    <div className="min-h-screen bg-[#EBF3F3] text-[#1E293B] flex flex-col justify-center p-4">
-      <div className="max-w-md w-full mx-auto rounded-2xl bg-white border border-[#D1E5E6] p-6 shadow-sm space-y-5">
-        <div className="text-center">
-          <h1 className="text-[22px] font-bold text-[#1F3A3D]">
+    <div className="app-canvas min-h-screen text-foreground flex flex-col justify-center p-4">
+      <Card className="max-w-md w-full mx-auto p-6 space-y-6">
+        <div className="text-center space-y-2">
+          <div className="mx-auto w-12 h-12 rounded-[18px] bg-secondary flex items-center justify-center text-primary dark:text-foreground">
+            <ShieldCheck className="w-6 h-6" />
+          </div>
+          <h1 className="text-[22px] font-bold text-foreground">
             {t('app.name')}
           </h1>
         </div>
 
         {step === 'pin' && (
           <form onSubmit={handlePinNext} className="space-y-4">
-            <h2 className="text-[18px] font-bold text-[#1F3A3D]">
+            <h2 className="text-[18px] font-bold text-foreground">
               {t('firstStart.step1Title')}
             </h2>
 
-            <label className="block space-y-1">
-              <span className="block text-[16px] font-semibold">
+            <label className="block space-y-1.5">
+              <span className="block text-[15px] font-semibold text-foreground">
                 {t('firstStart.newPinLabel')}
               </span>
-              <input
+              <Input
                 type="password"
                 inputMode="numeric"
                 maxLength={4}
@@ -144,16 +151,16 @@ export function FirstStartScreen({
                   setPin(e.target.value.replace(/\D/g, '').slice(0, 4))
                 }
                 placeholder="••••"
-                className="w-full min-h-[48px] px-4 rounded-xl border border-[#D1E5E6] text-xl tracking-[0.5em] text-center"
+                className="text-xl tracking-[0.5em] text-center"
                 autoFocus
               />
             </label>
 
-            <label className="block space-y-1">
-              <span className="block text-[16px] font-semibold">
+            <label className="block space-y-1.5">
+              <span className="block text-[15px] font-semibold text-foreground">
                 {t('firstStart.confirmPinLabel')}
               </span>
-              <input
+              <Input
                 type="password"
                 inputMode="numeric"
                 maxLength={4}
@@ -162,39 +169,36 @@ export function FirstStartScreen({
                   setConfirmPin(e.target.value.replace(/\D/g, '').slice(0, 4))
                 }
                 placeholder="••••"
-                className="w-full min-h-[48px] px-4 rounded-xl border border-[#D1E5E6] text-xl tracking-[0.5em] text-center"
+                className="text-xl tracking-[0.5em] text-center"
               />
             </label>
 
             {pinError && (
-              <p className="text-sm text-[#991B1B] bg-[#FEE2E2] rounded-xl px-3 py-2">
+              <p className="text-sm text-due-fg bg-due-bg rounded-[18px] px-4 py-3 font-medium">
                 {pinError}
               </p>
             )}
 
-            <button
-              type="submit"
-              className="w-full min-h-[48px] rounded-xl bg-[#1F3A3D] text-white font-semibold text-base cursor-pointer"
-            >
+            <Button type="submit" size="lg" className="w-full">
               {t('common.next')}
-            </button>
+            </Button>
           </form>
         )}
 
         {step === 'question' && (
           <form onSubmit={handleQuestionSave} className="space-y-4">
-            <h2 className="text-[18px] font-bold text-[#1F3A3D]">
+            <h2 className="text-[18px] font-bold text-foreground">
               {t('firstStart.step2Title')}
             </h2>
 
-            <label className="block space-y-1">
-              <span className="block text-[16px] font-semibold">
+            <label className="block space-y-1.5">
+              <span className="block text-[15px] font-semibold text-foreground">
                 {t('firstStart.pickQuestion')}
               </span>
               <select
                 value={selectedQuestionId}
                 onChange={(e) => setSelectedQuestionId(e.target.value)}
-                className="w-full min-h-[48px] px-3 rounded-xl border border-[#D1E5E6] bg-white text-base"
+                className="w-full min-h-[48px] px-3.5 rounded-[18px] border border-input bg-white/80 dark:bg-card text-[16px] text-foreground"
               >
                 {SECURITY_QUESTIONS.map((q) => (
                   <option key={q.id} value={q.id}>
@@ -206,88 +210,86 @@ export function FirstStartScreen({
             </label>
 
             {selectedQuestionId === 'custom' && (
-              <label className="block space-y-1">
-                <span className="block text-[16px] font-semibold">
+              <label className="block space-y-1.5">
+                <span className="block text-[15px] font-semibold text-foreground">
                   {t('settings.customQuestion')}
                 </span>
-                <input
+                <Input
                   type="text"
                   value={customQuestion}
                   onChange={(e) => setCustomQuestion(e.target.value)}
-                  className="w-full min-h-[48px] px-3 rounded-xl border border-[#D1E5E6] text-base"
                 />
               </label>
             )}
 
-            <label className="block space-y-1">
-              <span className="block text-[16px] font-semibold">
+            <label className="block space-y-1.5">
+              <span className="block text-[15px] font-semibold text-foreground">
                 {t('settings.answer')}
               </span>
-              <input
+              <Input
                 type="text"
                 value={answer}
                 onChange={(e) => setAnswer(e.target.value)}
-                className="w-full min-h-[48px] px-3 rounded-xl border border-[#D1E5E6] text-base"
               />
             </label>
 
             {questionError && (
-              <p className="text-sm text-[#991B1B] bg-[#FEE2E2] rounded-xl px-3 py-2">
+              <p className="text-sm text-due-fg bg-due-bg rounded-[18px] px-4 py-3 font-medium">
                 {questionError}
               </p>
             )}
 
-            <div className="flex gap-2">
-              <button
+            <div className="flex gap-2.5">
+              <Button
                 type="button"
+                variant="outline"
                 onClick={() => setStep('pin')}
-                className="min-h-[48px] px-4 rounded-xl border border-[#D1E5E6] font-semibold cursor-pointer"
               >
                 {t('common.back')}
-              </button>
-              <button
-                type="submit"
-                disabled={saving}
-                className="flex-1 min-h-[48px] rounded-xl bg-[#1F3A3D] text-white font-semibold text-base disabled:opacity-50 cursor-pointer"
-              >
+              </Button>
+              <Button type="submit" disabled={saving} className="flex-1">
                 {saving ? t('common.saving') : t('common.save')}
-              </button>
+              </Button>
             </div>
           </form>
         )}
 
         {step === 'start_data' && (
-          <div className="space-y-4">
-            <h2 className="text-[18px] font-bold text-[#1F3A3D]">
+          <div className="space-y-3.5">
+            <h2 className="text-[18px] font-bold text-foreground">
               {t('firstStart.step3Title')}
             </h2>
 
-            <button
+            <Button
               type="button"
+              size="lg"
               onClick={() => setShowRestoreModal(true)}
-              className="w-full min-h-[56px] rounded-xl bg-[#1F3A3D] text-white px-4 py-3 text-left text-[16px] font-bold cursor-pointer"
+              className="w-full justify-start"
             >
               {t('firstStart.restoreOption')}
-            </button>
+            </Button>
 
-            <button
+            <Button
               type="button"
+              variant="accent"
+              size="lg"
               onClick={onFinishToAddFamily}
-              className="w-full min-h-[56px] rounded-xl bg-[#2C5357] text-white px-4 py-3 text-left text-[16px] font-bold cursor-pointer"
+              className="w-full justify-start"
             >
               {t('firstStart.addFirstFamilyOption')}
-            </button>
+            </Button>
 
-            <button
+            <Button
               type="button"
+              variant="outline"
               onClick={onFinishToHome}
-              className="w-full min-h-[48px] rounded-xl border border-[#D1E5E6] text-[#1E293B] font-semibold text-sm cursor-pointer"
+              className="w-full"
             >
               {t('firstStart.goToHome')}
-            </button>
+            </Button>
           </div>
         )}
-      </div>
+      </Card>
 
       {showRestoreModal && (
         <RestoreBackupModal

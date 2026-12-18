@@ -1,4 +1,9 @@
 import { useEffect, useState } from 'react';
+import { Delete, Lock } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Separator } from '@/components/ui/separator';
 import type { Settings } from '../db/types';
 import { useI18n } from '../i18n';
 import {
@@ -149,10 +154,13 @@ export function PinLockScreen({
   }
 
   return (
-    <div className="min-h-screen bg-[#EBF3F3] text-[#1E293B] flex flex-col justify-center p-4">
-      <div className="max-w-sm w-full mx-auto rounded-2xl bg-white border border-[#D1E5E6] p-6 shadow-sm space-y-5">
-        <div className="text-center">
-          <h1 className="text-[20px] font-bold text-[#1F3A3D]">
+    <div className="app-canvas min-h-screen text-foreground flex flex-col justify-center p-4">
+      <Card className="max-w-sm w-full mx-auto p-6 space-y-6">
+        <div className="text-center space-y-2">
+          <div className="mx-auto w-12 h-12 rounded-[18px] bg-secondary flex items-center justify-center text-primary dark:text-foreground">
+            <Lock className="w-5 h-5" />
+          </div>
+          <h1 className="text-[20px] font-bold text-foreground">
             {t('app.name')}
           </h1>
         </div>
@@ -160,7 +168,7 @@ export function PinLockScreen({
         {mode === 'pin' && (
           <div className="space-y-5">
             <div className="text-center">
-              <h2 className="text-[18px] font-bold text-[#1F3A3D]">
+              <h2 className="text-[16px] font-semibold text-muted-foreground">
                 {t('pinLock.enterPin')}
               </h2>
             </div>
@@ -172,34 +180,34 @@ export function PinLockScreen({
                   key={i}
                   className={`w-4 h-4 rounded-full border-2 transition-colors ${
                     i < pin.length
-                      ? 'bg-[#1F3A3D] border-[#1F3A3D]'
-                      : 'border-[#2C5357] bg-transparent'
+                      ? 'bg-primary border-primary'
+                      : 'border-muted-foreground/40 bg-transparent'
                   }`}
                 />
               ))}
             </div>
 
             {remainingSeconds > 0 && (
-              <div className="rounded-xl bg-[#FEE2E2] text-[#991B1B] px-3 py-2 text-center text-sm font-semibold">
+              <div className="rounded-[18px] bg-due-bg text-due-fg px-4 py-3 text-center text-sm font-semibold">
                 {t('pinLock.pleaseWait', { seconds: remainingSeconds })}
               </div>
             )}
 
             {error && remainingSeconds === 0 && (
-              <div className="rounded-xl bg-[#FEE2E2] text-[#991B1B] px-3 py-2 text-center text-sm">
+              <div className="rounded-[18px] bg-due-bg text-due-fg px-4 py-3 text-center text-sm font-medium">
                 {error}
               </div>
             )}
 
             {/* Numeric keypad */}
-            <div className="grid grid-cols-3 gap-2.5">
+            <div className="grid grid-cols-3 gap-3">
               {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((d) => (
                 <button
                   key={d}
                   type="button"
                   disabled={remainingSeconds > 0 || checking}
                   onClick={() => handleDigit(d)}
-                  className="min-h-[56px] rounded-xl bg-[#EBF3F3] text-[#1F3A3D] text-2xl font-bold disabled:opacity-40 cursor-pointer active:bg-[#D1E5E6]"
+                  className="min-h-[60px] rounded-[20px] bg-secondary/80 hover:bg-secondary text-foreground text-2xl font-bold disabled:opacity-40 cursor-pointer active:scale-95 transition-transform tabular-nums"
                 >
                   {d}
                 </button>
@@ -209,7 +217,7 @@ export function PinLockScreen({
                 type="button"
                 disabled={remainingSeconds > 0 || checking}
                 onClick={() => handleDigit('0')}
-                className="min-h-[56px] rounded-xl bg-[#EBF3F3] text-[#1F3A3D] text-2xl font-bold disabled:opacity-40 cursor-pointer active:bg-[#D1E5E6]"
+                className="min-h-[60px] rounded-[20px] bg-secondary/80 hover:bg-secondary text-foreground text-2xl font-bold disabled:opacity-40 cursor-pointer active:scale-95 transition-transform tabular-nums"
               >
                 0
               </button>
@@ -217,96 +225,96 @@ export function PinLockScreen({
                 type="button"
                 disabled={checking || pin.length === 0}
                 onClick={handleBackspace}
-                className="min-h-[56px] rounded-xl border border-[#D1E5E6] text-[#1E293B] text-lg font-semibold disabled:opacity-40 cursor-pointer"
+                aria-label="Backspace"
+                className="min-h-[60px] rounded-[20px] bg-white/55 dark:bg-white/[0.06] text-foreground flex items-center justify-center disabled:opacity-35 cursor-pointer active:scale-95 transition-transform"
               >
-                ⌫
+                <Delete className="w-6 h-6" />
               </button>
             </div>
 
-            <button
+            <Button
               type="button"
+              variant="ghost"
               onClick={() => {
                 setError(null);
                 setMode('forgot');
               }}
-              className="w-full min-h-[44px] text-sm font-semibold text-[#2C5357] cursor-pointer"
+              className="w-full text-muted-foreground"
             >
               {t('pinLock.forgotPin')}
-            </button>
+            </Button>
           </div>
         )}
 
         {mode === 'forgot' && (
           <form onSubmit={handleVerifyAnswer} className="space-y-4">
-            <h2 className="text-[18px] font-bold text-[#1F3A3D]">
+            <h2 className="text-[18px] font-bold text-foreground">
               {t('pinLock.securityQuestionTitle')}
             </h2>
 
-            <div className="rounded-xl bg-[#EBF3F3] p-3 text-base font-semibold text-[#1F3A3D]">
+            <div className="rounded-[18px] bg-secondary/80 p-3.5 text-base font-semibold text-foreground">
               {settings.securityQuestion ?? t('pinLock.noQuestionSaved')}
             </div>
 
-            <label className="block space-y-1">
-              <span className="block text-[16px] font-semibold">
+            <label className="block space-y-1.5">
+              <span className="block text-[15px] font-semibold text-foreground">
                 {t('pinLock.yourAnswer')}
               </span>
-              <input
+              <Input
                 type="text"
                 value={answer}
                 onChange={(e) => setAnswer(e.target.value)}
-                className="w-full min-h-[48px] px-3 rounded-xl border border-[#D1E5E6] text-base"
                 autoFocus
               />
             </label>
 
             {error && (
-              <p className="text-sm text-[#991B1B] bg-[#FEE2E2] rounded-xl px-3 py-2">
+              <p className="text-sm text-due-fg bg-due-bg rounded-[18px] px-4 py-3 font-medium">
                 {error}
               </p>
             )}
 
-            <div className="flex gap-2">
-              <button
+            <div className="flex gap-2.5">
+              <Button
                 type="button"
+                variant="outline"
                 onClick={() => {
                   setError(null);
                   setMode('pin');
                 }}
-                className="min-h-[48px] px-4 rounded-xl border border-[#D1E5E6] font-semibold cursor-pointer"
               >
                 {t('common.back')}
-              </button>
-              <button
-                type="submit"
-                disabled={checking}
-                className="flex-1 min-h-[48px] rounded-xl bg-[#1F3A3D] text-white font-semibold cursor-pointer"
-              >
+              </Button>
+              <Button type="submit" disabled={checking} className="flex-1">
                 {t('common.verify')}
-              </button>
+              </Button>
             </div>
 
-            <div className="pt-2 border-t border-[#D1E5E6] text-center">
-              <button
+            <Separator />
+
+            <div className="text-center">
+              <Button
                 type="button"
+                variant="ghost"
                 onClick={() => {
                   setError(null);
                   setMode('erase');
                 }}
-                className="text-xs text-[#991B1B] font-semibold cursor-pointer"
+                className="text-due-fg text-sm"
               >
                 {t('pinLock.forgotAnswerToo')}
-              </button>
+              </Button>
             </div>
           </form>
         )}
 
         {mode === 'new_pin' && (
           <form onSubmit={handleSaveNewPin} className="space-y-4">
-            <h2 className="text-[18px] font-bold text-[#1F3A3D]">
+            <h2 className="text-[18px] font-bold text-foreground">
               {t('pinLock.setNewPinTitle')}
             </h2>
 
-            <input
+            <Input
               type="password"
               inputMode="numeric"
               maxLength={4}
@@ -315,11 +323,11 @@ export function PinLockScreen({
                 setNewPin(e.target.value.replace(/\D/g, '').slice(0, 4))
               }
               placeholder={t('pinLock.newPinPlaceholder')}
-              className="w-full min-h-[48px] px-3 rounded-xl border border-[#D1E5E6] text-center text-lg tracking-[0.3em]"
+              className="text-center text-lg tracking-[0.3em]"
               autoFocus
             />
 
-            <input
+            <Input
               type="password"
               inputMode="numeric"
               maxLength={4}
@@ -328,54 +336,50 @@ export function PinLockScreen({
                 setConfirmNewPin(e.target.value.replace(/\D/g, '').slice(0, 4))
               }
               placeholder={t('pinLock.confirmPinPlaceholder')}
-              className="w-full min-h-[48px] px-3 rounded-xl border border-[#D1E5E6] text-center text-lg tracking-[0.3em]"
+              className="text-center text-lg tracking-[0.3em]"
             />
 
             {error && (
-              <p className="text-sm text-[#991B1B] bg-[#FEE2E2] rounded-xl px-3 py-2">
+              <p className="text-sm text-due-fg bg-due-bg rounded-[18px] px-4 py-3 font-medium">
                 {error}
               </p>
             )}
 
-            <button
-              type="submit"
-              disabled={checking}
-              className="w-full min-h-[48px] rounded-xl bg-[#1F3A3D] text-white font-semibold cursor-pointer"
-            >
+            <Button type="submit" size="lg" disabled={checking} className="w-full">
               {t('pinLock.saveNewPin')}
-            </button>
+            </Button>
           </form>
         )}
 
         {mode === 'erase' && (
           <div className="space-y-4">
-            <div className="space-y-1">
-              <h2 className="text-[18px] font-bold text-[#991B1B]">
+            <div className="space-y-1.5">
+              <h2 className="text-[18px] font-bold text-due-fg">
                 {t('pinLock.eraseTitle')}
               </h2>
-              <p className="text-[13px] text-slate-600">
+              <p className="text-[14px] text-muted-foreground leading-relaxed">
                 {t('pinLock.eraseBody')}
               </p>
             </div>
-            <div className="flex gap-2">
-              <button
+            <div className="grid grid-cols-2 gap-2.5">
+              <Button
                 type="button"
+                variant="outline"
                 onClick={() => setMode('forgot')}
-                className="flex-1 min-h-[48px] rounded-xl border border-[#D1E5E6] font-semibold cursor-pointer"
               >
                 {t('common.cancel')}
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
+                variant="destructive"
                 onClick={() => void onEraseAllData()}
-                className="flex-1 min-h-[48px] rounded-xl bg-[#991B1B] text-white font-semibold cursor-pointer"
               >
                 {t('pinLock.eraseButton')}
-              </button>
+              </Button>
             </div>
           </div>
         )}
-      </div>
+      </Card>
     </div>
   );
 }

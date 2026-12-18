@@ -1,4 +1,9 @@
 import { useMemo, useState } from 'react';
+import { Pencil, Trash2 } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { Separator } from '@/components/ui/separator';
 import type {
   Family,
   HomeworkStatus,
@@ -34,23 +39,23 @@ type HistoryEntry =
 
 function getStatusBadge(status: SessionPaymentStatus): {
   labelKey: TranslationKey;
-  className: string;
+  variant: 'paid' | 'money' | 'due';
 } {
   if (status === 'paid') {
     return {
       labelKey: 'history.statusPaid',
-      className: 'bg-[#D1FAE5] text-[#065F46]',
+      variant: 'paid',
     };
   }
   if (status === 'partly_paid') {
     return {
       labelKey: 'history.statusPartlyPaid',
-      className: 'bg-[#FEF3C7] text-[#92400E]',
+      variant: 'money',
     };
   }
   return {
     labelKey: 'history.statusUnpaid',
-    className: 'bg-[#FEE2E2] text-[#991B1B]',
+    variant: 'due',
   };
 }
 
@@ -167,8 +172,8 @@ export function HistoryScreen({
   }
 
   return (
-    <div className="space-y-4 pb-24">
-      <h2 className="text-[20px] font-bold text-[#1F3A3D] leading-tight">
+    <div className="space-y-5 pb-12">
+      <h2 className="text-[20px] font-bold text-foreground leading-tight">
         {t('history.title')}
       </h2>
 
@@ -178,10 +183,10 @@ export function HistoryScreen({
           <button
             type="button"
             onClick={() => setSelectedStudentId('all')}
-            className={`min-h-[44px] rounded-xl px-4 py-2 text-[14px] font-semibold border transition cursor-pointer ${
+            className={`min-h-[48px] rounded-[20px] px-4 py-2 text-[14px] font-semibold transition-colors cursor-pointer ${
               selectedStudentId === 'all'
-                ? 'bg-[#1F3A3D] text-white border-[#1F3A3D]'
-                : 'bg-white text-[#1E293B] border-[#D1E5E6]'
+                ? 'bg-primary text-primary-foreground shadow-xs'
+                : 'bg-white/65 dark:bg-white/[0.07] text-foreground hover:bg-white/85 dark:hover:bg-white/[0.12]'
             }`}
           >
             {t('history.all')}
@@ -193,10 +198,10 @@ export function HistoryScreen({
                 key={student.id}
                 type="button"
                 onClick={() => setSelectedStudentId(student.id)}
-                className={`min-h-[44px] rounded-xl px-4 py-2 text-[14px] font-semibold border transition cursor-pointer ${
+                className={`min-h-[48px] rounded-[20px] px-4 py-2 text-[14px] font-semibold transition-colors cursor-pointer ${
                   active
-                    ? 'bg-[#1F3A3D] text-white border-[#1F3A3D]'
-                    : 'bg-white text-[#1E293B] border-[#D1E5E6]'
+                    ? 'bg-primary text-primary-foreground shadow-xs'
+                    : 'bg-white/65 dark:bg-white/[0.07] text-foreground hover:bg-white/85 dark:hover:bg-white/[0.12]'
                 }`}
               >
                 {student.name}
@@ -206,17 +211,19 @@ export function HistoryScreen({
         </div>
       )}
 
-      {/* Entries list */}
+      {/* Entries list inside a single liquid-glass card to keep blurred layers minimal */}
       {entries.length === 0 ? (
-        <section className="rounded-2xl bg-white border border-[#D1E5E6] p-6 text-center space-y-1 shadow-sm">
-          <p className="text-[18px] font-bold text-[#1F3A3D]">
+        <Card className="p-7 text-center space-y-1.5">
+          <p className="text-[18px] font-bold text-foreground">
             {t('history.emptyTitle')}
           </p>
-          <p className="text-[13px] text-slate-500">{t('history.emptyBody')}</p>
-        </section>
+          <p className="text-[14px] text-muted-foreground">
+            {t('history.emptyBody')}
+          </p>
+        </Card>
       ) : (
-        <div className="space-y-2.5">
-          {entries.map((entry) => {
+        <Card className="overflow-hidden">
+          {entries.map((entry, idx) => {
             const key = `${entry.kind}:${entry.id}`;
             const isExpanded = expandedKey === key;
             const isConfirmingDelete = confirmDeleteKey === key;
@@ -239,45 +246,41 @@ export function HistoryScreen({
               );
 
               return (
-                <article
-                  key={key}
-                  className="rounded-2xl bg-white border border-[#D1E5E6] shadow-sm overflow-hidden"
-                >
+                <article key={key}>
+                  {idx > 0 && <Separator />}
                   <button
                     type="button"
                     onClick={() => toggleExpanded(key)}
-                    className="w-full p-4 text-left space-y-2 cursor-pointer"
+                    className="w-full p-5 text-left space-y-2.5 cursor-pointer hover:bg-secondary/35 transition-colors"
                   >
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <div className="text-[17px] font-bold text-[#1E293B] leading-tight">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="text-[16px] font-bold text-foreground leading-snug">
                           {student?.name ?? t('history.studentFallback')} ·{' '}
                           {subject
                             ? getLocalizedName(subject, lang)
                             : t('history.subjectFallback')}
                         </div>
-                        <div className="text-[12px] text-slate-500 mt-0.5">
+                        <div className="text-[13px] text-muted-foreground mt-0.5">
                           {formatEthiopianDate(session.date, lang)} ·{' '}
                           {session.hours} {t('common.hoursShort')}
                         </div>
                       </div>
                       <div className="text-right shrink-0 space-y-1">
-                        <div className="text-[16px] font-bold text-[#92400E]">
+                        <div className="text-[16px] font-bold text-money-fg tabular-nums">
                           {formatBirr(earned)} {t('common.birr')}
                         </div>
-                        <span
-                          className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${badge.className}`}
-                        >
+                        <Badge variant={badge.variant}>
                           {t(badge.labelKey)}
-                        </span>
+                        </Badge>
                       </div>
                     </div>
 
                     {hasNotes && (
-                      <div className="rounded-xl bg-[#EBF3F3] px-3 py-2 text-[12px] text-[#1E293B] space-y-1">
+                      <div className="rounded-[16px] bg-secondary/70 px-3.5 py-2.5 text-[13px] text-foreground space-y-1">
                         {session.topic && (
                           <div>
-                            <span className="font-semibold text-[#1F3A3D]">
+                            <span className="font-semibold text-primary dark:text-foreground">
                               {t('history.topicLabel')}
                             </span>{' '}
                             {session.topic}
@@ -286,7 +289,7 @@ export function HistoryScreen({
                         <div className="flex flex-wrap gap-x-3 gap-y-0.5">
                           {session.understanding != null && (
                             <span>
-                              <span className="font-semibold text-[#1F3A3D]">
+                              <span className="font-semibold text-primary dark:text-foreground">
                                 {t('history.understandingLabel')}
                               </span>{' '}
                               {session.understanding}/5
@@ -294,7 +297,7 @@ export function HistoryScreen({
                           )}
                           {session.homework && (
                             <span>
-                              <span className="font-semibold text-[#1F3A3D]">
+                              <span className="font-semibold text-primary dark:text-foreground">
                                 {t('history.homeworkLabel')}
                               </span>{' '}
                               {t(getHomeworkKey(session.homework))}
@@ -303,7 +306,7 @@ export function HistoryScreen({
                         </div>
                         {session.nextPlan && (
                           <div>
-                            <span className="font-semibold text-[#1F3A3D]">
+                            <span className="font-semibold text-primary dark:text-foreground">
                               {t('history.nextPlanLabel')}
                             </span>{' '}
                             {session.nextPlan}
@@ -314,49 +317,53 @@ export function HistoryScreen({
                   </button>
 
                   {isExpanded && (
-                    <div className="px-4 pb-4 pt-2 border-t border-[#D1E5E6] space-y-2.5">
+                    <div className="px-5 pb-5 pt-1 space-y-2.5">
                       {isConfirmingDelete ? (
-                        <div className="rounded-xl bg-[#FEE2E2] p-3 space-y-2.5">
-                          <div className="text-sm font-bold text-[#991B1B]">
+                        <div className="rounded-[18px] bg-due-bg p-4 space-y-3">
+                          <div className="text-sm font-bold text-due-fg">
                             {t('history.confirmDeleteSession')}
                           </div>
-                          <div className="grid grid-cols-2 gap-2">
-                            <button
+                          <div className="grid grid-cols-2 gap-2.5">
+                            <Button
                               type="button"
+                              variant="outline"
+                              size="sm"
                               disabled={deleting}
                               onClick={() => setConfirmDeleteKey(null)}
-                              className="min-h-[44px] rounded-xl bg-white border border-[#D1E5E6] text-[#1E293B] font-semibold text-sm cursor-pointer"
                             >
                               {t('common.cancel')}
-                            </button>
-                            <button
+                            </Button>
+                            <Button
                               type="button"
+                              variant="destructive"
+                              size="sm"
                               disabled={deleting}
                               onClick={() => handleConfirmDelete(entry)}
-                              className="min-h-[44px] rounded-xl bg-[#991B1B] text-white font-semibold text-sm disabled:opacity-60 cursor-pointer"
                             >
                               {deleting
                                 ? t('common.deleting')
                                 : t('history.confirmDeleteYes')}
-                            </button>
+                            </Button>
                           </div>
                         </div>
                       ) : (
                         <div className="grid grid-cols-2 gap-2.5">
-                          <button
+                          <Button
                             type="button"
+                            variant="secondary"
                             onClick={() => onEditSession(session)}
-                            className="min-h-[48px] rounded-xl bg-[#2C5357] text-white px-3 py-2 text-center text-[15px] font-semibold cursor-pointer"
                           >
-                            {t('common.edit')}
-                          </button>
-                          <button
+                            <Pencil className="w-4 h-4" />
+                            <span>{t('common.edit')}</span>
+                          </Button>
+                          <Button
                             type="button"
+                            variant="destructiveSoft"
                             onClick={() => setConfirmDeleteKey(key)}
-                            className="min-h-[48px] rounded-xl bg-[#FEE2E2] text-[#991B1B] px-3 py-2 text-center text-[15px] font-semibold cursor-pointer"
                           >
-                            {t('common.delete')}
-                          </button>
+                            <Trash2 className="w-4 h-4" />
+                            <span>{t('common.delete')}</span>
+                          </Button>
                         </div>
                       )}
                     </div>
@@ -370,86 +377,86 @@ export function HistoryScreen({
             const family = familyById.get(payment.familyId);
 
             return (
-              <article
-                key={key}
-                className="rounded-2xl bg-white border border-[#D1E5E6] shadow-sm overflow-hidden"
-              >
+              <article key={key}>
+                {idx > 0 && <Separator />}
                 <button
                   type="button"
                   onClick={() => toggleExpanded(key)}
-                  className="w-full p-4 text-left space-y-1.5 cursor-pointer"
+                  className="w-full p-5 text-left space-y-2 cursor-pointer hover:bg-secondary/35 transition-colors"
                 >
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <div className="text-[17px] font-bold text-[#065F46] leading-tight">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="text-[16px] font-bold text-paid-fg leading-snug">
                         {t('history.paymentLabel')} ·{' '}
                         {family?.name ?? t('history.familyFallback')}
                       </div>
-                      <div className="text-[12px] text-slate-500 mt-0.5">
+                      <div className="text-[13px] text-muted-foreground mt-0.5">
                         {formatEthiopianDate(payment.date, lang)}
                       </div>
                     </div>
                     <div className="text-right shrink-0 space-y-1">
-                      <div className="text-[16px] font-bold text-[#065F46]">
+                      <div className="text-[16px] font-bold text-paid-fg tabular-nums">
                         +{formatBirr(payment.amount)} {t('common.birr')}
                       </div>
-                      <span className="inline-block rounded-full px-2.5 py-0.5 text-[11px] font-semibold bg-[#D1FAE5] text-[#065F46]">
-                        {t('history.paymentLabel')}
-                      </span>
+                      <Badge variant="paid">{t('history.paymentLabel')}</Badge>
                     </div>
                   </div>
 
                   {payment.note && (
-                    <div className="rounded-xl bg-[#EBF3F3] px-3 py-1.5 text-[12px] text-[#1E293B]">
+                    <div className="rounded-[16px] bg-secondary/70 px-3.5 py-2 text-[13px] text-foreground">
                       {payment.note}
                     </div>
                   )}
                 </button>
 
                 {isExpanded && (
-                  <div className="px-4 pb-4 pt-2 border-t border-[#D1E5E6] space-y-2.5">
+                  <div className="px-5 pb-5 pt-1 space-y-2.5">
                     {isConfirmingDelete ? (
-                      <div className="rounded-xl bg-[#FEE2E2] p-3 space-y-2.5">
-                        <div className="text-sm font-bold text-[#991B1B]">
+                      <div className="rounded-[18px] bg-due-bg p-4 space-y-3">
+                        <div className="text-sm font-bold text-due-fg">
                           {t('history.confirmDeletePayment')}
                         </div>
-                        <div className="grid grid-cols-2 gap-2">
-                          <button
+                        <div className="grid grid-cols-2 gap-2.5">
+                          <Button
                             type="button"
+                            variant="outline"
+                            size="sm"
                             disabled={deleting}
                             onClick={() => setConfirmDeleteKey(null)}
-                            className="min-h-[44px] rounded-xl bg-white border border-[#D1E5E6] text-[#1E293B] font-semibold text-sm cursor-pointer"
                           >
                             {t('common.cancel')}
-                          </button>
-                          <button
+                          </Button>
+                          <Button
                             type="button"
+                            variant="destructive"
+                            size="sm"
                             disabled={deleting}
                             onClick={() => handleConfirmDelete(entry)}
-                            className="min-h-[44px] rounded-xl bg-[#991B1B] text-white font-semibold text-sm disabled:opacity-60 cursor-pointer"
                           >
                             {deleting
                               ? t('common.deleting')
                               : t('history.confirmDeleteYes')}
-                          </button>
+                          </Button>
                         </div>
                       </div>
                     ) : (
                       <div className="grid grid-cols-2 gap-2.5">
-                        <button
+                        <Button
                           type="button"
+                          variant="secondary"
                           onClick={() => onEditPayment(payment)}
-                          className="min-h-[48px] rounded-xl bg-[#2C5357] text-white px-3 py-2 text-center text-[15px] font-semibold cursor-pointer"
                         >
-                          {t('common.edit')}
-                        </button>
-                        <button
+                          <Pencil className="w-4 h-4" />
+                          <span>{t('common.edit')}</span>
+                        </Button>
+                        <Button
                           type="button"
+                          variant="destructiveSoft"
                           onClick={() => setConfirmDeleteKey(key)}
-                          className="min-h-[48px] rounded-xl bg-[#FEE2E2] text-[#991B1B] px-3 py-2 text-center text-[15px] font-semibold cursor-pointer"
                         >
-                          {t('common.delete')}
-                        </button>
+                          <Trash2 className="w-4 h-4" />
+                          <span>{t('common.delete')}</span>
+                        </Button>
                       </div>
                     )}
                   </div>
@@ -457,7 +464,7 @@ export function HistoryScreen({
               </article>
             );
           })}
-        </div>
+        </Card>
       )}
     </div>
   );
