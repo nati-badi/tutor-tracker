@@ -594,6 +594,9 @@ export function PeopleScreen({
         >
           {saving ? t('common.saving') : t('common.save')}
         </Button>
+        <p className="text-xs text-muted-foreground text-center leading-relaxed px-2">
+          {t('settings.priceChangeNote')}
+        </p>
       </form>
     );
   }

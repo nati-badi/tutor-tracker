@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react';
 import { RefreshCw, X } from 'lucide-react';
 import { useRegisterSW } from 'virtual:pwa-register/react';
 import { Button } from '@/components/ui/button';
@@ -5,22 +6,54 @@ import { useI18n } from '../i18n';
 
 export function PwaUpdateBanner() {
   const { t } = useI18n();
+  const [reloading, setReloading] = useState(false);
+  const registrationRef = useRef<ServiceWorkerRegistration | null>(null);
+
   const {
     needRefresh: [needRefresh, setNeedRefresh],
     updateServiceWorker,
-  } = useRegisterSW();
+  } = useRegisterSW({
+    onRegisteredSW(_swUrl, registration) {
+      registrationRef.current = registration ?? null;
+    },
+  });
+
+  // Check for app updates when returning to the foreground while online.
+  useEffect(() => {
+    function checkForUpdate() {
+      if (document.hidden || !navigator.onLine) return;
+      void registrationRef.current?.update().catch(() => {});
+    }
+
+    document.addEventListener('visibilitychange', checkForUpdate);
+    window.addEventListener('online', checkForUpdate);
+    return () => {
+      document.removeEventListener('visibilitychange', checkForUpdate);
+      window.removeEventListener('online', checkForUpdate);
+    };
+  }, []);
 
   if (!needRefresh) {
     return null;
+  }
+
+  async function handleReload() {
+    if (reloading) return;
+    setReloading(true);
+    try {
+      await updateServiceWorker(true);
+    } catch {
+      window.location.reload();
+    }
   }
 
   return (
     <div
       role="status"
       aria-live="polite"
-      className="px-4 pt-2"
+      className="sticky top-0 z-50 px-4 pt-3 pb-1"
     >
-      <div className="max-w-lg mx-auto rounded-[20px] bg-money-bg text-money-fg px-4 py-3 flex items-center justify-between gap-3">
+      <div className="max-w-lg mx-auto rounded-[20px] bg-money-bg text-money-fg border border-current/20 shadow-md px-4 py-3 flex items-center justify-between gap-3">
         <p className="text-[15px] font-bold leading-snug">
           {t('pwa.newVersionReady')}
         </p>
@@ -28,16 +61,18 @@ export function PwaUpdateBanner() {
           <Button
             type="button"
             size="sm"
-            onClick={() => void updateServiceWorker(true)}
+            disabled={reloading}
+            onClick={() => void handleReload()}
             className="px-4"
           >
-            <RefreshCw className="w-4 h-4" />
-            <span>{t('pwa.reload')}</span>
+            <RefreshCw className={`w-4 h-4 ${reloading ? 'animate-spin' : ''}`} />
+            <span>{reloading ? t('pwa.reloading') : t('pwa.reload')}</span>
           </Button>
           <Button
             type="button"
             variant="ghost"
             size="icon"
+            disabled={reloading}
             onClick={() => setNeedRefresh(false)}
             aria-label={t('pwa.closeNotice')}
             className="text-money-fg hover:bg-black/5"

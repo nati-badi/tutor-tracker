@@ -197,6 +197,8 @@ export const en: Record<keyof typeof am, string> = {
   'settings.noPrice': 'No price',
   'settings.price': 'Price',
   'settings.newPriceLabel': 'New price (Birr/hr)',
+  'settings.priceChangeNote':
+    'New price is used for new lessons from today. Old lessons keep their price.',
   'settings.confirmDeleteGrade': 'Delete this grade?',
   'settings.moveGradeUp': 'Move grade up',
   'settings.moveGradeDown': 'Move grade down',
@@ -246,6 +248,11 @@ export const en: Record<keyof typeof am, string> = {
   'settings.deletedOn': 'Deleted: {date}',
   'settings.restoreItem': 'Restore',
   'settings.pinAndSecurity': 'PIN and security',
+  'settings.lockAfterLabel': 'Lock the app',
+  'settings.lockAfter1Min': 'After 1 minute',
+  'settings.lockAfter5Min': 'After 5 minutes',
+  'settings.lockAfter15Min': 'After 15 minutes',
+  'settings.lockAfterNever': 'Never',
   'settings.changePin': 'Change PIN',
   'settings.securityQuestion': 'Security question',
   'settings.lockNow': 'Lock now',
@@ -342,5 +349,6 @@ export const en: Record<keyof typeof am, string> = {
   // PWA Update Banner
   'pwa.newVersionReady': 'New version ready',
   'pwa.reload': 'Reload',
+  'pwa.reloading': 'Reloading...',
   'pwa.closeNotice': 'Close update notice',
 };

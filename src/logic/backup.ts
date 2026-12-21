@@ -33,7 +33,9 @@ export type BackupSettings = Pick<
   | 'defaultDueRule'
   | 'paymentNote'
   | 'teacherName'
->;
+> & {
+  lockAfterMinutes?: Settings['lockAfterMinutes'];
+};
 
 export interface BackupData {
   families: Family[];
@@ -107,6 +109,7 @@ export function createBackupPayload(
       settings: {
         theme: input.settings.theme,
         language: input.settings.language ?? 'am',
+        lockAfterMinutes: input.settings.lockAfterMinutes,
         backupEveryDays: input.settings.backupEveryDays,
         defaultCycleHours: input.settings.defaultCycleHours,
         defaultMonthDays: input.settings.defaultMonthDays,

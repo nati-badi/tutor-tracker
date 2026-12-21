@@ -189,7 +189,7 @@ Only store facts. Never store totals, statuses or unpaid hours. Work those out e
 | Subject | id, name, active | Hide instead of delete, so old sessions keep their subject. |
 | Session | id, studentId, date, subjectId, hours, pricePerHour, topic, understanding, homework, nextPlan, createdAt | Date is stored as a normal date (YYYY-MM-DD). pricePerHour is saved here. The last four notes fields are optional. |
 | Payment | id, familyId, date, amount, note, createdAt |  |
-| Settings | id (one row, “default”), pinHash, pinSalt, failedPinAttempts, pinLockedUntil, securityQuestion, securityAnswerHash, securityAnswerSalt, theme (light, dark or auto), backupEveryDays (7), backupReminderDismissedUntil, defaultCycleHours (12), defaultMonthDays (30), defaultExpectedHours (12), defaultDueRule (all), lastBackupAt | The PIN and the security answer are stored as hashes (scrambled), never as plain text. |
+| Settings | id (one row, “default”), pinHash, pinSalt, failedPinAttempts, pinLockedUntil, lockAfterMinutes (5), securityQuestion, securityAnswerHash, securityAnswerSalt, theme (light, dark or auto), backupEveryDays (7), backupReminderDismissedUntil, defaultCycleHours (12), defaultMonthDays (30), defaultExpectedHours (12), defaultDueRule (all), lastBackupAt | The PIN and the security answer are stored as hashes (scrambled), never as plain text. |
 | MonthResult | id, studentId, monthStart, monthEnd, expectedHours, doneHours, dismissed | Saved when a teaching month ends. Late or early = doneHours minus expectedHours. dismissed is set when you tap OK on Home. It is included in the backup file. |
 
 ### Starting data (seed)
@@ -299,7 +299,7 @@ Your records live only on your phone, so backup and restore are not optional.
 ### PIN lock
 
 - You set a 4-digit PIN on first start. You can change it in Settings. At the same time you set a security question: pick one from a short list (for example your mother’s first name, your first school, a favourite teacher) or write your own. The answer is stored scrambled, and capital letters and extra spaces are ignored.
-- The app locks again after 60 seconds in the background, and every time it is closed.
+- In Settings you choose when to lock the app: After 1 minute, After 5 minutes (default), After 15 minutes, or Never. The app saves `lastActiveAt` in `localStorage` and updates it while you use the app. When the app opens or comes back to the foreground, it locks only if more time than the chosen limit has passed since `lastActiveAt`. Refreshing the page never locks the app, and closing and reopening the app inside that time does not ask for the PIN.
 - Five wrong tries make the app wait 30 seconds, then longer each time. The count and the wait time are saved in the database (failedPinAttempts, pinLockedUntil), so closing and reopening the app does not reset them. The PIN and the security answer are stored with PBKDF2 and a random salt, which the phone browser already has built in (no extra library).
 - **Forgot PIN:** a correct answer to your security question lets you set a new PIN, and your data stays. A “Forgot PIN” button asks the question. If you forget that answer too, the last way out is to erase the data on the phone and restore from a backup. This is why backups matter.
 - Be honest about what it is: the PIN keeps other people out of the app screen. It is not strong encryption.
@@ -394,7 +394,7 @@ Version 1 is finished when every line below works on your real phone.
 **Phone and safety**
 
 - [ ] Back up, erase the app data, restore. All numbers are the same.
-- [ ] A wrong PIN is refused. The app locks after 60 seconds in the background.
+- [ ] A wrong PIN is refused. Refreshing never locks the app, and it locks only after the chosen inactivity time in Settings (default 5 minutes).
 - [ ] In airplane mode the app opens and you can log a session.
 - [ ] “Install app” works from Chrome, and the app opens full screen with its icon.
 - [ ] Amharic shows correctly on every screen, with no empty boxes.

@@ -1,4 +1,5 @@
 import type { DueRule } from '../logic/money';
+import type { LockAfterMinutes } from '../logic/security';
 
 export type HomeworkStatus = 'done' | 'partly' | 'not_done';
 
@@ -94,6 +95,7 @@ export interface Settings {
   securityQuestion?: string;
   securityAnswerHash?: string;
   securityAnswerSalt?: string;
+  lockAfterMinutes: LockAfterMinutes;
   theme: ThemeMode;
   language: Language;
   backupEveryDays: number;

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ArrowDown,
   ArrowLeft,
@@ -41,12 +41,14 @@ import {
   type DueRule,
 } from '../logic/money';
 import {
+  DEFAULT_LOCK_AFTER_MINUTES,
   SECURITY_QUESTIONS,
   generateSalt,
   hashSecret,
   isValidPin,
   normalizeSecurityAnswer,
   verifySecret,
+  type LockAfterMinutes,
 } from '../logic/security';
 import {
   canDeleteGrade,
@@ -169,6 +171,25 @@ export function SettingsScreen({
   const [paymentNote, setPaymentNote] = useState(settings.paymentNote ?? '');
   const [teacherName, setTeacherName] = useState(settings.teacherName ?? '');
   const [messageSettingsSaved, setMessageSettingsSaved] = useState(false);
+
+  // Keep form inputs in sync when settings update via liveQuery (e.g. after restore)
+  useEffect(() => {
+    setDefaultCycleHours(String(settings.defaultCycleHours));
+    setDefaultMonthDays(String(settings.defaultMonthDays));
+    setDefaultExpectedHours(String(settings.defaultExpectedHours));
+    setDefaultDueRule(settings.defaultDueRule);
+    setBackupEveryDays(String(settings.backupEveryDays));
+    setPaymentNote(settings.paymentNote ?? '');
+    setTeacherName(settings.teacherName ?? '');
+  }, [
+    settings.defaultCycleHours,
+    settings.defaultMonthDays,
+    settings.defaultExpectedHours,
+    settings.defaultDueRule,
+    settings.backupEveryDays,
+    settings.paymentNote,
+    settings.teacherName,
+  ]);
 
   // Backup & restore state
   const [backupStatus, setBackupStatus] = useState<string | null>(null);
@@ -505,6 +526,9 @@ export function SettingsScreen({
                             {t('common.cancel')}
                           </Button>
                         </div>
+                        <p className="text-xs text-muted-foreground leading-relaxed">
+                          {t('settings.priceChangeNote')}
+                        </p>
                       </div>
                     )}
 
@@ -1299,6 +1323,49 @@ export function SettingsScreen({
           <h2 className="text-[17px] font-bold text-foreground">
             {t('settings.pinAndSecurity')}
           </h2>
+
+          <div className="space-y-2">
+            <div className="text-sm font-semibold text-foreground">
+              {t('settings.lockAfterLabel')}
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              {(
+                [
+                  { value: 1, labelKey: 'settings.lockAfter1Min' },
+                  { value: 5, labelKey: 'settings.lockAfter5Min' },
+                  { value: 15, labelKey: 'settings.lockAfter15Min' },
+                  { value: 0, labelKey: 'settings.lockAfterNever' },
+                ] as const satisfies ReadonlyArray<{
+                  value: LockAfterMinutes;
+                  labelKey:
+                    | 'settings.lockAfter1Min'
+                    | 'settings.lockAfter5Min'
+                    | 'settings.lockAfter15Min'
+                    | 'settings.lockAfterNever';
+                }>
+              ).map((opt) => {
+                const currentLockAfter =
+                  settings.lockAfterMinutes ?? DEFAULT_LOCK_AFTER_MINUTES;
+                const selected = currentLockAfter === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() =>
+                      void onUpdateSettings({ lockAfterMinutes: opt.value })
+                    }
+                    className={`min-h-[48px] rounded-[18px] px-3 py-2 text-center text-[14px] font-semibold transition-colors cursor-pointer ${
+                      selected
+                        ? 'bg-primary text-primary-foreground shadow-xs'
+                        : 'bg-secondary/75 text-foreground hover:bg-secondary'
+                    }`}
+                  >
+                    {t(opt.labelKey)}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
 
           <div className="flex flex-wrap gap-2">
             <Button

@@ -5,6 +5,10 @@ import {
   type LegacyV1StudentGrade,
   type LegacyV1Subject,
 } from '../logic/migration';
+import {
+  DEFAULT_LOCK_AFTER_MINUTES,
+  isValidLockAfterMinutes,
+} from '../logic/security';
 import { partitionExpiredDeleted } from '../logic/softDelete';
 import type {
   Family,
@@ -22,6 +26,7 @@ import type {
 export const DEFAULT_SETTINGS: Settings = {
   id: 'default',
   failedPinAttempts: 0,
+  lockAfterMinutes: DEFAULT_LOCK_AFTER_MINUTES,
   theme: 'auto',
   language: 'am',
   backupEveryDays: 7,
@@ -160,8 +165,16 @@ export async function ensureDefaultSettings(
 ): Promise<Settings> {
   const existing = await database.settings.get('default');
   if (existing) {
-    if (!existing.language) {
-      const updated: Settings = { ...existing, language: 'am' };
+    const needsLanguage = !existing.language;
+    const needsLockAfter = !isValidLockAfterMinutes(existing.lockAfterMinutes);
+    if (needsLanguage || needsLockAfter) {
+      const updated: Settings = {
+        ...existing,
+        language: existing.language ?? 'am',
+        lockAfterMinutes: isValidLockAfterMinutes(existing.lockAfterMinutes)
+          ? existing.lockAfterMinutes
+          : DEFAULT_LOCK_AFTER_MINUTES,
+      };
       await database.settings.put(updated);
       return updated;
     }

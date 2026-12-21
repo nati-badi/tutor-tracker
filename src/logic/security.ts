@@ -1,4 +1,10 @@
-export const PIN_BACKGROUND_LOCK_MS = 60_000;
+export type LockAfterMinutes = 1 | 5 | 15 | 0; // 0 = never
+
+export const DEFAULT_LOCK_AFTER_MINUTES: LockAfterMinutes = 5;
+export const LOCK_AFTER_OPTIONS: ReadonlyArray<LockAfterMinutes> = [1, 5, 15, 0];
+export const LAST_ACTIVE_STORAGE_KEY = 'tutor-tracker:lastActiveAt';
+
+export const PIN_BACKGROUND_LOCK_MS = DEFAULT_LOCK_AFTER_MINUTES * 60_000;
 export const PIN_MAX_ATTEMPTS_BEFORE_LOCKOUT = 5;
 export const PIN_BASE_LOCKOUT_SECONDS = 30;
 export const PIN_MAX_LOCKOUT_SECONDS = 3600;
@@ -135,4 +141,38 @@ export function shouldLockAfterBackground(
     return false;
   }
   return nowMs - hiddenAtMs >= timeoutMs;
+}
+
+export function isValidLockAfterMinutes(value: unknown): value is LockAfterMinutes {
+  return value === 1 || value === 5 || value === 15 || value === 0;
+}
+
+export function parseLastActiveAt(raw: string | null): number | null {
+  if (!raw) {
+    return null;
+  }
+  const parsed = Number(raw);
+  if (!Number.isFinite(parsed) || parsed <= 0) {
+    return null;
+  }
+  return parsed;
+}
+
+export function shouldLockByInactivity(params: {
+  hasPin: boolean;
+  lockAfterMinutes: LockAfterMinutes;
+  lastActiveAtMs: number | null;
+  nowMs: number;
+}): boolean {
+  const { hasPin, lockAfterMinutes, lastActiveAtMs, nowMs } = params;
+  if (!hasPin) {
+    return false;
+  }
+  if (lockAfterMinutes === 0) {
+    return false;
+  }
+  if (lastActiveAtMs == null) {
+    return true;
+  }
+  return nowMs - lastActiveAtMs > lockAfterMinutes * 60_000;
 }

@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
 import {
   DEFAULT_SETTINGS,
   db,
@@ -13,15 +14,11 @@ import {
 import { ensureSeedGradesAndSubjects, loadDemoData } from './db/seed';
 import type {
   Family,
-  Grade,
-  GradePrice,
   MonthResult,
   Payment,
   Session,
   Settings,
   Student,
-  StudentGrade,
-  Subject,
 } from './db/types';
 import {
   createBackupPayload,
@@ -35,7 +32,12 @@ import {
   getLastSessionForStudent,
   resolveSessionPrice,
 } from './logic/money';
-import { shouldLockAfterBackground } from './logic/security';
+import {
+  DEFAULT_LOCK_AFTER_MINUTES,
+  LAST_ACTIVE_STORAGE_KEY,
+  parseLastActiveAt,
+  shouldLockByInactivity,
+} from './logic/security';
 import { filterActiveRecords, restoreDeletedRecord } from './logic/softDelete';
 import {
   ensurePersistentStorage,
@@ -72,24 +74,37 @@ type ModalScreen =
   | { type: 'log_session'; session?: Session }
   | { type: 'add_payment'; familyId?: string; payment?: Payment };
 
-interface LoadedData {
-  families: Family[];
-  students: Student[];
-  grades: Grade[];
-  studentGrades: StudentGrade[];
-  gradePrices: GradePrice[];
-  subjects: Subject[];
-  sessions: Session[];
-  payments: Payment[];
-  monthResults: MonthResult[];
-  settings: Settings;
-}
-
 interface UndoBanner {
   sessionId: string;
   studentName: string;
   subjectName: string;
   hours: number;
+}
+
+const ACTIVITY_WRITE_THROTTLE_MS = 5_000;
+
+function readLastActiveAt(): number | null {
+  try {
+    return parseLastActiveAt(window.localStorage.getItem(LAST_ACTIVE_STORAGE_KEY));
+  } catch {
+    return null;
+  }
+}
+
+function writeLastActiveAt(nowMs: number = Date.now()): void {
+  try {
+    window.localStorage.setItem(LAST_ACTIVE_STORAGE_KEY, String(nowMs));
+  } catch {
+    // Ignore storage errors in restricted browsing modes
+  }
+}
+
+function clearLastActiveAt(): void {
+  try {
+    window.localStorage.removeItem(LAST_ACTIVE_STORAGE_KEY);
+  } catch {
+    // Ignore storage errors in restricted browsing modes
+  }
 }
 
 async function syncMonthResults(): Promise<void> {
@@ -145,24 +160,42 @@ async function syncMonthResults(): Promise<void> {
 }
 
 export default function App() {
-  const [data, setData] = useState<LoadedData>({
-    families: [],
-    students: [],
-    grades: [],
-    studentGrades: [],
-    gradePrices: [],
-    subjects: [],
-    sessions: [],
-    payments: [],
-    monthResults: [],
-    settings: { ...DEFAULT_SETTINGS },
-  });
-  const [loading, setLoading] = useState(true);
+  // Live queries from IndexedDB — every screen updates immediately on any write
+  const liveFamilies = useLiveQuery(() => db.families.toArray(), []);
+  const liveStudents = useLiveQuery(() => db.students.toArray(), []);
+  const liveGrades = useLiveQuery(() => db.grades.toArray(), []);
+  const liveStudentGrades = useLiveQuery(() => db.studentGrades.toArray(), []);
+  const liveGradePrices = useLiveQuery(() => db.gradePrices.toArray(), []);
+  const liveSubjects = useLiveQuery(() => db.subjects.toArray(), []);
+  const liveSessions = useLiveQuery(() => db.sessions.toArray(), []);
+  const livePayments = useLiveQuery(() => db.payments.toArray(), []);
+  const liveMonthResults = useLiveQuery(() => db.monthResults.toArray(), []);
+  const liveSettings = useLiveQuery(() => db.settings.get('default'), []);
+
+  const families = liveFamilies ?? [];
+  const students = liveStudents ?? [];
+  const grades = liveGrades ?? [];
+  const studentGrades = liveStudentGrades ?? [];
+  const gradePrices = liveGradePrices ?? [];
+  const subjects = liveSubjects ?? [];
+  const sessions = liveSessions ?? [];
+  const payments = livePayments ?? [];
+  const monthResults = liveMonthResults ?? [];
+  const settings: Settings = liveSettings
+    ? {
+        ...DEFAULT_SETTINGS,
+        ...liveSettings,
+        lockAfterMinutes:
+          liveSettings.lockAfterMinutes ?? DEFAULT_LOCK_AFTER_MINUTES,
+      }
+    : DEFAULT_SETTINGS;
+
+  const [initDone, setInitDone] = useState(false);
   const [storageStatus, setStorageStatus] =
     useState<StorageProtectionStatus>('unsupported');
   const [unlocked, setUnlocked] = useState(false);
   const [inFirstStart, setInFirstStart] = useState(false);
-  const hiddenAtRef = useRef<number | null>(null);
+  const lastActivityWriteRef = useRef<number>(0);
   const [seeding, setSeeding] = useState(false);
   const [tab, setTab] = useState<Tab>('home');
   const [modal, setModal] = useState<ModalScreen>({ type: 'none' });
@@ -174,44 +207,18 @@ export default function App() {
   const [undoBanner, setUndoBanner] = useState<UndoBanner | null>(null);
   const undoTimerRef = useRef<number | null>(null);
 
-  const refreshData = useCallback(async () => {
-    await syncMonthResults();
-    const [
-      families,
-      students,
-      grades,
-      studentGrades,
-      gradePrices,
-      subjects,
-      sessions,
-      payments,
-      monthResults,
-      settingsRow,
-    ] = await Promise.all([
-      db.families.toArray(),
-      db.students.toArray(),
-      db.grades.toArray(),
-      db.studentGrades.toArray(),
-      db.gradePrices.toArray(),
-      db.subjects.toArray(),
-      db.sessions.toArray(),
-      db.payments.toArray(),
-      db.monthResults.toArray(),
-      ensureDefaultSettings(),
-    ]);
-    setData({
-      families,
-      students,
-      grades,
-      studentGrades,
-      gradePrices,
-      subjects,
-      sessions,
-      payments,
-      monthResults,
-      settings: settingsRow,
-    });
-  }, []);
+  const loading =
+    !initDone ||
+    liveFamilies === undefined ||
+    liveStudents === undefined ||
+    liveGrades === undefined ||
+    liveStudentGrades === undefined ||
+    liveGradePrices === undefined ||
+    liveSubjects === undefined ||
+    liveSessions === undefined ||
+    livePayments === undefined ||
+    liveMonthResults === undefined ||
+    liveSettings === undefined;
 
   useEffect(() => {
     let active = true;
@@ -220,13 +227,30 @@ export default function App() {
       await purgeExpiredDeletedRecords();
       const s = await ensureDefaultSettings();
       await ensureSeedGradesAndSubjects();
-      await refreshData();
+      await syncMonthResults();
       if (active) {
         setStorageStatus(protectionStatus);
         if (!s.pinHash) {
           setInFirstStart(true);
+        } else {
+          const lockAfterMinutes =
+            s.lockAfterMinutes ?? DEFAULT_LOCK_AFTER_MINUTES;
+          const shouldLock = shouldLockByInactivity({
+            hasPin: true,
+            lockAfterMinutes,
+            lastActiveAtMs: readLastActiveAt(),
+            nowMs: Date.now(),
+          });
+          if (!shouldLock) {
+            const now = Date.now();
+            writeLastActiveAt(now);
+            lastActivityWriteRef.current = now;
+            setUnlocked(true);
+          } else {
+            setUnlocked(false);
+          }
         }
-        setLoading(false);
+        setInitDone(true);
       }
     }
     void init();
@@ -236,21 +260,92 @@ export default function App() {
         window.clearTimeout(undoTimerRef.current);
       }
     };
-  }, [refreshData]);
+  }, []);
+
+  // Track user activity and lock only when away longer than the chosen limit
+  useEffect(() => {
+    if (!initDone || inFirstStart || !settings.pinHash) {
+      return;
+    }
+
+    const lockAfterMinutes =
+      settings.lockAfterMinutes ?? DEFAULT_LOCK_AFTER_MINUTES;
+
+    function recordActivity(force = false) {
+      if (!unlocked) return;
+      const now = Date.now();
+      if (force || now - lastActivityWriteRef.current >= ACTIVITY_WRITE_THROTTLE_MS) {
+        writeLastActiveAt(now);
+        lastActivityWriteRef.current = now;
+      }
+    }
+
+    function checkResumeLock() {
+      if (!unlocked) return;
+      const now = Date.now();
+      const shouldLock = shouldLockByInactivity({
+        hasPin: true,
+        lockAfterMinutes,
+        lastActiveAtMs: readLastActiveAt(),
+        nowMs: now,
+      });
+      if (shouldLock) {
+        setUnlocked(false);
+      } else {
+        writeLastActiveAt(now);
+        lastActivityWriteRef.current = now;
+      }
+    }
+
+    function handleVisibilityChange() {
+      if (document.hidden) {
+        recordActivity(true);
+      } else {
+        checkResumeLock();
+      }
+    }
+
+    function handlePageHide() {
+      // Save fresh timestamp before reload/close while unlocked so refresh never locks
+      recordActivity(true);
+    }
+
+    function handleUserActivity() {
+      recordActivity(false);
+    }
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('focus', checkResumeLock);
+    window.addEventListener('pagehide', handlePageHide);
+    window.addEventListener('beforeunload', handlePageHide);
+    window.addEventListener('pointerdown', handleUserActivity, { passive: true });
+    window.addEventListener('keydown', handleUserActivity, { passive: true });
+    window.addEventListener('touchstart', handleUserActivity, { passive: true });
+
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('focus', checkResumeLock);
+      window.removeEventListener('pagehide', handlePageHide);
+      window.removeEventListener('beforeunload', handlePageHide);
+      window.removeEventListener('pointerdown', handleUserActivity);
+      window.removeEventListener('keydown', handleUserActivity);
+      window.removeEventListener('touchstart', handleUserActivity);
+    };
+  }, [initDone, inFirstStart, unlocked, settings.pinHash, settings.lockAfterMinutes]);
 
   async function handleLoadDemoData() {
     setSeeding(true);
     try {
       await loadDemoData();
-      await refreshData();
+      await syncMonthResults();
       setTab('home');
     } finally {
       setSeeding(false);
     }
   }
 
-  const activeSessions = filterActiveRecords(data.sessions);
-  const activePayments = filterActiveRecords(data.payments);
+  const activeSessions = filterActiveRecords(sessions);
+  const activePayments = filterActiveRecords(payments);
 
   async function handleSaveSession(session: Session) {
     const isEdit = modal.type === 'log_session' && modal.session != null;
@@ -260,7 +355,7 @@ export default function App() {
     if (isFirstSessionForStudent) {
       await db.students.update(session.studentId, { monthStart: session.date });
     }
-    await refreshData();
+    await syncMonthResults();
     setModal({ type: 'none' });
     if (!isEdit) {
       setTab('home');
@@ -270,7 +365,6 @@ export default function App() {
   async function handleSavePayment(payment: Payment) {
     const isEdit = modal.type === 'add_payment' && modal.payment != null;
     await db.payments.put(payment);
-    await refreshData();
     setModal({ type: 'none' });
     if (!isEdit) {
       setTab('home');
@@ -279,19 +373,18 @@ export default function App() {
 
   async function handleDeleteSession(sessionId: string) {
     await db.sessions.update(sessionId, { deletedAt: new Date().toISOString() });
-    await refreshData();
+    await syncMonthResults();
   }
 
   async function handleDeletePayment(paymentId: string) {
     await db.payments.update(paymentId, { deletedAt: new Date().toISOString() });
-    await refreshData();
   }
 
   async function handleRestoreSession(sessionId: string) {
     const existing = await db.sessions.get(sessionId);
     if (existing) {
       await db.sessions.put(restoreDeletedRecord(existing));
-      await refreshData();
+      await syncMonthResults();
     }
   }
 
@@ -299,7 +392,6 @@ export default function App() {
     const existing = await db.payments.get(paymentId);
     if (existing) {
       await db.payments.put(restoreDeletedRecord(existing));
-      await refreshData();
     }
   }
 
@@ -315,8 +407,8 @@ export default function App() {
     const today = getTodayGregorian();
     const resolvedPrice = resolveSessionPrice({
       student,
-      studentGrades: data.studentGrades,
-      gradePrices: data.gradePrices,
+      studentGrades,
+      gradePrices,
       date: today,
     });
     if (resolvedPrice == null) {
@@ -337,13 +429,13 @@ export default function App() {
         createdAt: new Date().toISOString(),
       };
       await db.sessions.add(newSession);
-      await refreshData();
+      await syncMonthResults();
 
-      const matchedSubject = data.subjects.find(
+      const matchedSubject = subjects.find(
         (s) => s.id === lastSession.subjectId,
       );
       const subjectName = matchedSubject
-        ? getLocalizedName(matchedSubject, data.settings.language ?? 'am')
+        ? getLocalizedName(matchedSubject, settings.language ?? 'am')
         : '';
 
       if (undoTimerRef.current != null) {
@@ -374,11 +466,11 @@ export default function App() {
     const sessionId = undoBanner.sessionId;
     setUndoBanner(null);
     await db.sessions.delete(sessionId);
-    await refreshData();
+    await syncMonthResults();
   }
 
   useEffect(() => {
-    const theme = data.settings.theme;
+    const theme = settings.theme;
     const root = document.documentElement;
     const mq = window.matchMedia('(prefers-color-scheme: dark)');
 
@@ -392,16 +484,14 @@ export default function App() {
       mq.addEventListener('change', applyTheme);
       return () => mq.removeEventListener('change', applyTheme);
     }
-  }, [data.settings.theme]);
+  }, [settings.theme]);
 
   async function handleSaveFamily(family: Family) {
     await db.families.put(family);
-    await refreshData();
   }
 
   async function handleToggleFamilyActive(familyId: string, active: boolean) {
     await db.families.update(familyId, { active });
-    await refreshData();
   }
 
   async function handleSaveStudent(
@@ -423,18 +513,17 @@ export default function App() {
       const row = buildStudentGradeChange({
         studentId: student.id,
         gradeId: gradeSelection.gradeId,
-        existingStudentGrades: data.studentGrades,
+        existingStudentGrades: studentGrades,
         todayGregorian: today,
         createId: () => crypto.randomUUID(),
       });
       await db.studentGrades.put(row);
     }
-    await refreshData();
+    await syncMonthResults();
   }
 
   async function handleToggleStudentActive(studentId: string, active: boolean) {
     await db.students.update(studentId, { active });
-    await refreshData();
   }
 
   async function handleAddGrade(input: {
@@ -442,7 +531,7 @@ export default function App() {
     nameEn?: string;
     initialPriceSantim?: number;
   }) {
-    const maxOrder = data.grades.reduce((m, g) => Math.max(m, g.sortOrder), 0);
+    const maxOrder = grades.reduce((m, g) => Math.max(m, g.sortOrder), 0);
     const gradeId = crypto.randomUUID();
     await db.grades.put({
       id: gradeId,
@@ -459,7 +548,6 @@ export default function App() {
         pricePerHour: input.initialPriceSantim,
       });
     }
-    await refreshData();
   }
 
   async function handleRenameGrade(
@@ -468,28 +556,22 @@ export default function App() {
     nameEn?: string,
   ) {
     await db.grades.update(gradeId, { nameAm, nameEn });
-    await refreshData();
   }
 
   async function handleReorderGrade(gradeId: string, direction: 'up' | 'down') {
-    const updated = reorderGrades(data.grades, gradeId, direction);
+    const updated = reorderGrades(grades, gradeId, direction);
     await db.grades.bulkPut(updated);
-    await refreshData();
   }
 
   async function handleToggleGradeActive(gradeId: string, active: boolean) {
     await db.grades.update(gradeId, { active });
-    await refreshData();
   }
 
   async function handleDeleteGrade(gradeId: string) {
-    if (
-      !canDeleteGrade(gradeId, data.studentGrades, data.sessions, data.gradePrices)
-    ) {
+    if (!canDeleteGrade(gradeId, studentGrades, sessions, gradePrices)) {
       return;
     }
     await db.grades.delete(gradeId);
-    await refreshData();
   }
 
   async function handleSetGradePrice(gradeId: string, pricePerHourSantim: number) {
@@ -497,12 +579,11 @@ export default function App() {
     const row = buildGradePriceSave({
       gradeId,
       pricePerHourSantim,
-      existingGradePrices: data.gradePrices,
+      existingGradePrices: gradePrices,
       todayGregorian: today,
       createId: () => crypto.randomUUID(),
     });
     await db.gradePrices.put(row);
-    await refreshData();
   }
 
   async function handleAddSubject(nameAm: string, nameEn?: string) {
@@ -512,7 +593,6 @@ export default function App() {
       nameEn,
       active: true,
     });
-    await refreshData();
   }
 
   async function handleRenameSubject(
@@ -521,42 +601,31 @@ export default function App() {
     nameEn?: string,
   ) {
     await db.subjects.update(subjectId, { nameAm, nameEn });
-    await refreshData();
   }
 
   async function handleToggleSubjectActive(subjectId: string, active: boolean) {
     await db.subjects.update(subjectId, { active });
-    await refreshData();
   }
 
   async function handleUpdateSettings(patch: Partial<Settings>) {
     await db.settings.update('default', patch);
-    await refreshData();
+    if (patch.lockAfterMinutes !== undefined && unlocked) {
+      const now = Date.now();
+      writeLastActiveAt(now);
+      lastActivityWriteRef.current = now;
+    }
   }
 
   async function handleDismissMonthResult(monthResultId: string) {
     await db.monthResults.update(monthResultId, { dismissed: true });
-    await refreshData();
   }
 
-  useEffect(() => {
-    function handleVisibilityChange() {
-      if (document.hidden) {
-        hiddenAtRef.current = Date.now();
-      } else {
-        if (
-          data.settings.pinHash &&
-          shouldLockAfterBackground(hiddenAtRef.current, Date.now())
-        ) {
-          setUnlocked(false);
-        }
-        hiddenAtRef.current = null;
-      }
-    }
-    document.addEventListener('visibilitychange', handleVisibilityChange);
-    return () =>
-      document.removeEventListener('visibilitychange', handleVisibilityChange);
-  }, [data.settings.pinHash]);
+  function markUnlocked() {
+    const now = Date.now();
+    writeLastActiveAt(now);
+    lastActivityWriteRef.current = now;
+    setUnlocked(true);
+  }
 
   async function handleSaveSecuritySetup(setup: {
     pinHash: string;
@@ -570,8 +639,7 @@ export default function App() {
       failedPinAttempts: 0,
       pinLockedUntil: undefined,
     });
-    await refreshData();
-    setUnlocked(true);
+    markUnlocked();
   }
 
   async function handleUnlock() {
@@ -579,8 +647,7 @@ export default function App() {
       failedPinAttempts: 0,
       pinLockedUntil: undefined,
     });
-    await refreshData();
-    setUnlocked(true);
+    markUnlocked();
   }
 
   async function handleRecordFailedAttempt(
@@ -591,7 +658,6 @@ export default function App() {
       failedPinAttempts,
       pinLockedUntil,
     });
-    await refreshData();
   }
 
   async function handleResetPin(pinHash: string, pinSalt: string) {
@@ -601,20 +667,34 @@ export default function App() {
       failedPinAttempts: 0,
       pinLockedUntil: undefined,
     });
-    await refreshData();
-    setUnlocked(true);
+    markUnlocked();
+  }
+
+  function handleLockNow() {
+    clearLastActiveAt();
+    setUnlocked(false);
   }
 
   async function handleBackupNow(): Promise<'shared' | 'downloaded' | 'cancelled'> {
     const today = getTodayGregorian();
-    const payload = createBackupPayload(data);
+    const payload = createBackupPayload({
+      families,
+      students,
+      grades,
+      studentGrades,
+      gradePrices,
+      subjects,
+      sessions,
+      payments,
+      monthResults,
+      settings,
+    });
     const result = await exportBackupFile(payload, today);
     if (result === 'shared' || result === 'downloaded') {
       await db.settings.update('default', {
         lastBackupAt: new Date().toISOString(),
         backupReminderDismissedUntil: undefined,
       });
-      await refreshData();
     }
     return result;
   }
@@ -624,18 +704,17 @@ export default function App() {
     await db.settings.update('default', {
       backupReminderDismissedUntil: tomorrow,
     });
-    await refreshData();
   }
 
   async function handleRestoreBackup(payload: BackupPayload) {
     await restoreBackupInTransaction(payload);
-    await refreshData();
+    await syncMonthResults();
   }
 
   async function handleEraseAllData() {
     await eraseAllData();
     await ensureSeedGradesAndSubjects();
-    await refreshData();
+    clearLastActiveAt();
     setModal({ type: 'none' });
     setTab('home');
     setUnlocked(false);
@@ -643,62 +722,26 @@ export default function App() {
   }
 
   const backupReminder = getBackupReminderState({
-    lastBackupAt: data.settings.lastBackupAt,
-    backupEveryDays: data.settings.backupEveryDays,
-    backupReminderDismissedUntil: data.settings.backupReminderDismissedUntil,
+    lastBackupAt: settings.lastBackupAt,
+    backupEveryDays: settings.backupEveryDays,
+    backupReminderDismissedUntil: settings.backupReminderDismissedUntil,
     hasData: activeSessions.length > 0 || activePayments.length > 0,
     todayGregorian: getTodayGregorian(),
   });
 
-  const lang = data.settings.language ?? 'am';
+  const lang = settings.language ?? 'am';
   const t = (
     key: Parameters<typeof translate>[1],
     params?: Parameters<typeof translate>[2],
   ) => translate(lang, key, params);
 
-  if (!loading && inFirstStart) {
-    return (
-      <I18nProvider lang={lang}>
-        <FirstStartScreen
-          hasExistingFamilies={data.families.length > 0}
-          onSaveSecuritySetup={handleSaveSecuritySetup}
-          onRestoreBackup={handleRestoreBackup}
-          onFinishToAddFamily={() => {
-            setInFirstStart(false);
-            setUnlocked(true);
-            setTab('people');
-          }}
-          onFinishToHome={() => {
-            setInFirstStart(false);
-            setUnlocked(true);
-            setTab('home');
-          }}
-        />
-      </I18nProvider>
-    );
-  }
-
-  if (!loading && data.settings.pinHash && !unlocked) {
-    return (
-      <I18nProvider lang={lang}>
-        <PinLockScreen
-          settings={data.settings}
-          onUnlock={handleUnlock}
-          onRecordFailedAttempt={handleRecordFailedAttempt}
-          onResetPin={handleResetPin}
-          onEraseAllData={handleEraseAllData}
-        />
-      </I18nProvider>
-    );
-  }
-
-  const dueCount = data.families
+  const dueCount = families
     .filter((f) => f.active)
     .filter(
       (family) =>
         calculateFamilyLedger({
           family,
-          students: data.students,
+          students,
           sessions: activeSessions,
           payments: activePayments,
         }).isDue,
@@ -706,223 +749,257 @@ export default function App() {
 
   return (
     <I18nProvider lang={lang}>
-      <div className="app-shell app-canvas min-h-screen text-foreground">
-        {/* Minimal Top Header */}
-        <header className="px-4 pt-5 pb-2">
-          <div className="max-w-lg mx-auto flex items-center justify-between gap-3">
-            <img
-              src="/icon.svg"
-              alt={t('app.name')}
-              className="w-10 h-10 rounded-[14px] shadow-xs shrink-0"
-            />
-            {modal.type === 'none' && tab === 'home' && data.families.length > 0 && (
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                onClick={() => setModal({ type: 'add_payment' })}
-                className="shrink-0 px-4"
-              >
-                <Plus className="w-4 h-4" />
-                <span>{t('home.paymentShort')}</span>
-              </Button>
+      <PwaUpdateBanner />
+
+      {!loading && inFirstStart ? (
+        <FirstStartScreen
+          hasExistingFamilies={families.length > 0}
+          onSaveSecuritySetup={handleSaveSecuritySetup}
+          onRestoreBackup={handleRestoreBackup}
+          onFinishToAddFamily={() => {
+            setInFirstStart(false);
+            markUnlocked();
+            setTab('people');
+          }}
+          onFinishToHome={() => {
+            setInFirstStart(false);
+            markUnlocked();
+            setTab('home');
+          }}
+        />
+      ) : !loading && settings.pinHash && !unlocked ? (
+        <PinLockScreen
+          settings={settings}
+          onUnlock={handleUnlock}
+          onRecordFailedAttempt={handleRecordFailedAttempt}
+          onResetPin={handleResetPin}
+          onEraseAllData={handleEraseAllData}
+        />
+      ) : (
+        <div className="app-shell app-canvas min-h-screen text-foreground">
+          {/* Minimal Top Header */}
+          <header className="px-4 pt-5 pb-2">
+            <div className="max-w-lg mx-auto flex items-center justify-between gap-3">
+              <img
+                src="/icon.svg"
+                alt={t('app.name')}
+                className="w-10 h-10 rounded-[14px] shadow-xs shrink-0"
+              />
+              {modal.type === 'none' && tab === 'home' && families.length > 0 && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setModal({ type: 'add_payment' })}
+                  className="shrink-0 px-4"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>{t('home.paymentShort')}</span>
+                </Button>
+              )}
+            </div>
+          </header>
+
+          {/* Main content */}
+          <main className="max-w-lg mx-auto px-4 pt-2 pb-32">
+            {loading ? (
+              <p className="text-center text-sm text-muted-foreground py-12">
+                {t('common.loading')}
+              </p>
+            ) : modal.type === 'log_session' ? (
+              <LogSessionScreen
+                students={students}
+                subjects={subjects}
+                studentGrades={studentGrades}
+                gradePrices={gradePrices}
+                sessions={activeSessions}
+                initialSession={modal.session}
+                onSave={handleSaveSession}
+                onCancel={() => setModal({ type: 'none' })}
+              />
+            ) : modal.type === 'add_payment' ? (
+              <AddPaymentScreen
+                families={families}
+                students={students}
+                sessions={activeSessions}
+                payments={activePayments}
+                initialFamilyId={modal.familyId}
+                initialPayment={modal.payment}
+                onSave={handleSavePayment}
+                onCancel={() => setModal({ type: 'none' })}
+              />
+            ) : tab === 'home' ? (
+              <HomeScreen
+                families={families}
+                students={students}
+                subjects={subjects}
+                sessions={activeSessions}
+                payments={activePayments}
+                monthResults={monthResults}
+                repeatingStudentIds={repeatingStudentIds}
+                seeding={seeding}
+                backupReminder={backupReminder}
+                onBackupNow={async () => {
+                  await handleBackupNow();
+                }}
+                onDismissBackupReminder={handleDismissBackupReminder}
+                onLoadDemoData={handleLoadDemoData}
+                onOpenLogSession={() => setModal({ type: 'log_session' })}
+                onOpenAddPayment={(familyId) =>
+                  setModal({ type: 'add_payment', familyId })
+                }
+                onOpenParentMessage={(family) => setMessageFamily(family)}
+                onRepeatLastSession={handleRepeatLastSession}
+                onDismissMonthResult={handleDismissMonthResult}
+              />
+            ) : tab === 'history' ? (
+              <HistoryScreen
+                families={families}
+                students={students}
+                subjects={subjects}
+                sessions={activeSessions}
+                payments={activePayments}
+                onEditSession={(session) =>
+                  setModal({ type: 'log_session', session })
+                }
+                onDeleteSession={handleDeleteSession}
+                onEditPayment={(payment) =>
+                  setModal({ type: 'add_payment', payment })
+                }
+                onDeletePayment={handleDeletePayment}
+              />
+            ) : tab === 'settings' ? (
+              <SettingsScreen
+                families={families}
+                students={students}
+                grades={grades}
+                gradePrices={gradePrices}
+                studentGrades={studentGrades}
+                sessions={sessions}
+                payments={payments}
+                subjects={subjects}
+                settings={settings}
+                storageStatus={storageStatus}
+                seeding={seeding}
+                onAddGrade={handleAddGrade}
+                onRenameGrade={handleRenameGrade}
+                onReorderGrade={handleReorderGrade}
+                onToggleGradeActive={handleToggleGradeActive}
+                onDeleteGrade={handleDeleteGrade}
+                onSetGradePrice={handleSetGradePrice}
+                onAddSubject={handleAddSubject}
+                onRenameSubject={handleRenameSubject}
+                onToggleSubjectActive={handleToggleSubjectActive}
+                onUpdateSettings={handleUpdateSettings}
+                onLoadDemoData={handleLoadDemoData}
+                onBackupNow={handleBackupNow}
+                onRestoreBackup={handleRestoreBackup}
+                onRestoreSession={handleRestoreSession}
+                onRestorePayment={handleRestorePayment}
+                onEraseAllData={handleEraseAllData}
+                onLockNow={handleLockNow}
+              />
+            ) : (
+              <PeopleScreen
+                families={families}
+                students={students}
+                grades={grades}
+                studentGrades={studentGrades}
+                sessions={activeSessions}
+                settings={settings}
+                onSaveFamily={handleSaveFamily}
+                onToggleFamilyActive={handleToggleFamilyActive}
+                onSaveStudent={handleSaveStudent}
+                onToggleStudentActive={handleToggleStudentActive}
+              />
             )}
-          </div>
-        </header>
+          </main>
 
-        <PwaUpdateBanner />
-
-        {/* Main content */}
-        <main className="max-w-lg mx-auto px-4 pt-2 pb-32">
-          {loading ? (
-            <p className="text-center text-sm text-muted-foreground py-12">
-              {t('common.loading')}
-            </p>
-          ) : modal.type === 'log_session' ? (
-            <LogSessionScreen
-              students={data.students}
-              subjects={data.subjects}
-              studentGrades={data.studentGrades}
-              gradePrices={data.gradePrices}
-              sessions={activeSessions}
-              initialSession={modal.session}
-              onSave={handleSaveSession}
-              onCancel={() => setModal({ type: 'none' })}
-            />
-          ) : modal.type === 'add_payment' ? (
-            <AddPaymentScreen
-              families={data.families}
-              students={data.students}
+          {messageFamily && (
+            <ParentMessageModal
+              family={messageFamily}
+              students={students}
+              subjects={subjects}
               sessions={activeSessions}
               payments={activePayments}
-              initialFamilyId={modal.familyId}
-              initialPayment={modal.payment}
-              onSave={handleSavePayment}
-              onCancel={() => setModal({ type: 'none' })}
-            />
-          ) : tab === 'home' ? (
-            <HomeScreen
-              families={data.families}
-              students={data.students}
-              subjects={data.subjects}
-              sessions={activeSessions}
-              payments={activePayments}
-              monthResults={data.monthResults}
-              repeatingStudentIds={repeatingStudentIds}
-              seeding={seeding}
-              backupReminder={backupReminder}
-              onBackupNow={async () => {
-                await handleBackupNow();
-              }}
-              onDismissBackupReminder={handleDismissBackupReminder}
-              onLoadDemoData={handleLoadDemoData}
-              onOpenLogSession={() => setModal({ type: 'log_session' })}
-              onOpenAddPayment={(familyId) =>
-                setModal({ type: 'add_payment', familyId })
-              }
-              onOpenParentMessage={(family) => setMessageFamily(family)}
-              onRepeatLastSession={handleRepeatLastSession}
-              onDismissMonthResult={handleDismissMonthResult}
-            />
-          ) : tab === 'history' ? (
-            <HistoryScreen
-              families={data.families}
-              students={data.students}
-              subjects={data.subjects}
-              sessions={activeSessions}
-              payments={activePayments}
-              onEditSession={(session) =>
-                setModal({ type: 'log_session', session })
-              }
-              onDeleteSession={handleDeleteSession}
-              onEditPayment={(payment) =>
-                setModal({ type: 'add_payment', payment })
-              }
-              onDeletePayment={handleDeletePayment}
-            />
-          ) : tab === 'settings' ? (
-            <SettingsScreen
-              families={data.families}
-              students={data.students}
-              grades={data.grades}
-              gradePrices={data.gradePrices}
-              studentGrades={data.studentGrades}
-              sessions={data.sessions}
-              payments={data.payments}
-              subjects={data.subjects}
-              settings={data.settings}
-              storageStatus={storageStatus}
-              seeding={seeding}
-              onAddGrade={handleAddGrade}
-              onRenameGrade={handleRenameGrade}
-              onReorderGrade={handleReorderGrade}
-              onToggleGradeActive={handleToggleGradeActive}
-              onDeleteGrade={handleDeleteGrade}
-              onSetGradePrice={handleSetGradePrice}
-              onAddSubject={handleAddSubject}
-              onRenameSubject={handleRenameSubject}
-              onToggleSubjectActive={handleToggleSubjectActive}
-              onUpdateSettings={handleUpdateSettings}
-              onLoadDemoData={handleLoadDemoData}
-              onBackupNow={handleBackupNow}
-              onRestoreBackup={handleRestoreBackup}
-              onRestoreSession={handleRestoreSession}
-              onRestorePayment={handleRestorePayment}
-              onEraseAllData={handleEraseAllData}
-              onLockNow={() => setUnlocked(false)}
-            />
-          ) : (
-            <PeopleScreen
-              families={data.families}
-              students={data.students}
-              grades={data.grades}
-              studentGrades={data.studentGrades}
-              sessions={activeSessions}
-              settings={data.settings}
-              onSaveFamily={handleSaveFamily}
-              onToggleFamilyActive={handleToggleFamilyActive}
-              onSaveStudent={handleSaveStudent}
-              onToggleStudentActive={handleToggleStudentActive}
+              paymentNote={settings.paymentNote}
+              teacherName={settings.teacherName}
+              onClose={() => setMessageFamily(null)}
             />
           )}
-        </main>
 
-        {messageFamily && (
-          <ParentMessageModal
-            family={messageFamily}
-            students={data.students}
-            subjects={data.subjects}
-            sessions={activeSessions}
-            payments={activePayments}
-            paymentNote={data.settings.paymentNote}
-            teacherName={data.settings.teacherName}
-            onClose={() => setMessageFamily(null)}
-          />
-        )}
+          {/* 5-second Undo toast for Repeat last session */}
+          {undoBanner && (
+            <div className="fixed bottom-24 left-4 right-4 max-w-lg mx-auto z-30">
+              <div className="rounded-[22px] bg-primary text-primary-foreground px-4 py-3 shadow-lg flex items-center justify-between gap-3">
+                <div className="text-sm font-semibold leading-snug">
+                  {t('home.undoLogged', {
+                    student: undoBanner.studentName,
+                    subject: undoBanner.subjectName,
+                    hours: undoBanner.hours,
+                  })}
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={handleUndoRepeat}
+                  className="bg-money-bg text-money-fg hover:opacity-90 shrink-0 rounded-[16px]"
+                >
+                  {t('common.undo')}
+                </Button>
+              </div>
+            </div>
+          )}
 
-        {/* 5-second Undo toast for Repeat last session */}
-        {undoBanner && (
-          <div className="fixed bottom-24 left-4 right-4 max-w-lg mx-auto z-30">
-            <div className="rounded-[22px] bg-primary text-primary-foreground px-4 py-3 shadow-lg flex items-center justify-between gap-3">
-              <div className="text-sm font-semibold leading-snug">
-                {t('home.undoLogged', {
-                  student: undoBanner.studentName,
-                  subject: undoBanner.subjectName,
-                  hours: undoBanner.hours,
+          {/* Liquid Glass Floating Bottom Tab Bar */}
+          {modal.type === 'none' && (
+            <nav className="fixed bottom-3 left-3 right-3 z-20 pointer-events-none">
+              <div className="glass-dock pointer-events-auto max-w-lg mx-auto rounded-[24px] p-1.5 grid grid-cols-4 gap-1">
+                {(
+                  [
+                    { id: 'home', labelKey: 'nav.home', badge: dueCount, Icon: Home },
+                    { id: 'history', labelKey: 'nav.history', badge: 0, Icon: Clock },
+                    { id: 'people', labelKey: 'nav.people', badge: 0, Icon: Users },
+                    {
+                      id: 'settings',
+                      labelKey: 'nav.settings',
+                      badge: 0,
+                      Icon: SettingsIcon,
+                    },
+                  ] as const
+                ).map(({ id, labelKey, badge, Icon }) => {
+                  const active = tab === id;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => setTab(id)}
+                      className={`min-h-[56px] rounded-[18px] py-1.5 px-1 flex flex-col items-center justify-center gap-0.5 relative cursor-pointer transition-colors ${
+                        active
+                          ? 'bg-primary text-primary-foreground font-bold shadow-xs'
+                          : 'text-muted-foreground hover:text-foreground'
+                      }`}
+                    >
+                      <Icon
+                        className="w-5 h-5 shrink-0"
+                        strokeWidth={active ? 2.25 : 1.85}
+                      />
+                      <span className="text-[11px] leading-tight whitespace-nowrap">
+                        {t(labelKey)}
+                      </span>
+                      {badge > 0 && (
+                        <span className="absolute top-1.5 right-2.5 min-w-[18px] h-[18px] rounded-full bg-destructive text-destructive-foreground text-[10px] font-bold flex items-center justify-center px-1 shadow-xs">
+                          {badge}
+                        </span>
+                      )}
+                    </button>
+                  );
                 })}
               </div>
-              <Button
-                type="button"
-                size="sm"
-                onClick={handleUndoRepeat}
-                className="bg-money-bg text-money-fg hover:opacity-90 shrink-0 rounded-[16px]"
-              >
-                {t('common.undo')}
-              </Button>
-            </div>
-          </div>
-        )}
-
-        {/* Liquid Glass Floating Bottom Tab Bar */}
-        {modal.type === 'none' && (
-          <nav className="fixed bottom-3 left-3 right-3 z-20 pointer-events-none">
-            <div className="glass-dock pointer-events-auto max-w-lg mx-auto rounded-[24px] p-1.5 grid grid-cols-4 gap-1">
-              {(
-                [
-                  { id: 'home', labelKey: 'nav.home', badge: dueCount, Icon: Home },
-                  { id: 'history', labelKey: 'nav.history', badge: 0, Icon: Clock },
-                  { id: 'people', labelKey: 'nav.people', badge: 0, Icon: Users },
-                  { id: 'settings', labelKey: 'nav.settings', badge: 0, Icon: SettingsIcon },
-                ] as const
-              ).map(({ id, labelKey, badge, Icon }) => {
-                const active = tab === id;
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => setTab(id)}
-                    className={`min-h-[56px] rounded-[18px] py-1.5 px-1 flex flex-col items-center justify-center gap-0.5 relative cursor-pointer transition-colors ${
-                      active
-                        ? 'bg-primary text-primary-foreground font-bold shadow-xs'
-                        : 'text-muted-foreground hover:text-foreground'
-                    }`}
-                  >
-                    <Icon className="w-5 h-5 shrink-0" strokeWidth={active ? 2.25 : 1.85} />
-                    <span className="text-[11px] leading-tight whitespace-nowrap">
-                      {t(labelKey)}
-                    </span>
-                    {badge > 0 && (
-                      <span className="absolute top-1.5 right-2.5 min-w-[18px] h-[18px] rounded-full bg-destructive text-destructive-foreground text-[10px] font-bold flex items-center justify-center px-1 shadow-xs">
-                        {badge}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          </nav>
-        )}
-      </div>
+            </nav>
+          )}
+        </div>
+      )}
     </I18nProvider>
   );
 }

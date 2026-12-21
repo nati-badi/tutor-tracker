@@ -195,6 +195,8 @@ export const am = {
   'settings.noPrice': 'ዋጋ የለም',
   'settings.price': 'ዋጋ',
   'settings.newPriceLabel': 'አዲስ ዋጋ (ብር/ሰዓት)',
+  'settings.priceChangeNote':
+    'አዲሱ ዋጋ ከዛሬ ጀምሮ ለሚመዘገቡ አዲስ ትምህርቶች ይውላል። የድሮ ትምህርቶች የድሮ ዋጋቸውን ይይዛሉ።',
   'settings.confirmDeleteGrade': 'ይህን ክፍል ይሰረዝ?',
   'settings.moveGradeUp': 'ክፍል ወደ ላይ',
   'settings.moveGradeDown': 'ክፍል ወደ ታች',
@@ -244,6 +246,11 @@ export const am = {
   'settings.deletedOn': 'የተሰረዘበት፦ {date}',
   'settings.restoreItem': 'መልስ',
   'settings.pinAndSecurity': 'ፒን እና ደህንነት',
+  'settings.lockAfterLabel': 'መተግበሪያውን ቆልፍ',
+  'settings.lockAfter1Min': 'ከ1 ደቂቃ በኋላ',
+  'settings.lockAfter5Min': 'ከ5 ደቂቃ በኋላ',
+  'settings.lockAfter15Min': 'ከ15 ደቂቃ በኋላ',
+  'settings.lockAfterNever': 'በፍጹም',
   'settings.changePin': 'ፒን ቀይር',
   'settings.securityQuestion': 'የደህንነት ጥያቄ',
   'settings.lockNow': 'አሁን ቆልፍ',
@@ -337,5 +344,6 @@ export const am = {
   // PWA Update Banner
   'pwa.newVersionReady': 'አዲስ ስሪት ዝግጁ ነው',
   'pwa.reload': 'ዳግም ጫን',
+  'pwa.reloading': 'በመጫን ላይ...',
   'pwa.closeNotice': 'ማሳወቂያውን ዝጋ',
 } as const;
