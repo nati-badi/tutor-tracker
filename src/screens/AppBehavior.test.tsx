@@ -70,8 +70,8 @@ describe('App behavior fixes', () => {
   ];
 
   const grades: Grade[] = [
-    { id: 'grade-10', nameAm: 'ክፍል 10', nameEn: 'Grade 10', sortOrder: 1, active: true },
-    { id: 'grade-11', nameAm: 'ክፍል 11', nameEn: 'Grade 11', sortOrder: 2, active: true },
+    { id: 'grade-10', name: null, nameAm: 'ክፍል 10', nameEn: 'Grade 10', active: true },
+    { id: 'grade-11', name: null, nameAm: 'ክፍል 11', nameEn: 'Grade 11', active: true },
   ];
 
   const studentGrades: StudentGrade[] = [
@@ -342,10 +342,11 @@ describe('App behavior fixes', () => {
     const hoursInput = container.querySelector('input[type="number"]') as HTMLInputElement;
     expect(hoursInput.getAttribute('inputmode')).toBe('decimal');
 
-    // Fill student name and advance to Step 2
+    // Fill student name and hours per week and advance to Step 2
     const nameInput = container.querySelector('input[type="text"]') as HTMLInputElement;
     await act(async () => {
-      setInputValue(nameInput, 'Student C');
+      setInputValue(nameInput, 'Student B');
+      setInputValue(hoursInput, '3');
     });
     await act(async () => {
       container

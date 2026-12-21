@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Grade } from '../db/types';
+import type { Grade, Subject } from '../db/types';
 import {
   birrToSantim,
   resolveSessionPrice,
@@ -14,11 +14,14 @@ import {
   buildStudentGradeChange,
   canDeleteGrade,
   canDeleteGradePrice,
+  getItemDisplayName,
   groupGradePrices,
   isFamilyUsed,
   isGradeUsed,
   isStudentUsed,
-  reorderGrades,
+  sortGrades,
+  sortSubjects,
+  validateItemName,
   type GradePriceEntry,
 } from './settingsRules';
 
@@ -96,9 +99,9 @@ describe('settingsRules', () => {
   it('hiding a grade in use still allows old sessions and price lookups to work', () => {
     const hiddenGrade: Grade = {
       id: 'grade-11',
+      name: null,
       nameAm: 'ክፍል 11',
       nameEn: 'Grade 11',
-      sortOrder: 3,
       active: false,
     };
 
@@ -203,19 +206,123 @@ describe('settingsRules', () => {
     });
   });
 
-  it('reorders grades up and down', () => {
+  it('sorts grades automatically: non-numbered alphabetically first (KG), then numerically (8, 9, 10, 11, 12), including hidden grades', () => {
     const grades: Grade[] = [
-      { id: 'g1', nameAm: 'ክፍል 9', sortOrder: 1, active: true },
-      { id: 'g2', nameAm: 'ክፍል 10', sortOrder: 2, active: true },
-      { id: 'g3', nameAm: 'ክፍል 11', sortOrder: 3, active: true },
+      { id: 'grade-12', name: null, nameAm: 'ክፍል 12', nameEn: 'Grade 12', active: true },
+      { id: 'grade-10', name: null, nameAm: 'ክፍል 10', nameEn: 'Grade 10', active: true },
+      { id: 'grade-kg', name: 'KG', active: true },
+      { id: 'grade-9', name: null, nameAm: 'ክፍል 9', nameEn: 'Grade 9', active: true },
+      { id: 'grade-11', name: null, nameAm: 'ክፍል 11', nameEn: 'Grade 11', active: false },
     ];
 
-    const movedUp = reorderGrades(grades, 'g3', 'up');
-    expect(movedUp.map((g) => g.id)).toEqual(['g1', 'g3', 'g2']);
-    expect(movedUp.map((g) => g.sortOrder)).toEqual([1, 2, 3]);
+    expect(sortGrades(grades, 'en').map((g) => getItemDisplayName(g, 'en'))).toEqual([
+      'KG',
+      'Grade 9',
+      'Grade 10',
+      'Grade 11',
+      'Grade 12',
+    ]);
+    expect(sortGrades(grades, 'am').map((g) => getItemDisplayName(g, 'am'))).toEqual([
+      'KG',
+      'ክፍል 9',
+      'ክፍል 10',
+      'ክፍል 11',
+      'ክፍል 12',
+    ]);
 
-    const movedDown = reorderGrades(movedUp, 'g1', 'down');
-    expect(movedDown.map((g) => g.id)).toEqual(['g3', 'g1', 'g2']);
+    // Inserting Grade 8 puts it before Grade 9 (and after KG)
+    const withGrade8: Grade[] = [
+      ...grades,
+      { id: 'grade-8', name: 'Grade 8', active: true },
+    ];
+    expect(sortGrades(withGrade8, 'en').map((g) => getItemDisplayName(g, 'en'))).toEqual([
+      'KG',
+      'Grade 8',
+      'Grade 9',
+      'Grade 10',
+      'Grade 11',
+      'Grade 12',
+    ]);
+  });
+
+  it('sorts subjects alphabetically by shown name in both English and Amharic, including hidden subjects', () => {
+    const subjects: Subject[] = [
+      { id: 'subj-phys', name: null, nameAm: 'ፊዚክስ', nameEn: 'Physics', active: true },
+      { id: 'subj-math', name: null, nameAm: 'ማትስ', nameEn: 'Math', active: true },
+      { id: 'subj-bio', name: null, nameAm: 'ባዮሎጂ', nameEn: 'Biology', active: false },
+      { id: 'subj-chem', name: null, nameAm: 'ኬሚስትሪ', nameEn: 'Chemistry', active: true },
+      { id: 'subj-custom', name: 'Art', active: true },
+    ];
+
+    expect(
+      sortSubjects(subjects, 'en').map((s) => getItemDisplayName(s, 'en')),
+    ).toEqual(['Art', 'Biology', 'Chemistry', 'Math', 'Physics']);
+
+    const amNames = sortSubjects(subjects, 'am').map((s) =>
+      getItemDisplayName(s, 'am'),
+    );
+    const expectedAm = [...amNames].sort((a, b) =>
+      a.localeCompare(b, 'am', { sensitivity: 'base' }),
+    );
+    expect(amNames).toEqual(expectedAm);
+  });
+
+  it('shows built-in names in both languages and custom/edited names as typed in both languages', () => {
+    const builtIn: Subject = {
+      id: 'subj-math',
+      name: null,
+      nameAm: 'ማትስ',
+      nameEn: 'Math',
+      active: true,
+    };
+    expect(getItemDisplayName(builtIn, 'am')).toBe('ማትስ');
+    expect(getItemDisplayName(builtIn, 'en')).toBe('Math');
+
+    const editedBuiltIn: Subject = {
+      ...builtIn,
+      name: 'Applied Math',
+    };
+    expect(getItemDisplayName(editedBuiltIn, 'am')).toBe('Applied Math');
+    expect(getItemDisplayName(editedBuiltIn, 'en')).toBe('Applied Math');
+
+    const custom: Grade = {
+      id: 'grade-custom',
+      name: 'KG',
+      active: true,
+    };
+    expect(getItemDisplayName(custom, 'am')).toBe('KG');
+    expect(getItemDisplayName(custom, 'en')).toBe('KG');
+  });
+
+  it('rejects empty names and duplicate active names (ignoring case and extra spaces)', () => {
+    const subjects: Subject[] = [
+      { id: 'subj-math', name: null, nameAm: 'ማትስ', nameEn: 'Math', active: true },
+      { id: 'subj-hidden', name: 'History', active: false },
+      { id: 'subj-custom', name: 'Civics Class', active: true },
+    ];
+
+    expect(
+      validateItemName({ value: '   ', existingItems: subjects, lang: 'en' }),
+    ).toBe('empty');
+    expect(
+      validateItemName({ value: '  math ', existingItems: subjects, lang: 'en' }),
+    ).toBe('duplicate');
+    expect(
+      validateItemName({ value: 'civics   class', existingItems: subjects, lang: 'en' }),
+    ).toBe('duplicate');
+    // Hidden item does not block creating an active item with the same name
+    expect(
+      validateItemName({ value: 'History', existingItems: subjects, lang: 'en' }),
+    ).toBeNull();
+    // Editing an item with its own name is allowed
+    expect(
+      validateItemName({
+        value: 'Math',
+        existingItems: subjects,
+        lang: 'en',
+        excludeId: 'subj-math',
+      }),
+    ).toBeNull();
   });
 
   it('detects whether a student or family is used by sessions or payments', () => {

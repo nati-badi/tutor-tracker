@@ -54,7 +54,6 @@ import {
   buildGradePriceSave,
   buildStudentGradeChange,
   canDeleteGrade,
-  reorderGrades,
 } from './logic/settingsRules';
 import {
   getMissingMonthResults,
@@ -588,17 +587,13 @@ export default function App() {
   }
 
   async function handleAddGrade(input: {
-    nameAm: string;
-    nameEn?: string;
+    name: string;
     initialPriceSantim?: number;
   }) {
-    const maxOrder = grades.reduce((m, g) => Math.max(m, g.sortOrder), 0);
     const gradeId = crypto.randomUUID();
     await db.grades.put({
       id: gradeId,
-      nameAm: input.nameAm,
-      nameEn: input.nameEn,
-      sortOrder: maxOrder + 1,
+      name: input.name.trim(),
       active: true,
     });
     if (input.initialPriceSantim != null && input.initialPriceSantim > 0) {
@@ -611,17 +606,8 @@ export default function App() {
     }
   }
 
-  async function handleRenameGrade(
-    gradeId: string,
-    nameAm: string,
-    nameEn?: string,
-  ) {
-    await db.grades.update(gradeId, { nameAm, nameEn });
-  }
-
-  async function handleReorderGrade(gradeId: string, direction: 'up' | 'down') {
-    const updated = reorderGrades(grades, gradeId, direction);
-    await db.grades.bulkPut(updated);
+  async function handleRenameGrade(gradeId: string, name: string) {
+    await db.grades.update(gradeId, { name: name.trim() });
   }
 
   async function handleToggleGradeActive(gradeId: string, active: boolean) {
@@ -647,21 +633,16 @@ export default function App() {
     await db.gradePrices.put(row);
   }
 
-  async function handleAddSubject(nameAm: string, nameEn?: string) {
+  async function handleAddSubject(name: string) {
     await db.subjects.put({
       id: crypto.randomUUID(),
-      nameAm,
-      nameEn,
+      name: name.trim(),
       active: true,
     });
   }
 
-  async function handleRenameSubject(
-    subjectId: string,
-    nameAm: string,
-    nameEn?: string,
-  ) {
-    await db.subjects.update(subjectId, { nameAm, nameEn });
+  async function handleRenameSubject(subjectId: string, name: string) {
+    await db.subjects.update(subjectId, { name: name.trim() });
   }
 
   async function handleToggleSubjectActive(subjectId: string, active: boolean) {
@@ -976,7 +957,6 @@ export default function App() {
                 seeding={seeding}
                 onAddGrade={handleAddGrade}
                 onRenameGrade={handleRenameGrade}
-                onReorderGrade={handleReorderGrade}
                 onToggleGradeActive={handleToggleGradeActive}
                 onDeleteGrade={handleDeleteGrade}
                 onSetGradePrice={handleSetGradePrice}

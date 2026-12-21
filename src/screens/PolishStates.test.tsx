@@ -58,7 +58,7 @@ const BASE_SETTINGS: Settings = {
 };
 
 const GRADES: Grade[] = [
-  { id: 'g-9', nameAm: '9ኛ ክፍል', nameEn: 'Grade 9', sortOrder: 0, active: true },
+  { id: 'g-9', name: null, nameAm: '9ኛ ክፍል', nameEn: 'Grade 9', active: true },
 ];
 
 const GRADE_PRICES: GradePrice[] = [
@@ -247,7 +247,6 @@ describe('Polish states and accessibility', () => {
             onUpdateSettings={vi.fn().mockResolvedValue(undefined)}
             onAddGrade={vi.fn().mockResolvedValue(undefined)}
             onRenameGrade={vi.fn().mockResolvedValue(undefined)}
-            onReorderGrade={vi.fn().mockResolvedValue(undefined)}
             onToggleGradeActive={vi.fn().mockResolvedValue(undefined)}
             onDeleteGrade={vi.fn().mockResolvedValue(undefined)}
             onSetGradePrice={vi.fn().mockResolvedValue(undefined)}
@@ -363,13 +362,18 @@ describe('Polish states and accessibility', () => {
     });
     expect(document.body.textContent).toContain('Example: 3 or 2.5');
 
-    // Fill student name -> Step 2 (Parent or guardian phone example + validation)
+    // Fill student name and hours per week -> Step 2 (Parent or guardian phone example + validation)
     const nameInput = document.body.querySelector(
       'input[type="text"]',
     ) as HTMLInputElement;
+    const hoursInput = document.body.querySelector(
+      '#people-student-hours',
+    ) as HTMLInputElement;
     expect(nameInput).toBeTruthy();
+    expect(hoursInput).toBeTruthy();
     await act(async () => {
       setInputValue(nameInput, 'Student B');
+      setInputValue(hoursInput, '3');
     });
     await act(async () => {
       findButtonByText(document.body, 'Next').click();
@@ -492,7 +496,6 @@ describe('Polish states and accessibility', () => {
               onUpdateSettings={vi.fn().mockResolvedValue(undefined)}
               onAddGrade={vi.fn().mockResolvedValue(undefined)}
               onRenameGrade={vi.fn().mockResolvedValue(undefined)}
-              onReorderGrade={vi.fn().mockResolvedValue(undefined)}
               onToggleGradeActive={vi.fn().mockResolvedValue(undefined)}
               onDeleteGrade={vi.fn().mockResolvedValue(undefined)}
               onSetGradePrice={vi.fn().mockResolvedValue(undefined)}

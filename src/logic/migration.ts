@@ -60,6 +60,7 @@ export function migrateLegacySubject(legacy: LegacyV1Subject): Subject {
     if (seed.aliases.includes(lower)) {
       return {
         id: legacy.id,
+        name: null,
         nameAm: seed.nameAm,
         nameEn: trimmed,
         active: legacy.active,
@@ -68,6 +69,7 @@ export function migrateLegacySubject(legacy: LegacyV1Subject): Subject {
     if (trimmed === seed.nameAm) {
       return {
         id: legacy.id,
+        name: null,
         nameAm: seed.nameAm,
         nameEn: seed.nameEn,
         active: legacy.active,
@@ -77,8 +79,7 @@ export function migrateLegacySubject(legacy: LegacyV1Subject): Subject {
 
   return {
     id: legacy.id,
-    nameAm: trimmed,
-    nameEn: trimmed,
+    name: trimmed,
     active: legacy.active,
   };
 }
@@ -103,11 +104,11 @@ export function migrateV1DataToV2(input: {
 
   const sortedNumbers = Array.from(gradeNumbers).sort((a, b) => a - b);
 
-  const grades: Grade[] = sortedNumbers.map((num, idx) => ({
+  const grades: Grade[] = sortedNumbers.map((num) => ({
     id: gradeIdFromLegacyNumber(num),
+    name: null,
     nameAm: `ክፍል ${num}`,
     nameEn: `Grade ${num}`,
-    sortOrder: idx + 1,
     active: true,
   }));
 
@@ -176,23 +177,73 @@ export function migrateLegacyStudentToV4(
 export function migrateLegacySettingsToV4(
   legacy: Record<string, unknown>,
 ): Settings {
+  return migrateSettingsToV5(legacy);
+}
+
+export function migrateGradeToV5(legacy: Record<string, unknown>): Grade {
+  const {
+    sortOrder: _sortOrder,
+    name,
+    nameAm,
+    nameEn,
+    id,
+    active,
+  } = legacy;
+
+  const customName =
+    typeof name === 'string' && name.trim().length > 0 ? name.trim() : null;
+
+  const result: Grade = {
+    id: String(id),
+    name: customName,
+    active: Boolean(active),
+  };
+  if (typeof nameAm === 'string' && nameAm.trim().length > 0) {
+    result.nameAm = nameAm;
+  }
+  if (typeof nameEn === 'string' && nameEn.trim().length > 0) {
+    result.nameEn = nameEn;
+  }
+  return result;
+}
+
+export function migrateSubjectToV5(legacy: Record<string, unknown>): Subject {
+  const {
+    sortOrder: _sortOrder,
+    name,
+    nameAm,
+    nameEn,
+    id,
+    active,
+  } = legacy;
+
+  const customName =
+    typeof name === 'string' && name.trim().length > 0 ? name.trim() : null;
+
+  const result: Subject = {
+    id: String(id),
+    name: customName,
+    active: Boolean(active),
+  };
+  if (typeof nameAm === 'string' && nameAm.trim().length > 0) {
+    result.nameAm = nameAm;
+  }
+  if (typeof nameEn === 'string' && nameEn.trim().length > 0) {
+    result.nameEn = nameEn;
+  }
+  return result;
+}
+
+export function migrateSettingsToV5(
+  legacy: Record<string, unknown>,
+): Settings {
   const {
     defaultCycleHours: _defaultCycleHours,
     defaultMonthDays: _defaultMonthDays,
-    defaultExpectedHours,
-    defaultHoursPerWeek,
+    defaultExpectedHours: _defaultExpectedHours,
+    defaultHoursPerWeek: _defaultHoursPerWeek,
     ...rest
   } = legacy;
 
-  const resolvedDefaultHoursPerWeek =
-    typeof defaultHoursPerWeek === 'number' &&
-    Number.isFinite(defaultHoursPerWeek) &&
-    defaultHoursPerWeek > 0
-      ? normalizeHoursPerWeek(defaultHoursPerWeek, DEFAULT_HOURS_PER_WEEK)
-      : deriveHoursPerWeekFromExpected(defaultExpectedHours);
-
-  return {
-    ...(rest as Omit<Settings, 'defaultHoursPerWeek'>),
-    defaultHoursPerWeek: resolvedDefaultHoursPerWeek,
-  };
+  return rest as unknown as Settings;
 }

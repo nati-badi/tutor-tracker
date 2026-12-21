@@ -15,8 +15,8 @@ describe('PeopleScreen (My students)', () => {
   let root: Root;
 
   const grades: Grade[] = [
-    { id: 'grade-10', nameAm: 'ክፍል 10', nameEn: 'Grade 10', sortOrder: 1, active: true },
-    { id: 'grade-11', nameAm: 'ክፍል 11', nameEn: 'Grade 11', sortOrder: 2, active: true },
+    { id: 'grade-10', name: null, nameAm: 'ክፍል 10', nameEn: 'Grade 10', active: true },
+    { id: 'grade-11', name: null, nameAm: 'ክፍል 11', nameEn: 'Grade 11', active: true },
   ];
 
   const baseFamilies: Family[] = [
@@ -260,14 +260,22 @@ describe('PeopleScreen (My students)', () => {
     ).toBe('closed');
 
     const stuNameInput = container.querySelector('input[type="text"]') as HTMLInputElement;
+    const stuHoursInput = container.querySelector('#people-student-hours') as HTMLInputElement;
+    expect(stuHoursInput.value).toBe('');
+    expect(stuHoursInput.getAttribute('inputmode')).toBe('decimal');
+    expect(stuHoursInput.getAttribute('placeholder')).toBe('3');
+
     const setter = Object.getOwnPropertyDescriptor(
       window.HTMLInputElement.prototype,
       'value',
     )?.set;
     await act(async () => {
-      setter?.call(stuNameInput, 'Student D');
+      setter?.call(stuNameInput, 'Student A');
       stuNameInput.dispatchEvent(new Event('input', { bubbles: true }));
       stuNameInput.dispatchEvent(new Event('change', { bubbles: true }));
+      setter?.call(stuHoursInput, '3');
+      stuHoursInput.dispatchEvent(new Event('input', { bubbles: true }));
+      stuHoursInput.dispatchEvent(new Event('change', { bubbles: true }));
     });
 
     // Next -> Step 2: Parent or guardian
@@ -304,5 +312,45 @@ describe('PeopleScreen (My students)', () => {
     expect(
       container.querySelector('[data-testid="wizard-add-another-student"]')?.textContent,
     ).toContain('Add another student');
+  });
+
+  it('cannot save a student without hours per week', async () => {
+    const spies = await renderPeople({ lang: 'en' });
+
+    // Open Add menu -> Add a student
+    await act(async () => {
+      container
+        .querySelector('[data-testid="people-add-button"]')
+        ?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    await act(async () => {
+      document
+        .querySelector('[data-testid="add-student-option"]')
+        ?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+
+    const stuNameInput = container.querySelector('#people-student-name') as HTMLInputElement;
+    const stuHoursInput = container.querySelector('#people-student-hours') as HTMLInputElement;
+    expect(stuHoursInput.value).toBe('');
+
+    const setter = Object.getOwnPropertyDescriptor(
+      window.HTMLInputElement.prototype,
+      'value',
+    )?.set;
+    await act(async () => {
+      setter?.call(stuNameInput, 'Student B');
+      stuNameInput.dispatchEvent(new Event('input', { bubbles: true }));
+      stuNameInput.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+
+    // Attempting to submit without hours per week stays on Step 1 and never saves
+    await act(async () => {
+      container
+        .querySelector('form')
+        ?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    });
+    expect(container.querySelector('[data-testid="people-wizard-step1"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="people-wizard-step2"]')).toBeNull();
+    expect(spies.onSaveStudent).not.toHaveBeenCalled();
   });
 });

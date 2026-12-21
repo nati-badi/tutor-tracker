@@ -15,10 +15,10 @@ import type {
 
 export function buildSeedGrades(): Grade[] {
   return [
-    { id: gradeIdFromLegacyNumber(9), nameAm: 'ክፍል 9', nameEn: 'Grade 9', sortOrder: 1, active: true },
-    { id: gradeIdFromLegacyNumber(10), nameAm: 'ክፍል 10', nameEn: 'Grade 10', sortOrder: 2, active: true },
-    { id: gradeIdFromLegacyNumber(11), nameAm: 'ክፍል 11', nameEn: 'Grade 11', sortOrder: 3, active: true },
-    { id: gradeIdFromLegacyNumber(12), nameAm: 'ክፍል 12', nameEn: 'Grade 12', sortOrder: 4, active: true },
+    { id: gradeIdFromLegacyNumber(9), name: null, nameAm: 'ክፍል 9', nameEn: 'Grade 9', active: true },
+    { id: gradeIdFromLegacyNumber(10), name: null, nameAm: 'ክፍል 10', nameEn: 'Grade 10', active: true },
+    { id: gradeIdFromLegacyNumber(11), name: null, nameAm: 'ክፍል 11', nameEn: 'Grade 11', active: true },
+    { id: gradeIdFromLegacyNumber(12), name: null, nameAm: 'ክፍል 12', nameEn: 'Grade 12', active: true },
   ];
 }
 
@@ -34,6 +34,7 @@ export function buildSeedGradePrices(): GradePrice[] {
 export function buildSeedSubjects(): Subject[] {
   return BRD_SUBJECT_SEEDS.map((seed) => ({
     id: seed.id,
+    name: null,
     nameAm: seed.nameAm,
     nameEn: seed.nameEn,
     active: true,

@@ -41,8 +41,8 @@ describe('SettingsScreen', () => {
   let root: Root;
 
   const grades: Grade[] = [
-    { id: 'grade-10', nameAm: 'ክፍል 10', nameEn: 'Grade 10', sortOrder: 1, active: true },
-    { id: 'grade-11', nameAm: 'ክፍል 11', nameEn: 'Grade 11', sortOrder: 2, active: true },
+    { id: 'grade-10', name: null, nameAm: 'ክፍል 10', nameEn: 'Grade 10', active: true },
+    { id: 'grade-11', name: null, nameAm: 'ክፍል 11', nameEn: 'Grade 11', active: true },
   ];
 
   const gradePrices: GradePrice[] = [
@@ -88,7 +88,6 @@ describe('SettingsScreen', () => {
     const spies = {
       onAddGrade: vi.fn().mockResolvedValue(undefined),
       onRenameGrade: vi.fn().mockResolvedValue(undefined),
-      onReorderGrade: vi.fn().mockResolvedValue(undefined),
       onToggleGradeActive: vi.fn().mockResolvedValue(undefined),
       onDeleteGrade: vi.fn().mockResolvedValue(undefined),
       onSetGradePrice: vi.fn().mockResolvedValue(undefined),
@@ -334,11 +333,11 @@ describe('SettingsScreen', () => {
   it('uses sheets and Hidden (n) chips for Prices and grades and Subjects', async () => {
     const gradesWithHidden: Grade[] = [
       ...grades,
-      { id: 'grade-8', nameAm: 'ክፍል 8', nameEn: 'Grade 8', sortOrder: 3, active: false },
+      { id: 'grade-8', name: null, nameAm: 'ክፍል 8', nameEn: 'Grade 8', active: false },
     ];
     const subjectsWithHidden: Subject[] = [
       ...subjects,
-      { id: 'subj-chem', nameAm: 'ኬሚስትሪ', nameEn: 'Chemistry', active: false },
+      { id: 'subj-chem', name: null, nameAm: 'ኬሚስትሪ', nameEn: 'Chemistry', active: false },
     ];
 
     const spies = await renderSettings({
@@ -382,7 +381,7 @@ describe('SettingsScreen', () => {
     });
     expect(spies.onSetGradePrice).toHaveBeenCalledWith('grade-10', 46000);
 
-    // + Add grade opens sheet
+    // Add grade opens sheet with one Name field and optional Price
     await act(async () => {
       container
         .querySelector('[data-testid="add-grade-button"]')
@@ -391,6 +390,7 @@ describe('SettingsScreen', () => {
     const addGradeSheet = document.querySelector('[data-testid="add-grade-sheet"]')!;
     const addGradeName = addGradeSheet.querySelector('input[type="text"]') as HTMLInputElement;
     const addGradePrice = addGradeSheet.querySelector('input[type="number"]') as HTMLInputElement;
+    expect(addGradeSheet.querySelectorAll('input[type="text"]').length).toBe(1);
     await act(async () => {
       setInputValue(addGradeName, 'Grade 12');
       setInputValue(addGradePrice, '500');
@@ -401,10 +401,10 @@ describe('SettingsScreen', () => {
         ?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     });
     expect(spies.onAddGrade).toHaveBeenCalledWith({
-      nameAm: 'Grade 12',
-      nameEn: 'Grade 12',
+      name: 'Grade 12',
       initialPriceSantim: 50000,
     });
+    expect(spies.onRenameGrade).not.toHaveBeenCalled();
 
     // Back to main -> Subjects
     await act(async () => {
@@ -425,7 +425,7 @@ describe('SettingsScreen', () => {
       'Hidden (1)',
     );
 
-    // Tap Math -> edit sheet with name + More closed by default
+    // Tap Math -> edit sheet with single Name field + More closed by default
     await act(async () => {
       mathRow?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     });
@@ -435,6 +435,7 @@ describe('SettingsScreen', () => {
         .querySelector('[data-testid="edit-subject-more"]')
         ?.getAttribute('data-state'),
     ).toBe('closed');
+    expect(editSubjectSheet.querySelectorAll('input[type="text"]').length).toBe(1);
     const subjNameInput = editSubjectSheet.querySelector('input[type="text"]') as HTMLInputElement;
     await act(async () => {
       setInputValue(subjNameInput, 'Mathematics');
@@ -444,16 +445,21 @@ describe('SettingsScreen', () => {
         .querySelector('form')
         ?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     });
-    expect(spies.onRenameSubject).toHaveBeenCalledWith('subj-math', 'ማትስ', 'Mathematics');
+    expect(spies.onRenameSubject).toHaveBeenCalledWith('subj-math', 'Mathematics');
 
-    // + Add subject via sheet
+    // Add subject via sheet (single Name field, rejects duplicate active name)
     await act(async () => {
       container
         .querySelector('[data-testid="add-subject-button"]')
         ?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     });
     const addSubjSheet = document.querySelector('[data-testid="add-subject-sheet"]')!;
+    expect(addSubjSheet.querySelectorAll('input[type="text"]').length).toBe(1);
     const newSubjInput = addSubjSheet.querySelector('input[type="text"]') as HTMLInputElement;
+    await act(async () => {
+      setInputValue(newSubjInput, '  math  ');
+    });
+    expect(addSubjSheet.textContent).toContain('This name is already used.');
     await act(async () => {
       setInputValue(newSubjInput, 'Biology');
     });
@@ -462,7 +468,7 @@ describe('SettingsScreen', () => {
         .querySelector('form')
         ?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     });
-    expect(spies.onAddSubject).toHaveBeenCalledWith('Biology', 'Biology');
+    expect(spies.onAddSubject).toHaveBeenCalledWith('Biology');
   });
 
   it('shows Backup and data with big button + rows, Recently deleted grouped by day, Appearance, and Help', async () => {

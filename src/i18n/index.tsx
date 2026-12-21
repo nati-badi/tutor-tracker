@@ -1,5 +1,6 @@
 import { createContext, useContext, type ReactNode } from 'react';
 import type { Language } from '../db/types';
+import { getItemDisplayName } from '../logic/settingsRules';
 import { am } from './am';
 import { en } from './en';
 
@@ -26,15 +27,10 @@ export function translate(
 }
 
 export function getLocalizedName(
-  item: { nameAm: string; nameEn?: string },
+  item: { name?: string | null; nameAm?: string; nameEn?: string },
   lang: Language,
 ): string {
-  const amName = item.nameAm.trim();
-  const enName = item.nameEn?.trim() ?? '';
-  if (lang === 'en') {
-    return enName || amName;
-  }
-  return amName || enName;
+  return getItemDisplayName(item, lang);
 }
 
 interface I18nContextValue {

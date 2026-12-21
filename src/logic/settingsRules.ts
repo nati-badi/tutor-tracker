@@ -1,4 +1,4 @@
-import type { Grade } from '../db/types';
+import type { Grade, Language, Subject } from '../db/types';
 import {
   getGradeOnDate,
   type MoneyGradePrice,
@@ -182,33 +182,120 @@ export function buildStudentGradeChange(params: {
   };
 }
 
-export function sortGrades(grades: readonly Grade[]): Grade[] {
-  return [...grades].sort(
-    (a, b) =>
-      a.sortOrder - b.sortOrder ||
-      a.nameAm.localeCompare(b.nameAm) ||
-      a.id.localeCompare(b.id),
-  );
+export interface NamedItem {
+  id: string;
+  name?: string | null;
+  nameAm?: string;
+  nameEn?: string;
+  active: boolean;
 }
 
-export function reorderGrades(
+/**
+ * Resolves the display name of a Grade or Subject.
+ * - Uses `name` if it is set (non-empty).
+ * - Otherwise uses `nameAm` or `nameEn` according to `lang`, falling back to the other.
+ */
+export function getItemDisplayName(
+  item: { name?: string | null; nameAm?: string; nameEn?: string },
+  lang: Language,
+): string {
+  const customName = item.name?.trim() ?? '';
+  if (customName) {
+    return customName;
+  }
+  const amName = item.nameAm?.trim() ?? '';
+  const enName = item.nameEn?.trim() ?? '';
+  if (lang === 'en') {
+    return enName || amName;
+  }
+  return amName || enName;
+}
+
+export function normalizeItemName(value: string): string {
+  return value.trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
+export function validateItemName(params: {
+  value: string;
+  existingItems: readonly NamedItem[];
+  lang: Language;
+  excludeId?: string;
+}): 'empty' | 'duplicate' | null {
+  const normalized = normalizeItemName(params.value);
+  if (!normalized) {
+    return 'empty';
+  }
+  for (const item of params.existingItems) {
+    if (!item.active) continue;
+    if (params.excludeId && item.id === params.excludeId) continue;
+
+    const custom = item.name?.trim() ?? '';
+    const activeNames = custom
+      ? [custom]
+      : [item.nameAm?.trim() ?? '', item.nameEn?.trim() ?? ''].filter(Boolean);
+
+    if (activeNames.some((n) => normalizeItemName(n) === normalized)) {
+      return 'duplicate';
+    }
+  }
+  return null;
+}
+
+function parseLeadingNumber(name: string): number | null {
+  const match = name.match(/\d+/);
+  return match ? Number(match[0]) : null;
+}
+
+/**
+ * Sorts grades automatically:
+ * 1. Names with no number come first, in alphabetical order (e.g. KG).
+ * 2. Remaining grades sort by the first number in the name, small to large
+ *    using numeric comparison (e.g. Grade 8, Grade 9, Grade 10, Grade 11, Grade 12).
+ * Hidden grades follow the exact same sorting.
+ */
+export function sortGrades(
   grades: readonly Grade[],
-  gradeId: string,
-  direction: 'up' | 'down',
+  lang: Language = 'en',
 ): Grade[] {
-  const sorted = sortGrades(grades);
-  const index = sorted.findIndex((g) => g.id === gradeId);
-  if (index < 0) {
-    return sorted;
-  }
-  const targetIndex = direction === 'up' ? index - 1 : index + 1;
-  if (targetIndex < 0 || targetIndex >= sorted.length) {
-    return sorted;
-  }
-  const next = [...sorted];
-  const [moved] = next.splice(index, 1);
-  next.splice(targetIndex, 0, moved);
-  return next.map((g, idx) => ({ ...g, sortOrder: idx + 1 }));
+  const locale = lang === 'am' ? 'am' : 'en';
+  return [...grades].sort((a, b) => {
+    const nameA = getItemDisplayName(a, lang);
+    const nameB = getItemDisplayName(b, lang);
+    const numA = parseLeadingNumber(nameA);
+    const numB = parseLeadingNumber(nameB);
+
+    if (numA === null && numB !== null) return -1;
+    if (numA !== null && numB === null) return 1;
+    if (numA !== null && numB !== null && numA !== numB) {
+      return numA - numB;
+    }
+
+    return (
+      nameA.localeCompare(nameB, locale, { sensitivity: 'base' }) ||
+      nameA.localeCompare(nameB, locale) ||
+      a.id.localeCompare(b.id)
+    );
+  });
+}
+
+/**
+ * Sorts subjects automatically in alphabetical order of the shown name in `lang`.
+ * Hidden subjects follow the exact same sorting.
+ */
+export function sortSubjects(
+  subjects: readonly Subject[],
+  lang: Language = 'en',
+): Subject[] {
+  const locale = lang === 'am' ? 'am' : 'en';
+  return [...subjects].sort((a, b) => {
+    const nameA = getItemDisplayName(a, lang);
+    const nameB = getItemDisplayName(b, lang);
+    return (
+      nameA.localeCompare(nameB, locale, { sensitivity: 'base' }) ||
+      nameA.localeCompare(nameB, locale) ||
+      a.id.localeCompare(b.id)
+    );
+  });
 }
 
 export function getCurrentGradePrice(

@@ -2,9 +2,12 @@ import { describe, expect, it } from 'vitest';
 import {
   deriveHoursPerWeekFromExpected,
   gradeIdFromLegacyNumber,
+  migrateGradeToV5,
   migrateLegacySettingsToV4,
   migrateLegacyStudentToV4,
   migrateLegacySubject,
+  migrateSettingsToV5,
+  migrateSubjectToV5,
   migrateV1DataToV2,
 } from './migration';
 import { resolveSessionPrice } from './money';
@@ -26,10 +29,10 @@ describe('v1 to v2 migration', () => {
     });
 
     expect(result.grades).toEqual([
-      { id: 'grade-9', nameAm: 'ክፍል 9', nameEn: 'Grade 9', sortOrder: 1, active: true },
-      { id: 'grade-10', nameAm: 'ክፍል 10', nameEn: 'Grade 10', sortOrder: 2, active: true },
-      { id: 'grade-11', nameAm: 'ክፍል 11', nameEn: 'Grade 11', sortOrder: 3, active: true },
-      { id: 'grade-12', nameAm: 'ክፍል 12', nameEn: 'Grade 12', sortOrder: 4, active: true },
+      { id: 'grade-9', name: null, nameAm: 'ክፍል 9', nameEn: 'Grade 9', active: true },
+      { id: 'grade-10', name: null, nameAm: 'ክፍል 10', nameEn: 'Grade 10', active: true },
+      { id: 'grade-11', name: null, nameAm: 'ክፍል 11', nameEn: 'Grade 11', active: true },
+      { id: 'grade-12', name: null, nameAm: 'ክፍል 12', nameEn: 'Grade 12', active: true },
     ]);
 
     expect(result.studentGrades).toEqual([
@@ -59,6 +62,7 @@ describe('v1 to v2 migration', () => {
       migrateLegacySubject({ id: 's1', name: 'Math', active: true }),
     ).toEqual({
       id: 's1',
+      name: null,
       nameAm: 'ማትስ',
       nameEn: 'Math',
       active: true,
@@ -68,6 +72,7 @@ describe('v1 to v2 migration', () => {
       migrateLegacySubject({ id: 's2', name: 'Chemistry', active: false }),
     ).toEqual({
       id: 's2',
+      name: null,
       nameAm: 'ኬሚስትሪ',
       nameEn: 'Chemistry',
       active: false,
@@ -77,6 +82,7 @@ describe('v1 to v2 migration', () => {
       migrateLegacySubject({ id: 's3', name: 'Economics', active: true }),
     ).toEqual({
       id: 's3',
+      name: null,
       nameAm: 'ኢኮኖሚክስ',
       nameEn: 'Economics',
       active: true,
@@ -88,6 +94,7 @@ describe('v1 to v2 migration', () => {
       migrateLegacySubject({ id: 's4', name: 'ፊዚክስ', active: true }),
     ).toEqual({
       id: 's4',
+      name: null,
       nameAm: 'ፊዚክስ',
       nameEn: 'Physics',
       active: true,
@@ -97,8 +104,7 @@ describe('v1 to v2 migration', () => {
       migrateLegacySubject({ id: 's5', name: 'History', active: true }),
     ).toEqual({
       id: 's5',
-      nameAm: 'History',
-      nameEn: 'History',
+      name: 'History',
       active: true,
     });
   });
@@ -143,7 +149,7 @@ describe('v3 to v4 hoursPerWeek migration', () => {
     expect('expectedHours' in migrated).toBe(false);
   });
 
-  it('migrates legacy settings to defaultHoursPerWeek and removes old default fields', () => {
+  it('strips defaultHoursPerWeek and legacy default fields from settings', () => {
     const migrated = migrateLegacySettingsToV4({
       id: 'default',
       failedPinAttempts: 0,
@@ -154,12 +160,59 @@ describe('v3 to v4 hoursPerWeek migration', () => {
       defaultCycleHours: 14,
       defaultMonthDays: 30,
       defaultExpectedHours: 14,
+      defaultHoursPerWeek: 3.5,
       defaultDueRule: 'all',
     });
 
-    expect(migrated.defaultHoursPerWeek).toBe(3.5);
+    expect('defaultHoursPerWeek' in migrated).toBe(false);
     expect('defaultCycleHours' in migrated).toBe(false);
     expect('defaultMonthDays' in migrated).toBe(false);
     expect('defaultExpectedHours' in migrated).toBe(false);
+    expect(migrated.backupEveryDays).toBe(7);
+  });
+
+  it('migrates v4 grades, subjects, and settings to v5 keeping all data', () => {
+    const grade = migrateGradeToV5({
+      id: 'grade-10',
+      nameAm: 'ክፍል 10',
+      nameEn: 'Grade 10',
+      sortOrder: 2,
+      active: true,
+    });
+    expect(grade).toEqual({
+      id: 'grade-10',
+      name: null,
+      nameAm: 'ክፍል 10',
+      nameEn: 'Grade 10',
+      active: true,
+    });
+    expect('sortOrder' in grade).toBe(false);
+
+    const subject = migrateSubjectToV5({
+      id: 'subj-math',
+      nameAm: 'ማትስ',
+      nameEn: 'Math',
+      active: true,
+    });
+    expect(subject).toEqual({
+      id: 'subj-math',
+      name: null,
+      nameAm: 'ማትስ',
+      nameEn: 'Math',
+      active: true,
+    });
+
+    const settings = migrateSettingsToV5({
+      id: 'default',
+      failedPinAttempts: 0,
+      lockAfterMinutes: 5,
+      theme: 'dark',
+      language: 'en',
+      backupEveryDays: 7,
+      defaultHoursPerWeek: 3,
+      defaultDueRule: 'all',
+    });
+    expect('defaultHoursPerWeek' in settings).toBe(false);
+    expect(settings.theme).toBe('dark');
   });
 });

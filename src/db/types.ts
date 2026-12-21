@@ -34,9 +34,9 @@ export interface Student {
 
 export interface Grade {
   id: string;
-  nameAm: string;
+  name?: string | null;
+  nameAm?: string;
   nameEn?: string;
-  sortOrder: number;
   active: boolean;
 }
 
@@ -57,7 +57,8 @@ export interface GradePrice {
 
 export interface Subject {
   id: string;
-  nameAm: string;
+  name?: string | null;
+  nameAm?: string;
   nameEn?: string;
   active: boolean;
 }
@@ -103,7 +104,6 @@ export interface Settings {
   language: Language;
   backupEveryDays: number;
   backupReminderDismissedUntil?: string;
-  defaultHoursPerWeek: number;
   defaultDueRule: DueRule;
   paymentNote?: string;
   teacherName?: string;

@@ -12,8 +12,10 @@ import type {
 } from '../db/types';
 import { addDays, gregorianToUnixDays } from './dates';
 import {
-  migrateLegacySettingsToV4,
+  migrateGradeToV5,
   migrateLegacyStudentToV4,
+  migrateSettingsToV5,
+  migrateSubjectToV5,
   migrateV1DataToV2,
   type LegacyV1GradePrice,
   type LegacyV1StudentGrade,
@@ -22,14 +24,13 @@ import {
 import { isExpiredDeleted } from './softDelete';
 
 export const BACKUP_APP_ID = 'tutor-tracker';
-export const BACKUP_SCHEMA_VERSION = 3;
+export const BACKUP_SCHEMA_VERSION = 4;
 
 export type BackupSettings = Pick<
   Settings,
   | 'theme'
   | 'language'
   | 'backupEveryDays'
-  | 'defaultHoursPerWeek'
   | 'defaultDueRule'
   | 'paymentNote'
   | 'teacherName'
@@ -111,7 +112,6 @@ export function createBackupPayload(
         language: input.settings.language ?? 'am',
         lockAfterMinutes: input.settings.lockAfterMinutes,
         backupEveryDays: input.settings.backupEveryDays,
-        defaultHoursPerWeek: input.settings.defaultHoursPerWeek,
         defaultDueRule: input.settings.defaultDueRule,
         paymentNote: input.settings.paymentNote,
         teacherName: input.settings.teacherName,
@@ -130,6 +130,15 @@ function isNonEmptyString(v: unknown): v is string {
 
 function isOptionalString(v: unknown): boolean {
   return v === undefined || typeof v === 'string';
+}
+
+function isNullableOptionalString(v: unknown): boolean {
+  return v === undefined || v === null || typeof v === 'string';
+}
+
+function hasAnyDisplayName(v: Record<string, unknown>): boolean {
+  const candidates = [v.name, v.nameAm, v.nameEn];
+  return candidates.some((c) => typeof c === 'string' && c.trim().length > 0);
 }
 
 function isNumber(v: unknown): v is number {
@@ -241,13 +250,12 @@ function migrateBackupSettings(rawSettings: unknown): BackupSettings | undefined
   if (!isObject(rawSettings)) {
     return undefined;
   }
-  const migrated = migrateLegacySettingsToV4(rawSettings);
+  const migrated = migrateSettingsToV5(rawSettings);
   return {
     theme: migrated.theme,
     language: migrated.language,
     lockAfterMinutes: migrated.lockAfterMinutes,
     backupEveryDays: migrated.backupEveryDays,
-    defaultHoursPerWeek: migrated.defaultHoursPerWeek,
     defaultDueRule: migrated.defaultDueRule,
     paymentNote: migrated.paymentNote,
     teacherName: migrated.teacherName,
@@ -275,7 +283,12 @@ export function parseAndValidateBackup(
   }
 
   const version = parsed.schemaVersion;
-  if (version !== 1 && version !== 2 && version !== BACKUP_SCHEMA_VERSION) {
+  if (
+    version !== 1 &&
+    version !== 2 &&
+    version !== 3 &&
+    version !== BACKUP_SCHEMA_VERSION
+  ) {
     return {
       ok: false,
       error: `Unsupported backup version: ${String(version)}`,
@@ -390,7 +403,7 @@ export function parseAndValidateBackup(
     };
   }
 
-  // schemaVersion === 2 or 3
+  // schemaVersion === 2, 3, or 4
   if (!Array.isArray(d.grades)) {
     return { ok: false, error: 'Missing or invalid "grades" list' };
   }
@@ -399,9 +412,10 @@ export function parseAndValidateBackup(
     if (
       !isObject(g) ||
       !isNonEmptyString(g.id) ||
-      !isNonEmptyString(g.nameAm) ||
+      !isNullableOptionalString(g.name) ||
+      !isOptionalString(g.nameAm) ||
       !isOptionalString(g.nameEn) ||
-      !isNumber(g.sortOrder) ||
+      !hasAnyDisplayName(g) ||
       !isBoolean(g.active)
     ) {
       return { ok: false, error: 'Invalid grade record in backup' };
@@ -436,49 +450,46 @@ export function parseAndValidateBackup(
     if (
       !isObject(sub) ||
       !isNonEmptyString(sub.id) ||
-      !isNonEmptyString(sub.nameAm) ||
+      !isNullableOptionalString(sub.name) ||
+      !isOptionalString(sub.nameAm) ||
       !isOptionalString(sub.nameEn) ||
+      !hasAnyDisplayName(sub) ||
       !isBoolean(sub.active)
     ) {
       return { ok: false, error: 'Invalid subject record in backup' };
     }
   }
 
-  if (version === 2) {
-    const migratedStudents = (d.students as Record<string, unknown>[]).map(
-      migrateLegacyStudentToV4,
-    );
-    const payload: BackupPayload = {
-      appId: BACKUP_APP_ID,
-      schemaVersion: BACKUP_SCHEMA_VERSION,
-      exportedAt: parsed.exportedAt,
-      data: {
-        families: d.families as Family[],
-        students: migratedStudents,
-        grades: d.grades as Grade[],
-        studentGrades: d.studentGrades as StudentGrade[],
-        gradePrices: d.gradePrices as GradePrice[],
-        subjects: d.subjects as Subject[],
-        sessions: d.sessions as Session[],
-        payments: d.payments as Payment[],
-        monthResults: d.monthResults as MonthResult[],
-        settings: migrateBackupSettings(d.settings),
-      },
-    };
-    return {
-      ok: true,
-      payload,
-      summary: {
-        families: payload.data.families.length,
-        students: payload.data.students.length,
-        sessions: payload.data.sessions.length,
-        payments: payload.data.payments.length,
-        exportedAt: payload.exportedAt,
-      },
-    };
-  }
+  const normalizedStudents =
+    version === 2
+      ? (d.students as Record<string, unknown>[]).map(migrateLegacyStudentToV4)
+      : (d.students as Student[]);
 
-  const payload = parsed as unknown as BackupPayload;
+  const normalizedGrades = (d.grades as Record<string, unknown>[]).map(
+    migrateGradeToV5,
+  );
+  const normalizedSubjects = (d.subjects as Record<string, unknown>[]).map(
+    migrateSubjectToV5,
+  );
+
+  const payload: BackupPayload = {
+    appId: BACKUP_APP_ID,
+    schemaVersion: BACKUP_SCHEMA_VERSION,
+    exportedAt: parsed.exportedAt,
+    data: {
+      families: d.families as Family[],
+      students: normalizedStudents,
+      grades: normalizedGrades,
+      studentGrades: d.studentGrades as StudentGrade[],
+      gradePrices: d.gradePrices as GradePrice[],
+      subjects: normalizedSubjects,
+      sessions: d.sessions as Session[],
+      payments: d.payments as Payment[],
+      monthResults: d.monthResults as MonthResult[],
+      settings: migrateBackupSettings(d.settings),
+    },
+  };
+
   return {
     ok: true,
     payload,

@@ -30,6 +30,7 @@ import {
   formatBirr,
   resolveSessionPrice,
 } from '../logic/money';
+import { sortSubjects } from '../logic/settingsRules';
 
 export interface LogSessionScreenProps {
   students: Student[];
@@ -71,8 +72,9 @@ export function LogSessionScreen({
   const selectableStudents = students.filter(
     (s) => s.active || s.id === initialSession?.studentId,
   );
-  const selectableSubjects = subjects.filter(
-    (s) => s.active || s.id === initialSession?.subjectId,
+  const selectableSubjects = sortSubjects(
+    subjects.filter((s) => s.active || s.id === initialSession?.subjectId),
+    lang,
   );
 
   const today = getTodayGregorian();

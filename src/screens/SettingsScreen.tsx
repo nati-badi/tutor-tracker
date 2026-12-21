@@ -1,8 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  ArrowDown,
   ArrowLeft,
-  ArrowUp,
   BookOpen,
   Clock,
   Compass,
@@ -63,7 +61,6 @@ import {
 } from '../logic/dates';
 import {
   validateBackupDaysInput,
-  validateHoursPerWeekInput,
   validatePositiveBirr,
 } from '../logic/formValidation';
 import { birrToSantim, formatBirr, santimToBirr } from '../logic/money';
@@ -81,17 +78,14 @@ import {
   canDeleteGrade,
   getCurrentGradePrice,
   sortGrades,
+  sortSubjects,
+  validateItemName,
 } from '../logic/settingsRules';
 import {
   getRecentlyDeletedEntries,
   type RecentlyDeletedEntry,
 } from '../logic/softDelete';
 import type { StorageProtectionStatus } from '../logic/storage';
-import {
-  DEFAULT_HOURS_PER_WEEK,
-  getExpectedHoursForMonth,
-  normalizeHoursPerWeek,
-} from '../logic/teachingMonth';
 
 export type SettingsSubScreen =
   | 'main'
@@ -117,25 +111,15 @@ export interface SettingsScreenProps {
   storageStatus: StorageProtectionStatus;
   seeding: boolean;
   onAddGrade: (input: {
-    nameAm: string;
-    nameEn?: string;
+    name: string;
     initialPriceSantim?: number;
   }) => Promise<void>;
-  onRenameGrade: (
-    gradeId: string,
-    nameAm: string,
-    nameEn?: string,
-  ) => Promise<void>;
-  onReorderGrade: (gradeId: string, direction: 'up' | 'down') => Promise<void>;
+  onRenameGrade: (gradeId: string, name: string) => Promise<void>;
   onToggleGradeActive: (gradeId: string, active: boolean) => Promise<void>;
   onDeleteGrade: (gradeId: string) => Promise<void>;
   onSetGradePrice: (gradeId: string, pricePerHourSantim: number) => Promise<void>;
-  onAddSubject: (nameAm: string, nameEn?: string) => Promise<void>;
-  onRenameSubject: (
-    subjectId: string,
-    nameAm: string,
-    nameEn?: string,
-  ) => Promise<void>;
+  onAddSubject: (name: string) => Promise<void>;
+  onRenameSubject: (subjectId: string, name: string) => Promise<void>;
   onToggleSubjectActive: (subjectId: string, active: boolean) => Promise<void>;
   onUpdateSettings: (patch: Partial<Settings>) => Promise<void>;
   onLoadDemoData?: () => Promise<void>;
@@ -195,7 +179,6 @@ export function SettingsScreen({
   seeding,
   onAddGrade,
   onRenameGrade,
-  onReorderGrade,
   onToggleGradeActive,
   onDeleteGrade,
   onSetGradePrice,
@@ -229,33 +212,27 @@ export function SettingsScreen({
   // Prices & grades state
   const [showHiddenGrades, setShowHiddenGrades] = useState(false);
   const [addGradeOpen, setAddGradeOpen] = useState(false);
-  const [newGradePrimary, setNewGradePrimary] = useState('');
-  const [newGradeOther, setNewGradeOther] = useState('');
+  const [newGradeName, setNewGradeName] = useState('');
+  const [newGradeNameTouched, setNewGradeNameTouched] = useState(false);
   const [newGradePriceBirr, setNewGradePriceBirr] = useState('');
 
   const [editingGradeId, setEditingGradeId] = useState<string | null>(null);
   const [editPriceBirr, setEditPriceBirr] = useState('');
-  const [editGradePrimary, setEditGradePrimary] = useState('');
-  const [editGradeOther, setEditGradeOther] = useState('');
+  const [editGradeName, setEditGradeName] = useState('');
+  const [editGradeNameTouched, setEditGradeNameTouched] = useState(false);
   const [confirmDeleteGrade, setConfirmDeleteGrade] = useState(false);
 
   // Subjects state
   const [showHiddenSubjects, setShowHiddenSubjects] = useState(false);
   const [addSubjectOpen, setAddSubjectOpen] = useState(false);
-  const [newSubjectPrimary, setNewSubjectPrimary] = useState('');
-  const [newSubjectOther, setNewSubjectOther] = useState('');
+  const [newSubjectName, setNewSubjectName] = useState('');
+  const [newSubjectNameTouched, setNewSubjectNameTouched] = useState(false);
 
   const [editingSubjectId, setEditingSubjectId] = useState<string | null>(null);
-  const [editSubjectPrimary, setEditSubjectPrimary] = useState('');
-  const [editSubjectOther, setEditSubjectOther] = useState('');
+  const [editSubjectName, setEditSubjectName] = useState('');
+  const [editSubjectNameTouched, setEditSubjectNameTouched] = useState(false);
 
-  // Defaults & backup days forms
-  const [defaultHoursPerWeek, setDefaultHoursPerWeek] = useState(
-    String(settings.defaultHoursPerWeek ?? DEFAULT_HOURS_PER_WEEK),
-  );
-  const [defaultHoursSaved, setDefaultHoursSaved] = useState(false);
-  const [savingDefaultHours, setSavingDefaultHours] = useState(false);
-  const savingDefaultHoursRef = useRef(false);
+  // Backup days form
   const [backupEveryDays, setBackupEveryDays] = useState(
     String(settings.backupEveryDays),
   );
@@ -278,15 +255,11 @@ export function SettingsScreen({
 
   // Keep form inputs in sync when settings update via liveQuery (e.g. after restore)
   useEffect(() => {
-    setDefaultHoursPerWeek(
-      String(settings.defaultHoursPerWeek ?? DEFAULT_HOURS_PER_WEEK),
-    );
     setBackupEveryDays(String(settings.backupEveryDays));
     setPaymentNote(settings.paymentNote ?? '');
     setProfileName(settings.teacherName ?? '');
     setProfileLanguage(settings.language ?? 'am');
   }, [
-    settings.defaultHoursPerWeek,
     settings.backupEveryDays,
     settings.paymentNote,
     settings.teacherName,
@@ -465,9 +438,22 @@ export function SettingsScreen({
     }
   }
 
+  function formatNameValidationError(
+    code: 'empty' | 'duplicate' | null,
+    showEmpty: boolean,
+  ): string | null {
+    if (code === 'duplicate') {
+      return t('validation.duplicateName');
+    }
+    if (code === 'empty' && showEmpty) {
+      return t('validation.enterName');
+    }
+    return null;
+  }
+
   function openAddGradeSheet() {
-    setNewGradePrimary('');
-    setNewGradeOther('');
+    setNewGradeName('');
+    setNewGradeNameTouched(false);
     setNewGradePriceBirr('');
     setSheetError(null);
     setAddGradeOpen(true);
@@ -475,9 +461,13 @@ export function SettingsScreen({
 
   async function handleAddGradeSave() {
     setSheetError(null);
-    const primary = newGradePrimary.trim();
-    const other = newGradeOther.trim();
-    if (!primary) return;
+    setNewGradeNameTouched(true);
+    const nameError = validateItemName({
+      value: newGradeName,
+      existingItems: grades,
+      lang,
+    });
+    if (nameError !== null) return;
     if (
       newGradePriceBirr.trim() !== '' &&
       validatePositiveBirr(newGradePriceBirr, false) !== null
@@ -485,8 +475,6 @@ export function SettingsScreen({
       return;
     }
 
-    const nameAm = lang === 'en' ? other || primary : primary;
-    const nameEn = lang === 'en' ? primary : other || undefined;
     const priceBirr = newGradePriceBirr.trim()
       ? Number(newGradePriceBirr)
       : NaN;
@@ -496,7 +484,7 @@ export function SettingsScreen({
         : undefined;
 
     try {
-      await onAddGrade({ nameAm, nameEn, initialPriceSantim });
+      await onAddGrade({ name: newGradeName.trim(), initialPriceSantim });
       setAddGradeOpen(false);
       setGradesStatus(t('toast.gradeSaved'));
     } catch (err) {
@@ -510,19 +498,27 @@ export function SettingsScreen({
     setEditPriceBirr(
       currentPrice ? String(santimToBirr(currentPrice.pricePerHour)) : '',
     );
-    setEditGradePrimary(
-      lang === 'en' ? grade.nameEn?.trim() || grade.nameAm : grade.nameAm,
-    );
-    setEditGradeOther(lang === 'en' ? grade.nameAm : grade.nameEn ?? '');
+    setEditGradeName(getLocalizedName(grade, lang));
+    setEditGradeNameTouched(false);
     setConfirmDeleteGrade(false);
     setSheetError(null);
   }
 
   async function handleEditGradeSave() {
     setSheetError(null);
+    setEditGradeNameTouched(true);
     if (!editingGradeId) return;
     const grade = grades.find((g) => g.id === editingGradeId);
     if (!grade) return;
+
+    const nameError = validateItemName({
+      value: editGradeName,
+      existingItems: grades,
+      lang,
+      excludeId: grade.id,
+    });
+    if (nameError !== null) return;
+
     if (
       editPriceBirr.trim() !== '' &&
       validatePositiveBirr(editPriceBirr, false) !== null
@@ -540,14 +536,10 @@ export function SettingsScreen({
         }
       }
 
-      const primary = editGradePrimary.trim();
-      const other = editGradeOther.trim();
-      if (primary) {
-        const nextAm = lang === 'en' ? other || primary : primary;
-        const nextEn = lang === 'en' ? primary : other || undefined;
-        if (nextAm !== grade.nameAm || (nextEn ?? '') !== (grade.nameEn ?? '')) {
-          await onRenameGrade(grade.id, nextAm, nextEn);
-        }
+      const trimmedName = editGradeName.trim();
+      const shownName = getLocalizedName(grade, lang);
+      if (trimmedName !== shownName) {
+        await onRenameGrade(grade.id, trimmedName);
       }
 
       setEditingGradeId(null);
@@ -558,22 +550,24 @@ export function SettingsScreen({
   }
 
   function openAddSubjectSheet() {
-    setNewSubjectPrimary('');
-    setNewSubjectOther('');
+    setNewSubjectName('');
+    setNewSubjectNameTouched(false);
     setSheetError(null);
     setAddSubjectOpen(true);
   }
 
   async function handleAddSubjectSave() {
     setSheetError(null);
-    const primary = newSubjectPrimary.trim();
-    const other = newSubjectOther.trim();
-    if (!primary) return;
+    setNewSubjectNameTouched(true);
+    const nameError = validateItemName({
+      value: newSubjectName,
+      existingItems: subjects,
+      lang,
+    });
+    if (nameError !== null) return;
 
-    const nameAm = lang === 'en' ? other || primary : primary;
-    const nameEn = lang === 'en' ? primary : other || undefined;
     try {
-      await onAddSubject(nameAm, nameEn);
+      await onAddSubject(newSubjectName.trim());
       setAddSubjectOpen(false);
       setSubjectsStatus(t('toast.subjectSaved'));
     } catch (err) {
@@ -583,55 +577,36 @@ export function SettingsScreen({
 
   function openEditSubjectSheet(subject: Subject) {
     setEditingSubjectId(subject.id);
-    setEditSubjectPrimary(
-      lang === 'en'
-        ? subject.nameEn?.trim() || subject.nameAm
-        : subject.nameAm,
-    );
-    setEditSubjectOther(lang === 'en' ? subject.nameAm : subject.nameEn ?? '');
+    setEditSubjectName(getLocalizedName(subject, lang));
+    setEditSubjectNameTouched(false);
     setSheetError(null);
   }
 
   async function handleEditSubjectSave() {
     setSheetError(null);
+    setEditSubjectNameTouched(true);
     if (!editingSubjectId) return;
-    const primary = editSubjectPrimary.trim();
-    const other = editSubjectOther.trim();
-    if (!primary) return;
+    const subject = subjects.find((s) => s.id === editingSubjectId);
+    if (!subject) return;
 
-    const nameAm = lang === 'en' ? other || primary : primary;
-    const nameEn = lang === 'en' ? primary : other || undefined;
+    const nameError = validateItemName({
+      value: editSubjectName,
+      existingItems: subjects,
+      lang,
+      excludeId: editingSubjectId,
+    });
+    if (nameError !== null) return;
+
     try {
-      await onRenameSubject(editingSubjectId, nameAm, nameEn);
+      const trimmedName = editSubjectName.trim();
+      const shownName = getLocalizedName(subject, lang);
+      if (trimmedName !== shownName) {
+        await onRenameSubject(editingSubjectId, trimmedName);
+      }
       setEditingSubjectId(null);
       setSubjectsStatus(t('toast.subjectSaved'));
     } catch (err) {
       setSheetError(getSaveErrorMessage(err, t));
-    }
-  }
-
-  async function handleSaveDefaultHours(e: React.FormEvent) {
-    e.preventDefault();
-    if (savingDefaultHoursRef.current) return;
-    if (validateHoursPerWeekInput(defaultHoursPerWeek) !== null) return;
-    savingDefaultHoursRef.current = true;
-    setSavingDefaultHours(true);
-    setFormError(null);
-    try {
-      await onUpdateSettings({
-        defaultHoursPerWeek: normalizeHoursPerWeek(
-          Number(defaultHoursPerWeek),
-          DEFAULT_HOURS_PER_WEEK,
-        ),
-        defaultDueRule: 'all',
-      });
-      setDefaultHoursSaved(true);
-      window.setTimeout(() => setDefaultHoursSaved(false), 2500);
-    } catch (err) {
-      setFormError(getSaveErrorMessage(err, t));
-    } finally {
-      savingDefaultHoursRef.current = false;
-      setSavingDefaultHours(false);
     }
   }
 
@@ -697,16 +672,17 @@ export function SettingsScreen({
     }
   }
 
-  const orderedGrades = sortGrades(grades);
+  const orderedGrades = sortGrades(grades, lang);
+  const orderedSubjects = sortSubjects(subjects, lang);
   const hiddenGradesCount = orderedGrades.filter((g) => !g.active).length;
-  const hiddenSubjectsCount = subjects.filter((s) => !s.active).length;
+  const hiddenSubjectsCount = orderedSubjects.filter((s) => !s.active).length;
   const effectiveShowHiddenGrades = showHiddenGrades && hiddenGradesCount > 0;
   const effectiveShowHiddenSubjects =
     showHiddenSubjects && hiddenSubjectsCount > 0;
   const visibleGrades = orderedGrades.filter(
     (g) => effectiveShowHiddenGrades || g.active,
   );
-  const visibleSubjects = subjects.filter(
+  const visibleSubjects = orderedSubjects.filter(
     (s) => effectiveShowHiddenSubjects || s.active,
   );
   const recentlyDeleted = getRecentlyDeletedEntries(sessions, payments);
@@ -763,9 +739,6 @@ export function SettingsScreen({
   const editingGrade = editingGradeId
     ? grades.find((g) => g.id === editingGradeId) ?? null
     : null;
-  const editingGradeIndex = editingGrade
-    ? orderedGrades.findIndex((g) => g.id === editingGrade.id)
-    : -1;
   const editingGradeDeletable = editingGrade
     ? canDeleteGrade(editingGrade.id, studentGrades, sessions, gradePrices)
     : false;
@@ -1142,12 +1115,8 @@ export function SettingsScreen({
       );
     }
 
-    // 3. Prices and grades — one row per grade + "+ Add grade", sheet on tap
+    // 3. Prices and grades — one row per grade + Add grade, sheet on tap
     if (subScreen === 'prices_and_grades') {
-      const defaultHoursErr =
-        validateHoursPerWeekInput(defaultHoursPerWeek) !== null
-          ? t('validation.invalidHours')
-          : null;
       const editPriceErr =
         editPriceBirr.trim() !== '' &&
         validatePositiveBirr(editPriceBirr, false) !== null
@@ -1158,6 +1127,27 @@ export function SettingsScreen({
         validatePositiveBirr(newGradePriceBirr, false) !== null
           ? t('validation.invalidPrice')
           : null;
+      const newGradeNameCode = validateItemName({
+        value: newGradeName,
+        existingItems: grades,
+        lang,
+      });
+      const newGradeNameErr = formatNameValidationError(
+        newGradeNameCode,
+        newGradeNameTouched,
+      );
+      const editGradeNameCode = editingGrade
+        ? validateItemName({
+            value: editGradeName,
+            existingItems: grades,
+            lang,
+            excludeId: editingGrade.id,
+          })
+        : null;
+      const editGradeNameErr = formatNameValidationError(
+        editGradeNameCode,
+        editGradeNameTouched,
+      );
 
       return (
         <div className="space-y-5 pb-12">
@@ -1248,61 +1238,7 @@ export function SettingsScreen({
             )}
           </div>
 
-          <MoreExpander title={t('settings.moreOptions')}>
-            <form onSubmit={handleSaveDefaultHours} className="space-y-3.5 pt-2" noValidate>
-              <div className="space-y-1.5">
-                <FieldLabel htmlFor="settings-default-hours" required className="text-sm">
-                  {t('people.hoursPerWeek')}
-                </FieldLabel>
-                <Input
-                  id="settings-default-hours"
-                  type="number"
-                  inputMode="decimal"
-                  min="0.5"
-                  step="0.5"
-                  value={defaultHoursPerWeek}
-                  onChange={(e) => setDefaultHoursPerWeek(e.target.value)}
-                  aria-invalid={Boolean(defaultHoursErr)}
-                  className="px-3 text-sm"
-                />
-                <FieldHint>{t('hint.hoursExample')}</FieldHint>
-                <FieldError message={defaultHoursErr} />
-                {(() => {
-                  const parsed = Number(defaultHoursPerWeek);
-                  const effectivePerWeek =
-                    Number.isFinite(parsed) && parsed > 0
-                      ? parsed
-                      : DEFAULT_HOURS_PER_WEEK;
-                  const monthlyHours =
-                    Math.round(
-                      getExpectedHoursForMonth(effectivePerWeek) * 10,
-                    ) / 10;
-                  return (
-                    <p className="text-xs text-muted-foreground">
-                      {t('people.hoursPerWeekLive', { hours: monthlyHours })}
-                    </p>
-                  );
-                })()}
-              </div>
-
-              <SaveErrorBanner message={formError} />
-
-              <Button
-                type="submit"
-                variant="accent"
-                disabled={savingDefaultHours || Boolean(defaultHoursErr)}
-                className="w-full"
-              >
-                {savingDefaultHours
-                  ? t('common.saving')
-                  : defaultHoursSaved
-                    ? t('common.saved')
-                    : t('settings.saveDefaults')}
-              </Button>
-            </form>
-          </MoreExpander>
-
-          {/* Edit grade sheet: one price field, Rename and Hide under More */}
+          {/* Edit grade sheet: one price field, Name and Hide under More */}
           <BottomSheet
             open={editingGrade != null}
             onOpenChange={(open) => {
@@ -1310,7 +1246,7 @@ export function SettingsScreen({
             }}
             title={editingGrade ? getLocalizedName(editingGrade, lang) : ''}
             onSave={handleEditGradeSave}
-            saveDisabled={Boolean(editPriceErr)}
+            saveDisabled={Boolean(editPriceErr) || editGradeNameCode !== null}
             data-testid="edit-grade-sheet"
           >
             {editingGrade && (
@@ -1341,71 +1277,26 @@ export function SettingsScreen({
                   <div className="space-y-3 pt-1">
                     <div className="space-y-1.5">
                       <FieldLabel htmlFor="settings-edit-grade-name" required className="text-xs">
-                        {t('common.rename')}
+                        {t('settings.nameLabel')}
                       </FieldLabel>
                       <Input
                         id="settings-edit-grade-name"
                         type="text"
-                        value={editGradePrimary}
-                        onChange={(e) => setEditGradePrimary(e.target.value)}
+                        required
+                        value={editGradeName}
+                        onChange={(e) => setEditGradeName(e.target.value)}
+                        onBlur={() => setEditGradeNameTouched(true)}
+                        aria-invalid={Boolean(editGradeNameErr)}
                         placeholder={
                           lang === 'en'
                             ? t('settings.gradeEnPlaceholder')
                             : t('settings.gradeAmPlaceholder')
                         }
                       />
-                    </div>
-                    <div className="space-y-1.5">
-                      <FieldLabel htmlFor="settings-edit-grade-other" optional className="text-xs">
-                        {lang === 'en'
-                          ? t('settings.amharicNameOptional')
-                          : t('settings.englishNameOptional')}
-                      </FieldLabel>
-                      <Input
-                        id="settings-edit-grade-other"
-                        type="text"
-                        value={editGradeOther}
-                        onChange={(e) => setEditGradeOther(e.target.value)}
-                        placeholder={
-                          lang === 'en'
-                            ? t('settings.gradeAmPlaceholder')
-                            : t('settings.gradeEnPlaceholder')
-                        }
-                      />
+                      <FieldError message={editGradeNameErr} />
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2 pt-1">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        disabled={editingGradeIndex <= 0}
-                        onClick={() =>
-                          void onReorderGrade(editingGrade.id, 'up')
-                        }
-                        aria-label={t('settings.moveGradeUp')}
-                        title={t('settings.moveGradeUp')}
-                      >
-                        <ArrowUp className="w-4 h-4 shrink-0" aria-hidden="true" />
-                        <span>{t('common.up')}</span>
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        disabled={
-                          editingGradeIndex < 0 ||
-                          editingGradeIndex >= orderedGrades.length - 1
-                        }
-                        onClick={() =>
-                          void onReorderGrade(editingGrade.id, 'down')
-                        }
-                        aria-label={t('settings.moveGradeDown')}
-                        title={t('settings.moveGradeDown')}
-                      >
-                        <ArrowDown className="w-4 h-4 shrink-0" aria-hidden="true" />
-                        <span>{t('common.down')}</span>
-                      </Button>
                       <Button
                         type="button"
                         variant="secondary"
@@ -1477,7 +1368,7 @@ export function SettingsScreen({
             onOpenChange={setAddGradeOpen}
             title={t('settings.addNewGrade')}
             onSave={handleAddGradeSave}
-            saveDisabled={!newGradePrimary.trim() || Boolean(newGradePriceErr)}
+            saveDisabled={newGradeNameCode !== null || Boolean(newGradePriceErr)}
             data-testid="add-grade-sheet"
           >
             <div className="space-y-3.5">
@@ -1489,14 +1380,17 @@ export function SettingsScreen({
                   id="settings-add-grade-name"
                   type="text"
                   required
-                  value={newGradePrimary}
-                  onChange={(e) => setNewGradePrimary(e.target.value)}
+                  value={newGradeName}
+                  onChange={(e) => setNewGradeName(e.target.value)}
+                  onBlur={() => setNewGradeNameTouched(true)}
+                  aria-invalid={Boolean(newGradeNameErr)}
                   placeholder={
                     lang === 'en'
                       ? t('settings.gradeEnPlaceholder')
                       : t('settings.gradeAmPlaceholder')
                   }
                 />
+                <FieldError message={newGradeNameErr} />
               </div>
               <div className="space-y-1.5">
                 <FieldLabel htmlFor="settings-add-grade-price" optional className="text-sm">
@@ -1516,26 +1410,6 @@ export function SettingsScreen({
                 <FieldHint>{t('hint.priceExample')}</FieldHint>
                 <FieldError message={newGradePriceErr} />
               </div>
-              <MoreExpander variant="subtle" data-testid="add-grade-more">
-                <div className="space-y-1.5 pt-1">
-                  <FieldLabel htmlFor="settings-add-grade-other" optional className="text-xs">
-                    {lang === 'en'
-                      ? t('settings.amharicNameOptional')
-                      : t('settings.englishNameOptional')}
-                  </FieldLabel>
-                  <Input
-                    id="settings-add-grade-other"
-                    type="text"
-                    value={newGradeOther}
-                    onChange={(e) => setNewGradeOther(e.target.value)}
-                    placeholder={
-                      lang === 'en'
-                        ? t('settings.gradeAmPlaceholder')
-                        : t('settings.gradeEnPlaceholder')
-                    }
-                  />
-                </div>
-              </MoreExpander>
               <SaveErrorBanner message={sheetError} />
             </div>
           </BottomSheet>
@@ -1543,8 +1417,30 @@ export function SettingsScreen({
       );
     }
 
-    // 4. Subjects — one row per subject + "+ Add subject", sheet on tap
+    // 4. Subjects — one row per subject + Add subject, sheet on tap
     if (subScreen === 'subjects') {
+      const newSubjectNameCode = validateItemName({
+        value: newSubjectName,
+        existingItems: subjects,
+        lang,
+      });
+      const newSubjectNameErr = formatNameValidationError(
+        newSubjectNameCode,
+        newSubjectNameTouched,
+      );
+      const editSubjectNameCode = editingSubject
+        ? validateItemName({
+            value: editSubjectName,
+            existingItems: subjects,
+            lang,
+            excludeId: editingSubject.id,
+          })
+        : null;
+      const editSubjectNameErr = formatNameValidationError(
+        editSubjectNameCode,
+        editSubjectNameTouched,
+      );
+
       return (
         <div className="space-y-5 pb-12">
           <SubScreenHeader
@@ -1589,6 +1485,7 @@ export function SettingsScreen({
               onClick={openAddSubjectSheet}
               className="flex-1"
             >
+              <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>{t('settings.addSubjectButton')}</span>
             </Button>
 
@@ -1617,7 +1514,7 @@ export function SettingsScreen({
             }}
             title={editingSubject ? getLocalizedName(editingSubject, lang) : ''}
             onSave={handleEditSubjectSave}
-            saveDisabled={!editSubjectPrimary.trim()}
+            saveDisabled={editSubjectNameCode !== null}
             data-testid="edit-subject-sheet"
           >
             {editingSubject && (
@@ -1630,36 +1527,21 @@ export function SettingsScreen({
                     id="settings-edit-subject-name"
                     type="text"
                     required
-                    value={editSubjectPrimary}
-                    onChange={(e) => setEditSubjectPrimary(e.target.value)}
+                    value={editSubjectName}
+                    onChange={(e) => setEditSubjectName(e.target.value)}
+                    onBlur={() => setEditSubjectNameTouched(true)}
+                    aria-invalid={Boolean(editSubjectNameErr)}
                     placeholder={
                       lang === 'en'
                         ? t('settings.subjectEnPlaceholder')
                         : t('settings.subjectAmPlaceholder')
                     }
                   />
+                  <FieldError message={editSubjectNameErr} />
                 </div>
 
                 <MoreExpander variant="subtle" data-testid="edit-subject-more">
                   <div className="space-y-3 pt-1">
-                    <div className="space-y-1.5">
-                      <FieldLabel htmlFor="settings-edit-subject-other" optional className="text-xs">
-                        {lang === 'en'
-                          ? t('settings.amharicNameOptional')
-                          : t('settings.englishNameOptional')}
-                      </FieldLabel>
-                      <Input
-                        id="settings-edit-subject-other"
-                        type="text"
-                        value={editSubjectOther}
-                        onChange={(e) => setEditSubjectOther(e.target.value)}
-                        placeholder={
-                          lang === 'en'
-                            ? t('settings.subjectAmPlaceholder')
-                            : t('settings.subjectEnPlaceholder')
-                        }
-                      />
-                    </div>
                     <Button
                       type="button"
                       variant="secondary"
@@ -1690,7 +1572,7 @@ export function SettingsScreen({
             onOpenChange={setAddSubjectOpen}
             title={t('settings.addNewSubject')}
             onSave={handleAddSubjectSave}
-            saveDisabled={!newSubjectPrimary.trim()}
+            saveDisabled={newSubjectNameCode !== null}
             data-testid="add-subject-sheet"
           >
             <div className="space-y-3.5">
@@ -1702,35 +1584,18 @@ export function SettingsScreen({
                   id="settings-add-subject-name"
                   type="text"
                   required
-                  value={newSubjectPrimary}
-                  onChange={(e) => setNewSubjectPrimary(e.target.value)}
+                  value={newSubjectName}
+                  onChange={(e) => setNewSubjectName(e.target.value)}
+                  onBlur={() => setNewSubjectNameTouched(true)}
+                  aria-invalid={Boolean(newSubjectNameErr)}
                   placeholder={
                     lang === 'en'
                       ? t('settings.subjectEnPlaceholder')
                       : t('settings.subjectAmPlaceholder')
                   }
                 />
+                <FieldError message={newSubjectNameErr} />
               </div>
-              <MoreExpander variant="subtle" data-testid="add-subject-more">
-                <div className="space-y-1.5 pt-1">
-                  <FieldLabel htmlFor="settings-add-subject-other" optional className="text-xs">
-                    {lang === 'en'
-                      ? t('settings.amharicNameOptional')
-                      : t('settings.englishNameOptional')}
-                  </FieldLabel>
-                  <Input
-                    id="settings-add-subject-other"
-                    type="text"
-                    value={newSubjectOther}
-                    onChange={(e) => setNewSubjectOther(e.target.value)}
-                    placeholder={
-                      lang === 'en'
-                        ? t('settings.subjectAmPlaceholder')
-                        : t('settings.subjectEnPlaceholder')
-                    }
-                  />
-                </div>
-              </MoreExpander>
               <SaveErrorBanner message={sheetError} />
             </div>
           </BottomSheet>

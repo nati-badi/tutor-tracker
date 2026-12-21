@@ -57,7 +57,6 @@ import {
 } from '../logic/phone';
 import { sortGrades } from '../logic/settingsRules';
 import {
-  DEFAULT_HOURS_PER_WEEK,
   getExpectedHoursForMonth,
   normalizeHoursPerWeek,
 } from '../logic/teachingMonth';
@@ -158,7 +157,6 @@ export function PeopleScreen({
   students,
   grades,
   studentGrades,
-  settings,
   onSaveFamily,
   onToggleFamilyActive,
   onSaveStudent,
@@ -207,7 +205,7 @@ export function PeopleScreen({
     },
   );
 
-  const orderedGrades = sortGrades(grades);
+  const orderedGrades = sortGrades(grades, lang);
   const activeGrades = orderedGrades.filter((g) => g.active);
   const gradeById = new Map(grades.map((g) => [g.id, g]));
 
@@ -226,9 +224,7 @@ export function PeopleScreen({
   const [stuPhone, setStuPhone] = useState('');
   const [stuTelegram, setStuTelegram] = useState('');
   const [stuMonthStart, setStuMonthStart] = useState(today);
-  const [stuHoursPerWeek, setStuHoursPerWeek] = useState(
-    String(settings.defaultHoursPerWeek ?? DEFAULT_HOURS_PER_WEEK),
-  );
+  const [stuHoursPerWeek, setStuHoursPerWeek] = useState('');
   const [stuPriceOverride, setStuPriceOverride] = useState('');
 
   const [saving, setSaving] = useState(false);
@@ -253,9 +249,7 @@ export function PeopleScreen({
     setStuPhone('');
     setStuTelegram('');
     setStuMonthStart(today);
-    setStuHoursPerWeek(
-      String(settings.defaultHoursPerWeek ?? DEFAULT_HOURS_PER_WEEK),
-    );
+    setStuHoursPerWeek('');
     setStuPriceOverride('');
     setStudentFormTouched(false);
     setSaveError(null);
@@ -320,10 +314,7 @@ export function PeopleScreen({
       phone: stuPhone.trim() || undefined,
       telegramUsername: stuTelegram.trim() || undefined,
       monthStart: stuMonthStart,
-      hoursPerWeek: normalizeHoursPerWeek(
-        Number(stuHoursPerWeek),
-        settings.defaultHoursPerWeek ?? DEFAULT_HOURS_PER_WEEK,
-      ),
+      hoursPerWeek: normalizeHoursPerWeek(Number(stuHoursPerWeek)),
       priceOverride:
         Number.isFinite(overrideBirr) && overrideBirr > 0
           ? birrToSantim(overrideBirr)
@@ -607,25 +598,25 @@ export function PeopleScreen({
               id="people-student-hours"
               type="number"
               inputMode="decimal"
+              required
               min="0.5"
               step="0.5"
               value={stuHoursPerWeek}
               onChange={(e) => setStuHoursPerWeek(e.target.value)}
               onBlur={() => setStudentFormTouched(true)}
               aria-invalid={Boolean(stuHoursErr)}
+              placeholder="3"
               className="px-3.5"
             />
             <FieldHint>{t('hint.hoursExample')}</FieldHint>
             <FieldError message={stuHoursErr} />
             {(() => {
               const parsed = Number(stuHoursPerWeek);
-              const effectivePerWeek =
-                Number.isFinite(parsed) && parsed > 0
-                  ? parsed
-                  : (settings.defaultHoursPerWeek ?? DEFAULT_HOURS_PER_WEEK);
+              if (!stuHoursPerWeek.trim() || !Number.isFinite(parsed) || parsed < 0.5) {
+                return null;
+              }
               const monthlyHours =
-                Math.round(getExpectedHoursForMonth(effectivePerWeek) * 10) /
-                10;
+                Math.round(getExpectedHoursForMonth(parsed) * 10) / 10;
               return (
                 <p className="text-[0.8125rem] text-muted-foreground">
                   {t('people.hoursPerWeekLive', { hours: monthlyHours })}
@@ -728,7 +719,9 @@ export function PeopleScreen({
           nextLabel={
             view.createdFamilyId ? t('common.save') : t('common.next')
           }
-          nextDisabled={!stuName.trim()}
+          nextDisabled={
+            !stuName.trim() || validateHoursPerWeekInput(stuHoursPerWeek) !== null
+          }
           nextLoading={saving}
         >
           {renderStudentFieldsCard()}
@@ -848,7 +841,7 @@ export function PeopleScreen({
               }}
               className="w-full min-h-[54px] text-base"
             >
-              <UserPlus className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>{t('people.addAnotherStudent')}</span>
             </Button>
             <Button
@@ -1017,7 +1010,7 @@ export function PeopleScreen({
           }
           className="w-full min-h-[52px] text-base"
         >
-          <UserPlus className="w-4 h-4 shrink-0" aria-hidden="true" />
+          <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
           <span>{t('people.addAnotherStudent')}</span>
         </Button>
       </form>
@@ -1331,23 +1324,14 @@ export function PeopleScreen({
     .filter((row): row is NonNullable<typeof row> => row !== null);
 
   return (
-    <div className="space-y-5 pb-12">
+    <div className="space-y-5 pb-20">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-xl font-bold text-foreground break-words">
           {t('people.title')}
         </h2>
-        <Button
-          type="button"
-          size="sm"
-          data-testid="people-add-button"
-          onClick={() => setAddMenuOpen(true)}
-          className="shrink-0"
-        >
-          {t('people.add')}
-        </Button>
       </div>
 
-      {/* + Add menu BottomSheet */}
+      {/* Add menu BottomSheet */}
       <BottomSheet
         open={addMenuOpen}
         onOpenChange={setAddMenuOpen}
@@ -1390,7 +1374,7 @@ export function PeopleScreen({
             onClick={() => setAddMenuOpen(true)}
             className="w-full"
           >
-            <UserPlus className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>{t('people.add')}</span>
           </Button>
         </Card>
@@ -1428,6 +1412,18 @@ export function PeopleScreen({
           </button>
         </div>
       )}
+
+      {/* Floating big round + button for the Add menu */}
+      <button
+        type="button"
+        data-testid="people-add-button"
+        onClick={() => setAddMenuOpen(true)}
+        aria-label={t('people.add')}
+        title={t('people.add')}
+        className="fixed safe-bottom-fab right-4 w-14 h-14 rounded-full bg-primary text-primary-foreground shadow-lg flex items-center justify-center active:scale-95 transition-transform cursor-pointer z-20"
+      >
+        <Plus className="w-7 h-7" strokeWidth={2.5} aria-hidden="true" />
+      </button>
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import { formatEthiopianMonthDay } from './dates';
+import { getItemDisplayName } from './settingsRules';
 import {
   calculateFamilyLedger,
   formatBirr,
@@ -23,7 +24,9 @@ export interface MessageSession extends MoneySession {
 
 export interface MessageSubject {
   id: string;
-  nameAm: string;
+  name?: string | null;
+  nameAm?: string;
+  nameEn?: string;
 }
 
 function formatMessageHours(hours: number): string {
@@ -118,7 +121,9 @@ export function buildParentMessage(params: {
   const paid = owedSessions.reduce((sum, s) => sum + s.paid, 0);
   const balance = Math.max(0, earned - paid);
 
-  const subjectNameById = new Map(subjects.map((sub) => [sub.id, sub.nameAm]));
+  const subjectNameById = new Map(
+    subjects.map((sub) => [sub.id, getItemDisplayName(sub, 'am')]),
+  );
   const sessionById = new Map(sessions.map((s) => [s.id, s]));
 
   const familyStudents = students.filter((s) => s.familyId === family.id);

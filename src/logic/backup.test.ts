@@ -1,5 +1,8 @@
-import { describe, expect, it } from 'vitest';
-import { DEFAULT_SETTINGS } from '../db/database';
+import 'fake-indexeddb/auto';
+import Dexie from 'dexie';
+import { afterEach, describe, expect, it } from 'vitest';
+import { restoreBackupInTransaction } from '../db/backupDb';
+import { DEFAULT_SETTINGS, TutorTrackerDB } from '../db/database';
 import {
   BACKUP_APP_ID,
   BACKUP_SCHEMA_VERSION,
@@ -10,6 +13,14 @@ import {
 } from './backup';
 
 describe('backup logic', () => {
+  const dbNamesToDelete: string[] = [];
+
+  afterEach(async () => {
+    for (const name of dbNamesToDelete.splice(0)) {
+      await Dexie.delete(name);
+    }
+  });
+
   const sampleInput = {
     families: [
       {
@@ -33,9 +44,9 @@ describe('backup logic', () => {
     grades: [
       {
         id: 'grade-11',
+        name: null,
         nameAm: 'ክፍል 11',
         nameEn: 'Grade 11',
-        sortOrder: 1,
         active: true,
       },
     ],
@@ -45,7 +56,7 @@ describe('backup logic', () => {
     gradePrices: [
       { id: 'gp-1', gradeId: 'grade-11', fromDate: '2000-01-01', pricePerHour: 47500 },
     ],
-    subjects: [{ id: 'sub-1', nameAm: 'ማትስ', nameEn: 'Math', active: true }],
+    subjects: [{ id: 'sub-1', name: null, nameAm: 'ማትስ', nameEn: 'Math', active: true }],
     sessions: [
       {
         id: 'ses-1',
@@ -77,16 +88,17 @@ describe('backup logic', () => {
     },
   };
 
-  it('builds a schemaVersion 3 backup payload without PIN or security question fields', () => {
+  it('builds a schemaVersion 4 backup payload without PIN, security question, or defaultHoursPerWeek', () => {
     const payload = createBackupPayload(sampleInput, '2026-12-18T08:00:00.000Z');
     expect(payload.appId).toBe(BACKUP_APP_ID);
-    expect(payload.schemaVersion).toBe(3);
+    expect(payload.schemaVersion).toBe(4);
     expect(payload.schemaVersion).toBe(BACKUP_SCHEMA_VERSION);
     const json = JSON.stringify(payload);
     expect(json).not.toContain('secret-hash');
     expect(json).not.toContain('secret-salt');
     expect(json).not.toContain('answer-hash');
     expect(json).not.toContain('Secret question');
+    expect(json).not.toContain('defaultHoursPerWeek');
   });
 
   it('completes a full backup and restore round trip preserving all v2 records', () => {
@@ -209,14 +221,14 @@ describe('backup logic', () => {
     const result = parseAndValidateBackup(JSON.stringify(v1Backup));
     expect(result.ok).toBe(true);
     if (result.ok) {
-      expect(result.payload.schemaVersion).toBe(3);
+      expect(result.payload.schemaVersion).toBe(4);
       expect(result.payload.data.students[0].hoursPerWeek).toBe(2.5);
       expect(result.payload.data.grades).toEqual([
         {
           id: 'grade-11',
+          name: null,
           nameAm: 'ክፍል 11',
           nameEn: 'Grade 11',
-          sortOrder: 1,
           active: true,
         },
       ]);
@@ -237,10 +249,114 @@ describe('backup logic', () => {
         },
       ]);
       expect(result.payload.data.subjects).toEqual([
-        { id: 'sub-1', nameAm: 'ማትስ', nameEn: 'Math', active: true },
-        { id: 'sub-2', nameAm: 'History', nameEn: 'History', active: false },
+        { id: 'sub-1', name: null, nameAm: 'ማትስ', nameEn: 'Math', active: true },
+        { id: 'sub-2', name: 'History', active: false },
       ]);
     }
+  });
+
+  it('completes a backup and restore round trip with an older schemaVersion 3 file, ignoring sortOrder and defaultHoursPerWeek', async () => {
+    const dbName = `TutorTrackerBackupRoundTrip_${crypto.randomUUID()}`;
+    dbNamesToDelete.push(dbName);
+    const testDb = new TutorTrackerDB(dbName);
+    await testDb.open();
+
+    const oldV3File = {
+      appId: BACKUP_APP_ID,
+      schemaVersion: 3,
+      exportedAt: '2026-12-18T08:00:00.000Z',
+      data: {
+        families: sampleInput.families,
+        students: [
+          {
+            id: 'stu-a',
+            familyId: 'fam-1',
+            name: 'Student A',
+            monthStart: '2026-11-26',
+            hoursPerWeek: 3,
+            active: true,
+          },
+          {
+            id: 'stu-b',
+            familyId: 'fam-1',
+            name: 'Student B',
+            monthStart: '2026-11-28',
+            hoursPerWeek: 2.5,
+            active: true,
+          },
+        ],
+        grades: [
+          {
+            id: 'grade-11',
+            nameAm: 'ክፍል 11',
+            nameEn: 'Grade 11',
+            sortOrder: 3,
+            active: true,
+          },
+        ],
+        studentGrades: [
+          { id: 'sg-a', studentId: 'stu-a', gradeId: 'grade-11', fromDate: '2000-01-01' },
+        ],
+        gradePrices: sampleInput.gradePrices,
+        subjects: [
+          { id: 'sub-1', nameAm: 'ማትስ', nameEn: 'Math', active: true },
+        ],
+        sessions: [
+          {
+            id: 'ses-1',
+            studentId: 'stu-a',
+            date: '2026-12-01',
+            subjectId: 'sub-1',
+            hours: 2,
+            pricePerHour: 47500,
+            createdAt: '2026-12-01T10:00:00.000Z',
+          },
+        ],
+        payments: sampleInput.payments,
+        monthResults: [],
+        settings: {
+          theme: 'dark',
+          language: 'en',
+          backupEveryDays: 5,
+          defaultHoursPerWeek: 4,
+          defaultDueRule: 'all',
+        },
+      },
+    };
+
+    const parsed = parseAndValidateBackup(JSON.stringify(oldV3File));
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+
+    expect(parsed.payload.schemaVersion).toBe(4);
+    expect('sortOrder' in (parsed.payload.data.grades[0] as unknown as Record<string, unknown>)).toBe(false);
+    expect(
+      'defaultHoursPerWeek' in
+        ((parsed.payload.data.settings ?? {}) as Record<string, unknown>),
+    ).toBe(false);
+
+    await restoreBackupInTransaction(parsed.payload, testDb);
+
+    // Restored into IndexedDB cleanly
+    expect((await testDb.students.get('stu-a'))?.hoursPerWeek).toBe(3);
+    expect((await testDb.students.get('stu-b'))?.hoursPerWeek).toBe(2.5);
+    const restoredGrade = await testDb.grades.get('grade-11');
+    expect(restoredGrade).toEqual({
+      id: 'grade-11',
+      name: null,
+      nameAm: 'ክፍል 11',
+      nameEn: 'Grade 11',
+      active: true,
+    });
+    const restoredSettings = await testDb.settings.get('default');
+    expect(restoredSettings?.theme).toBe('dark');
+    expect(restoredSettings?.backupEveryDays).toBe(5);
+    expect(
+      'defaultHoursPerWeek' in
+        ((restoredSettings ?? {}) as unknown as Record<string, unknown>),
+    ).toBe(false);
+
+    testDb.close();
   });
 
   it('rejects wrong appId, unsupported schemaVersion, bad JSON, or malformed records', () => {

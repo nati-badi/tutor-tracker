@@ -27,12 +27,28 @@ describe('i18n', () => {
     );
   });
 
-  it('picks nameAm or nameEn depending on language and falls back when one is empty', () => {
-    expect(getLocalizedName({ nameAm: 'ማትስ', nameEn: 'Math' }, 'am')).toBe('ማትስ');
-    expect(getLocalizedName({ nameAm: 'ማትስ', nameEn: 'Math' }, 'en')).toBe('Math');
+  it('picks name when set, otherwise nameAm or nameEn depending on language with fallback', () => {
+    // Built-in items (name is null/undefined) translate automatically
+    expect(getLocalizedName({ name: null, nameAm: 'ማትስ', nameEn: 'Math' }, 'am')).toBe('ማትስ');
+    expect(getLocalizedName({ name: null, nameAm: 'ማትስ', nameEn: 'Math' }, 'en')).toBe('Math');
     expect(getLocalizedName({ nameAm: 'ማትስ', nameEn: '' }, 'en')).toBe('ማትስ');
     expect(getLocalizedName({ nameAm: 'ማትስ' }, 'en')).toBe('ማትስ');
     expect(getLocalizedName({ nameAm: '', nameEn: 'Math' }, 'am')).toBe('Math');
+
+    // Custom / edited items (name is set) show exactly as typed in both languages
+    expect(getLocalizedName({ name: 'Algebra', nameAm: 'ማትስ', nameEn: 'Math' }, 'am')).toBe('Algebra');
+    expect(getLocalizedName({ name: 'Algebra', nameAm: 'ማትስ', nameEn: 'Math' }, 'en')).toBe('Algebra');
+    expect(getLocalizedName({ name: 'KG' }, 'am')).toBe('KG');
+    expect(getLocalizedName({ name: 'KG' }, 'en')).toBe('KG');
+  });
+
+  it('has no label starting with a typed "+" in either language file', () => {
+    for (const [key, value] of Object.entries(am)) {
+      expect(value.trimStart().startsWith('+'), `am.${key}: ${value}`).toBe(false);
+    }
+    for (const [key, value] of Object.entries(en)) {
+      expect(value.trimStart().startsWith('+'), `en.${key}: ${value}`).toBe(false);
+    }
   });
 
   it('uses "Parent or guardian" wording instead of "Mother" in people labels', () => {

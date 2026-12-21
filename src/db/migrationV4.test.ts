@@ -119,9 +119,9 @@ describe('Dexie v3 to v4 migration (hoursPerWeek & unchanged MonthResults)', () 
     expect('monthDays' in (stuA as unknown as Record<string, unknown>)).toBe(false);
     expect('expectedHours' in (stuA as unknown as Record<string, unknown>)).toBe(false);
 
-    // Settings migrated to defaultHoursPerWeek
+    // Settings migrated to v5: defaultHoursPerWeek and old default fields removed
     const settings = await upgradedDb.settings.get('default');
-    expect(settings?.defaultHoursPerWeek).toBe(3.5);
+    expect('defaultHoursPerWeek' in (settings as unknown as Record<string, unknown>)).toBe(false);
     expect('defaultCycleHours' in (settings as unknown as Record<string, unknown>)).toBe(false);
     expect('defaultMonthDays' in (settings as unknown as Record<string, unknown>)).toBe(false);
     expect('defaultExpectedHours' in (settings as unknown as Record<string, unknown>)).toBe(false);
@@ -152,6 +152,110 @@ describe('Dexie v3 to v4 migration (hoursPerWeek & unchanged MonthResults)', () 
         dismissed: false,
       },
     ]);
+
+    upgradedDb.close();
+  });
+
+  it('migrates v4 database to v5 keeping all Student A and Student B data while removing sortOrder and defaultHoursPerWeek', async () => {
+    const dbName = `TutorTrackerMigV5_${crypto.randomUUID()}`;
+    dbNamesToDelete.push(dbName);
+
+    const v4Db = new Dexie(dbName);
+    v4Db.version(4).stores({
+      families: 'id, name, active',
+      students: 'id, familyId, name, active',
+      grades: 'id, sortOrder, active',
+      studentGrades: 'id, studentId, gradeId, [studentId+fromDate]',
+      gradePrices: 'id, gradeId, [gradeId+fromDate]',
+      subjects: 'id, nameAm, active',
+      sessions: 'id, studentId, date, subjectId, [studentId+date], deletedAt',
+      payments: 'id, familyId, date, [familyId+date], deletedAt',
+      settings: 'id',
+      monthResults: 'id, studentId, &[studentId+monthStart]',
+    });
+    await v4Db.open();
+
+    await v4Db.table('families').put({
+      id: 'fam-1',
+      name: 'Demo Family',
+      parentPhone: '0911000001',
+      dueRule: 'all',
+      active: true,
+    });
+    await v4Db.table('students').bulkPut([
+      {
+        id: 'stu-a',
+        familyId: 'fam-1',
+        name: 'Student A',
+        monthStart: '2026-11-26',
+        hoursPerWeek: 3,
+        active: true,
+      },
+      {
+        id: 'stu-b',
+        familyId: 'fam-1',
+        name: 'Student B',
+        monthStart: '2026-11-28',
+        hoursPerWeek: 2.5,
+        active: true,
+      },
+    ]);
+    await v4Db.table('grades').bulkPut([
+      { id: 'grade-10', nameAm: 'ክፍል 10', nameEn: 'Grade 10', sortOrder: 1, active: true },
+      { id: 'grade-11', nameAm: 'ክፍል 11', nameEn: 'Grade 11', sortOrder: 2, active: true },
+    ]);
+    await v4Db.table('subjects').put({
+      id: 'subj-math',
+      nameAm: 'ማትስ',
+      nameEn: 'Math',
+      active: true,
+    });
+    await v4Db.table('settings').put({
+      id: 'default',
+      failedPinAttempts: 0,
+      lockAfterMinutes: 5,
+      theme: 'light',
+      language: 'en',
+      backupEveryDays: 7,
+      defaultHoursPerWeek: 3,
+      defaultDueRule: 'all',
+    });
+
+    v4Db.close();
+
+    const upgradedDb = new TutorTrackerDB(dbName);
+    await upgradedDb.open();
+
+    // Students keep their own hoursPerWeek values
+    expect((await upgradedDb.students.get('stu-a'))?.hoursPerWeek).toBe(3);
+    expect((await upgradedDb.students.get('stu-b'))?.hoursPerWeek).toBe(2.5);
+
+    // Grades keep built-in translations, gain nullable name, and lose sortOrder
+    const g10 = await upgradedDb.grades.get('grade-10');
+    expect(g10).toEqual({
+      id: 'grade-10',
+      name: null,
+      nameAm: 'ክፍል 10',
+      nameEn: 'Grade 10',
+      active: true,
+    });
+    expect('sortOrder' in (g10 as unknown as Record<string, unknown>)).toBe(false);
+
+    // Subjects keep built-in translations and gain nullable name
+    const math = await upgradedDb.subjects.get('subj-math');
+    expect(math).toEqual({
+      id: 'subj-math',
+      name: null,
+      nameAm: 'ማትስ',
+      nameEn: 'Math',
+      active: true,
+    });
+
+    // Settings drops defaultHoursPerWeek and keeps other fields
+    const settings = await upgradedDb.settings.get('default');
+    expect(settings?.theme).toBe('light');
+    expect(settings?.language).toBe('en');
+    expect('defaultHoursPerWeek' in (settings as unknown as Record<string, unknown>)).toBe(false);
 
     upgradedDb.close();
   });

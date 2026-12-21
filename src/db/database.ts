@@ -1,7 +1,10 @@
 import Dexie, { type EntityTable } from 'dexie';
 import {
+  migrateGradeToV5,
   migrateLegacySettingsToV4,
   migrateLegacyStudentToV4,
+  migrateSettingsToV5,
+  migrateSubjectToV5,
   migrateV1DataToV2,
   type LegacyV1GradePrice,
   type LegacyV1StudentGrade,
@@ -12,7 +15,6 @@ import {
   isValidLockAfterMinutes,
 } from '../logic/security';
 import { partitionExpiredDeleted } from '../logic/softDelete';
-import { DEFAULT_HOURS_PER_WEEK } from '../logic/teachingMonth';
 import type {
   Family,
   Grade,
@@ -33,7 +35,6 @@ export const DEFAULT_SETTINGS: Settings = {
   theme: 'auto',
   language: 'am',
   backupEveryDays: 7,
-  defaultHoursPerWeek: DEFAULT_HOURS_PER_WEEK,
   defaultDueRule: 'all',
 };
 
@@ -164,6 +165,48 @@ export class TutorTrackerDB extends Dexie {
 
         // Saved MonthResults keep their old dates and numbers untouched.
       });
+
+    this.version(5)
+      .stores({
+        families: 'id, name, active',
+        students: 'id, familyId, name, active',
+        grades: 'id, active',
+        studentGrades: 'id, studentId, gradeId, [studentId+fromDate]',
+        gradePrices: 'id, gradeId, [gradeId+fromDate]',
+        subjects: 'id, active',
+        sessions: 'id, studentId, date, subjectId, [studentId+date], deletedAt',
+        payments: 'id, familyId, date, [familyId+date], deletedAt',
+        settings: 'id',
+        monthResults: 'id, studentId, &[studentId+monthStart]',
+      })
+      .upgrade(async (tx) => {
+        const oldGrades = (await tx
+          .table('grades')
+          .toArray()) as Record<string, unknown>[];
+        if (oldGrades.length > 0) {
+          const migratedGrades = oldGrades.map(migrateGradeToV5);
+          await tx.table('grades').clear();
+          await tx.table('grades').bulkPut(migratedGrades);
+        }
+
+        const oldSubjects = (await tx
+          .table('subjects')
+          .toArray()) as Record<string, unknown>[];
+        if (oldSubjects.length > 0) {
+          const migratedSubjects = oldSubjects.map(migrateSubjectToV5);
+          await tx.table('subjects').clear();
+          await tx.table('subjects').bulkPut(migratedSubjects);
+        }
+
+        const oldSettings = (await tx
+          .table('settings')
+          .toArray()) as Record<string, unknown>[];
+        if (oldSettings.length > 0) {
+          const migratedSettings = oldSettings.map(migrateSettingsToV5);
+          await tx.table('settings').clear();
+          await tx.table('settings').bulkPut(migratedSettings);
+        }
+      });
   }
 }
 
@@ -203,20 +246,13 @@ export async function ensureDefaultSettings(
   if (existing) {
     const needsLanguage = !existing.language;
     const needsLockAfter = !isValidLockAfterMinutes(existing.lockAfterMinutes);
-    const needsDefaultHours =
-      typeof existing.defaultHoursPerWeek !== 'number' ||
-      !Number.isFinite(existing.defaultHoursPerWeek) ||
-      existing.defaultHoursPerWeek <= 0;
-    if (needsLanguage || needsLockAfter || needsDefaultHours) {
+    if (needsLanguage || needsLockAfter) {
       const updated: Settings = {
         ...existing,
         language: existing.language ?? 'am',
         lockAfterMinutes: isValidLockAfterMinutes(existing.lockAfterMinutes)
           ? existing.lockAfterMinutes
           : DEFAULT_LOCK_AFTER_MINUTES,
-        defaultHoursPerWeek: needsDefaultHours
-          ? DEFAULT_HOURS_PER_WEEK
-          : existing.defaultHoursPerWeek,
       };
       await database.settings.put(updated);
       return updated;
