@@ -44,6 +44,11 @@ import {
   getWhatsAppUrl,
 } from '../logic/phone';
 import { sortGrades } from '../logic/settingsRules';
+import {
+  DEFAULT_HOURS_PER_WEEK,
+  getExpectedHoursForMonth,
+  normalizeHoursPerWeek,
+} from '../logic/teachingMonth';
 
 interface PeopleScreenProps {
   families: Family[];
@@ -164,14 +169,8 @@ export function PeopleScreen({
   const [stuPhone, setStuPhone] = useState('');
   const [stuTelegram, setStuTelegram] = useState('');
   const [stuMonthStart, setStuMonthStart] = useState(today);
-  const [stuCycleHours, setStuCycleHours] = useState(
-    String(settings.defaultCycleHours),
-  );
-  const [stuMonthDays, setStuMonthDays] = useState(
-    String(settings.defaultMonthDays),
-  );
-  const [stuExpectedHours, setStuExpectedHours] = useState(
-    String(settings.defaultExpectedHours),
+  const [stuHoursPerWeek, setStuHoursPerWeek] = useState(
+    String(settings.defaultHoursPerWeek ?? DEFAULT_HOURS_PER_WEEK),
   );
   const [stuPriceOverride, setStuPriceOverride] = useState('');
 
@@ -191,9 +190,9 @@ export function PeopleScreen({
     setStuPhone('');
     setStuTelegram('');
     setStuMonthStart(today);
-    setStuCycleHours(String(settings.defaultCycleHours));
-    setStuMonthDays(String(settings.defaultMonthDays));
-    setStuExpectedHours(String(settings.defaultExpectedHours));
+    setStuHoursPerWeek(
+      String(settings.defaultHoursPerWeek ?? DEFAULT_HOURS_PER_WEEK),
+    );
     setStuPriceOverride('');
   }
 
@@ -234,9 +233,7 @@ export function PeopleScreen({
     setStuPhone(student.phone ?? '');
     setStuTelegram(student.telegramUsername ?? '');
     setStuMonthStart(student.monthStart);
-    setStuCycleHours(String(student.cycleHours));
-    setStuMonthDays(String(student.monthDays));
-    setStuExpectedHours(String(student.expectedHours));
+    setStuHoursPerWeek(String(student.hoursPerWeek));
     setStuPriceOverride(
       student.priceOverride != null
         ? String(santimToBirr(student.priceOverride))
@@ -256,17 +253,9 @@ export function PeopleScreen({
       phone: stuPhone.trim() || undefined,
       telegramUsername: stuTelegram.trim() || undefined,
       monthStart: stuMonthStart,
-      cycleHours: Math.max(
-        1,
-        Number(stuCycleHours) || settings.defaultCycleHours,
-      ),
-      monthDays: Math.max(
-        1,
-        Number(stuMonthDays) || settings.defaultMonthDays,
-      ),
-      expectedHours: Math.max(
-        1,
-        Number(stuExpectedHours) || settings.defaultExpectedHours,
+      hoursPerWeek: normalizeHoursPerWeek(
+        Number(stuHoursPerWeek),
+        settings.defaultHoursPerWeek ?? DEFAULT_HOURS_PER_WEEK,
       ),
       priceOverride:
         Number.isFinite(overrideBirr) && overrideBirr > 0
@@ -473,45 +462,32 @@ export function PeopleScreen({
           />
         </div>
 
-        <div className="grid grid-cols-3 gap-2.5">
-          <div className="space-y-1.5">
-            <label className="block text-[13px] font-semibold text-foreground">
-              {t('people.cycleHours')}
-            </label>
-            <Input
-              type="number"
-              min="1"
-              step="0.5"
-              value={stuCycleHours}
-              onChange={(e) => setStuCycleHours(e.target.value)}
-              className="px-3"
-            />
-          </div>
-          <div className="space-y-1.5">
-            <label className="block text-[13px] font-semibold text-foreground">
-              {t('people.monthDays')}
-            </label>
-            <Input
-              type="number"
-              min="1"
-              value={stuMonthDays}
-              onChange={(e) => setStuMonthDays(e.target.value)}
-              className="px-3"
-            />
-          </div>
-          <div className="space-y-1.5">
-            <label className="block text-[13px] font-semibold text-foreground">
-              {t('people.expectedHours')}
-            </label>
-            <Input
-              type="number"
-              min="1"
-              step="0.5"
-              value={stuExpectedHours}
-              onChange={(e) => setStuExpectedHours(e.target.value)}
-              className="px-3"
-            />
-          </div>
+        <div className="space-y-1.5">
+          <label className="block text-[15px] font-semibold text-foreground">
+            {t('people.hoursPerWeek')}
+          </label>
+          <Input
+            type="number"
+            min="0.5"
+            step="0.5"
+            value={stuHoursPerWeek}
+            onChange={(e) => setStuHoursPerWeek(e.target.value)}
+            className="px-3.5"
+          />
+          {(() => {
+            const parsed = Number(stuHoursPerWeek);
+            const effectivePerWeek =
+              Number.isFinite(parsed) && parsed > 0
+                ? parsed
+                : (settings.defaultHoursPerWeek ?? DEFAULT_HOURS_PER_WEEK);
+            const monthlyHours =
+              Math.round(getExpectedHoursForMonth(effectivePerWeek) * 10) / 10;
+            return (
+              <p className="text-[13px] text-muted-foreground">
+                {t('people.hoursPerWeekLive', { hours: monthlyHours })}
+              </p>
+            );
+          })()}
         </div>
 
         <div className="space-y-1.5">
@@ -1128,7 +1104,8 @@ export function PeopleScreen({
                       </div>
                       <p className="text-[13px] text-muted-foreground mt-1">
                         {t('people.studentCycleSummary', {
-                          hours: student.cycleHours,
+                          perWeek: student.hoursPerWeek,
+                          monthly: getExpectedHoursForMonth(student.hoursPerWeek),
                           date: formatEthiopianDate(student.monthStart, lang),
                         })}
                       </p>
@@ -1337,7 +1314,10 @@ export function PeopleScreen({
                             </div>
                             <p className="text-[13px] text-muted-foreground mt-1">
                               {t('people.studentCycleSummary', {
-                                hours: student.cycleHours,
+                                perWeek: student.hoursPerWeek,
+                                monthly: getExpectedHoursForMonth(
+                                  student.hoursPerWeek,
+                                ),
                                 date: formatEthiopianDate(
                                   student.monthStart,
                                   lang,

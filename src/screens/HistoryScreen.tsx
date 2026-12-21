@@ -7,6 +7,7 @@ import { Separator } from '@/components/ui/separator';
 import type {
   Family,
   HomeworkStatus,
+  MonthResult,
   Payment,
   Session,
   Student,
@@ -28,6 +29,7 @@ interface HistoryScreenProps {
   subjects: Subject[];
   sessions: Session[];
   payments: Payment[];
+  monthResults: MonthResult[];
   onEditSession: (session: Session) => void;
   onDeleteSession: (sessionId: string) => Promise<void>;
   onEditPayment: (payment: Payment) => void;
@@ -77,6 +79,7 @@ export function HistoryScreen({
   subjects,
   sessions,
   payments,
+  monthResults,
   onEditSession,
   onDeleteSession,
   onEditPayment,
@@ -90,8 +93,8 @@ export function HistoryScreen({
   const [deleting, setDeleting] = useState(false);
 
   const monthSummaries = useMemo(
-    () => getCurrentMonthSummaries({ students, sessions, today }),
-    [students, sessions, today],
+    () => getCurrentMonthSummaries({ students, sessions, today, monthResults }),
+    [students, sessions, today, monthResults],
   );
 
   const familyById = useMemo(

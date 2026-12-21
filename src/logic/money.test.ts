@@ -23,14 +23,14 @@ const DEMO_FAMILY: MoneyFamily = {
 const STUDENT_A: MoneyStudent = {
   id: 'student-a',
   familyId: 'family-1',
-  cycleHours: 12,
+  hoursPerWeek: 3,
   active: true,
 };
 
 const STUDENT_B: MoneyStudent = {
   id: 'student-b',
   familyId: 'family-1',
-  cycleHours: 12,
+  hoursPerWeek: 3,
   active: true,
 };
 
@@ -256,6 +256,47 @@ describe('price resolution', () => {
 });
 
 describe('cycle and family due rules', () => {
+  it('marks family due when every active student reaches their hoursPerWeek * 4', () => {
+    const student25: MoneyStudent = {
+      id: 'student-a',
+      familyId: 'family-1',
+      hoursPerWeek: 2.5, // expectedHours = 10
+      active: true,
+    };
+    const student4: MoneyStudent = {
+      id: 'student-b',
+      familyId: 'family-1',
+      hoursPerWeek: 4, // expectedHours = 16
+      active: true,
+    };
+
+    const notYetDue = calculateFamilyLedger({
+      family: { id: 'family-1', dueRule: 'all' },
+      students: [student25, student4],
+      sessions: [
+        { id: 's1', studentId: 'student-a', date: '2026-12-01', hours: 10, pricePerHour: 47500, createdAt: 1 },
+        { id: 's2', studentId: 'student-b', date: '2026-12-01', hours: 15.5, pricePerHour: 45000, createdAt: 2 },
+      ],
+      payments: [],
+    });
+    expect(notYetDue.isDue).toBe(false);
+    expect(notYetDue.students[0].expectedHours).toBe(10);
+    expect(notYetDue.students[0].hasFinishedCycle).toBe(true);
+    expect(notYetDue.students[1].expectedHours).toBe(16);
+    expect(notYetDue.students[1].hasFinishedCycle).toBe(false);
+
+    const nowDue = calculateFamilyLedger({
+      family: { id: 'family-1', dueRule: 'all' },
+      students: [student25, student4],
+      sessions: [
+        { id: 's1', studentId: 'student-a', date: '2026-12-01', hours: 10, pricePerHour: 47500, createdAt: 1 },
+        { id: 's2', studentId: 'student-b', date: '2026-12-01', hours: 16, pricePerHour: 45000, createdAt: 2 },
+      ],
+      payments: [],
+    });
+    expect(nowDue.isDue).toBe(true);
+  });
+
   it('marks family due under "all" only when every counting student reaches 12 hours', () => {
     const sessions: MoneySession[] = [
       { id: 's1', studentId: 'student-a', date: '2026-12-01', hours: 12, pricePerHour: 47500, createdAt: 1 },

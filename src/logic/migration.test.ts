@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+  deriveHoursPerWeekFromExpected,
   gradeIdFromLegacyNumber,
+  migrateLegacySettingsToV4,
+  migrateLegacyStudentToV4,
   migrateLegacySubject,
   migrateV1DataToV2,
 } from './migration';
@@ -43,7 +46,7 @@ describe('v1 to v2 migration', () => {
 
     // Price lookup continues working seamlessly after migration
     const price = resolveSessionPrice({
-      student: { id: 'student-a', familyId: 'fam-1', cycleHours: 12, active: true },
+      student: { id: 'student-a', familyId: 'fam-1', hoursPerWeek: 3, active: true },
       studentGrades: result.studentGrades,
       gradePrices: result.gradePrices,
       date: '2026-12-13',
@@ -98,5 +101,65 @@ describe('v1 to v2 migration', () => {
       nameEn: 'History',
       active: true,
     });
+  });
+});
+
+describe('v3 to v4 hoursPerWeek migration', () => {
+  it('derives hoursPerWeek from old expectedHours / 4 rounded to nearest 0.5, or 3 if empty', () => {
+    expect(deriveHoursPerWeekFromExpected(12)).toBe(3);
+    expect(deriveHoursPerWeekFromExpected(10)).toBe(2.5);
+    expect(deriveHoursPerWeekFromExpected(11)).toBe(3); // 2.75 -> 3
+    expect(deriveHoursPerWeekFromExpected(9)).toBe(2.5); // 2.25 -> 2.5
+    expect(deriveHoursPerWeekFromExpected(14)).toBe(3.5);
+    expect(deriveHoursPerWeekFromExpected(6)).toBe(1.5);
+    expect(deriveHoursPerWeekFromExpected(1)).toBe(0.5); // min 0.5
+    expect(deriveHoursPerWeekFromExpected(undefined)).toBe(3);
+    expect(deriveHoursPerWeekFromExpected(null)).toBe(3);
+    expect(deriveHoursPerWeekFromExpected(0)).toBe(3);
+  });
+
+  it('migrates legacy student records to hoursPerWeek and removes old cycleHours/monthDays/expectedHours', () => {
+    const migrated = migrateLegacyStudentToV4({
+      id: 'stu-1',
+      familyId: 'fam-1',
+      name: 'Student A',
+      monthStart: '2026-11-26',
+      cycleHours: 10,
+      monthDays: 30,
+      expectedHours: 10,
+      active: true,
+    });
+
+    expect(migrated).toEqual({
+      id: 'stu-1',
+      familyId: 'fam-1',
+      name: 'Student A',
+      monthStart: '2026-11-26',
+      hoursPerWeek: 2.5,
+      active: true,
+    });
+    expect('cycleHours' in migrated).toBe(false);
+    expect('monthDays' in migrated).toBe(false);
+    expect('expectedHours' in migrated).toBe(false);
+  });
+
+  it('migrates legacy settings to defaultHoursPerWeek and removes old default fields', () => {
+    const migrated = migrateLegacySettingsToV4({
+      id: 'default',
+      failedPinAttempts: 0,
+      lockAfterMinutes: 5,
+      theme: 'auto',
+      language: 'am',
+      backupEveryDays: 7,
+      defaultCycleHours: 14,
+      defaultMonthDays: 30,
+      defaultExpectedHours: 14,
+      defaultDueRule: 'all',
+    });
+
+    expect(migrated.defaultHoursPerWeek).toBe(3.5);
+    expect('defaultCycleHours' in migrated).toBe(false);
+    expect('defaultMonthDays' in migrated).toBe(false);
+    expect('defaultExpectedHours' in migrated).toBe(false);
   });
 });

@@ -103,9 +103,7 @@ describe('Dexie liveQuery and price-change rules', () => {
       familyId: 'demo-family',
       name: 'Student A',
       monthStart: '2026-12-01',
-      cycleHours: 12,
-      monthDays: 30,
-      expectedHours: 12,
+      hoursPerWeek: 3,
       active: true,
     };
     const studentGrade: StudentGrade = {

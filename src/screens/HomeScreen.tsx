@@ -33,6 +33,7 @@ import {
 import {
   evaluateTeachingMonth,
   getCurrentTeachingMonth,
+  getExpectedHoursForMonth,
 } from '../logic/teachingMonth';
 
 interface HomeScreenProps {
@@ -341,7 +342,10 @@ export function HomeScreen({
                       waiting: waitingStudents
                         .map((s) => {
                           const st = summaryByStudentId.get(s.id);
-                          return `${s.name} (${formatHours(st?.unpaidHours ?? 0)} / ${s.cycleHours})`;
+                          const expected =
+                            st?.expectedHours ??
+                            getExpectedHoursForMonth(s.hoursPerWeek);
+                          return `${s.name} (${formatHours(st?.unpaidHours ?? 0)} / ${formatHours(expected)})`;
                         })
                         .join(listSeparator),
                     })}
@@ -357,19 +361,26 @@ export function HomeScreen({
                   const owed = summary?.owed ?? 0;
                   const completedCycles = summary?.completedCycles ?? 0;
                   const remainderHours = summary?.remainderHours ?? 0;
+                  const expectedHours =
+                    summary?.expectedHours ??
+                    getExpectedHoursForMonth(student.hoursPerWeek);
                   const progressPct =
-                    student.cycleHours > 0
-                      ? Math.min(100, (unpaidHours / student.cycleHours) * 100)
+                    expectedHours > 0
+                      ? Math.min(100, (unpaidHours / expectedHours) * 100)
                       : 0;
 
+                  const studentMonthResults = monthResults.filter(
+                    (mr) => mr.studentId === student.id,
+                  );
                   const currentMonth = getCurrentTeachingMonth(
                     student,
                     sessions,
                     today,
+                    studentMonthResults,
                   );
 
-                  const undismissedEnded = monthResults
-                    .filter((mr) => mr.studentId === student.id && !mr.dismissed)
+                  const undismissedEnded = studentMonthResults
+                    .filter((mr) => !mr.dismissed)
                     .sort((a, b) => b.monthStart.localeCompare(a.monthStart))[0];
 
                   const endedEval = undismissedEnded
@@ -404,7 +415,7 @@ export function HomeScreen({
                                   })
                                 : t('home.cycleProgress', {
                                     unpaid: formatHours(unpaidHours),
-                                    cycle: student.cycleHours,
+                                    cycle: formatHours(expectedHours),
                                   })}
                             </div>
                           </div>

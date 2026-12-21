@@ -147,6 +147,7 @@ async function syncMonthResults(): Promise<void> {
       student,
       sessions,
       existingMonthStarts: existingStarts,
+      savedMonthResults: studentResults,
       today,
     });
     for (const item of missing) {
@@ -916,6 +917,7 @@ export default function App() {
                 subjects={subjects}
                 sessions={activeSessions}
                 payments={activePayments}
+                monthResults={monthResults}
                 onEditSession={(session) =>
                   setModal({ type: 'log_session', session })
                 }

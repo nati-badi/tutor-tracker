@@ -54,9 +54,7 @@ describe('demo data and erase all data', () => {
       familyId: 'real-fam-1',
       name: 'Real Student',
       monthStart: '2026-12-01',
-      cycleHours: 12,
-      monthDays: 30,
-      expectedHours: 12,
+      hoursPerWeek: 3,
       active: true,
     });
     await testDb.studentGrades.put({

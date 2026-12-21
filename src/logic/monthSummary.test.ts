@@ -11,9 +11,7 @@ describe('getCurrentMonthSummaries', () => {
       familyId: 'fam-1',
       name: 'Student A',
       monthStart: '2026-11-26',
-      cycleHours: 12,
-      monthDays: 30,
-      expectedHours: 12,
+      hoursPerWeek: 3,
       active: true,
     },
     {
@@ -21,9 +19,7 @@ describe('getCurrentMonthSummaries', () => {
       familyId: 'fam-1',
       name: 'Student B',
       monthStart: '2026-11-26',
-      cycleHours: 12,
-      monthDays: 30,
-      expectedHours: 12,
+      hoursPerWeek: 3,
       active: true,
     },
   ];

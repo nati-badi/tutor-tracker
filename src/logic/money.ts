@@ -1,3 +1,5 @@
+import { getExpectedHoursForMonth } from './teachingMonth';
+
 export type DueRule = 'all' | 'any' | 'familyHours';
 
 export type SessionPaymentStatus = 'paid' | 'partly_paid' | 'unpaid';
@@ -11,7 +13,7 @@ export interface MoneyFamily {
 export interface MoneyStudent {
   id: string;
   familyId: string;
-  cycleHours: number;
+  hoursPerWeek: number;
   priceOverride?: number; // whole santim
   active: boolean;
 }
@@ -61,7 +63,7 @@ export interface SettledSession {
 export interface StudentLedgerSummary {
   studentId: string;
   active: boolean;
-  cycleHours: number;
+  expectedHours: number;
   earned: number; // whole santim
   paid: number; // whole santim
   owed: number; // whole santim
@@ -240,18 +242,20 @@ export function calculateFamilyLedger(params: {
     const owed = studentSessions.reduce((sum, s) => sum + s.owed, 0);
     const unpaidHours = studentSessions.reduce((sum, s) => sum + s.unpaidHours, 0);
 
-    const cycleHours = student.cycleHours;
+    const expectedHours = getExpectedHoursForMonth(student.hoursPerWeek);
     const completedCycles =
-      cycleHours > 0 ? Math.floor((unpaidHours + UNPAID_HOURS_EPSILON) / cycleHours) : 0;
-    const rawRemainder = unpaidHours - completedCycles * cycleHours;
+      expectedHours > 0
+        ? Math.floor((unpaidHours + UNPAID_HOURS_EPSILON) / expectedHours)
+        : 0;
+    const rawRemainder = unpaidHours - completedCycles * expectedHours;
     const remainderHours = rawRemainder < UNPAID_HOURS_EPSILON ? 0 : rawRemainder;
     const hasFinishedCycle =
-      cycleHours > 0 && unpaidHours + UNPAID_HOURS_EPSILON >= cycleHours;
+      expectedHours > 0 && unpaidHours + UNPAID_HOURS_EPSILON >= expectedHours;
 
     return {
       studentId: student.id,
       active: student.active,
-      cycleHours,
+      expectedHours,
       earned,
       paid,
       owed,

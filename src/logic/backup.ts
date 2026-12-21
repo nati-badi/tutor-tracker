@@ -12,6 +12,8 @@ import type {
 } from '../db/types';
 import { addDays, gregorianToUnixDays } from './dates';
 import {
+  migrateLegacySettingsToV4,
+  migrateLegacyStudentToV4,
   migrateV1DataToV2,
   type LegacyV1GradePrice,
   type LegacyV1StudentGrade,
@@ -20,16 +22,14 @@ import {
 import { isExpiredDeleted } from './softDelete';
 
 export const BACKUP_APP_ID = 'tutor-tracker';
-export const BACKUP_SCHEMA_VERSION = 2;
+export const BACKUP_SCHEMA_VERSION = 3;
 
 export type BackupSettings = Pick<
   Settings,
   | 'theme'
   | 'language'
   | 'backupEveryDays'
-  | 'defaultCycleHours'
-  | 'defaultMonthDays'
-  | 'defaultExpectedHours'
+  | 'defaultHoursPerWeek'
   | 'defaultDueRule'
   | 'paymentNote'
   | 'teacherName'
@@ -111,9 +111,7 @@ export function createBackupPayload(
         language: input.settings.language ?? 'am',
         lockAfterMinutes: input.settings.lockAfterMinutes,
         backupEveryDays: input.settings.backupEveryDays,
-        defaultCycleHours: input.settings.defaultCycleHours,
-        defaultMonthDays: input.settings.defaultMonthDays,
-        defaultExpectedHours: input.settings.defaultExpectedHours,
+        defaultHoursPerWeek: input.settings.defaultHoursPerWeek,
         defaultDueRule: input.settings.defaultDueRule,
         paymentNote: input.settings.paymentNote,
         teacherName: input.settings.teacherName,
@@ -146,7 +144,10 @@ function isValidDueRule(v: unknown): boolean {
   return v === 'all' || v === 'any' || v === 'familyHours';
 }
 
-function validateCommonTables(d: Record<string, unknown>): string | null {
+function validateCommonTables(
+  d: Record<string, unknown>,
+  version: number,
+): string | null {
   for (const f of d.families as unknown[]) {
     if (
       !isObject(f) ||
@@ -167,12 +168,24 @@ function validateCommonTables(d: Record<string, unknown>): string | null {
       !isNonEmptyString(s.familyId) ||
       !isNonEmptyString(s.name) ||
       !isNonEmptyString(s.monthStart) ||
-      !isNumber(s.cycleHours) ||
-      !isNumber(s.monthDays) ||
-      !isNumber(s.expectedHours) ||
       !isBoolean(s.active)
     ) {
       return 'Invalid student record in backup';
+    }
+
+    if (version >= 3) {
+      if (!isNumber(s.hoursPerWeek) || s.hoursPerWeek <= 0) {
+        return 'Invalid student record in backup';
+      }
+    } else {
+      const hasLegacyHours =
+        isNumber(s.cycleHours) &&
+        isNumber(s.monthDays) &&
+        isNumber(s.expectedHours);
+      const hasNewHours = isNumber(s.hoursPerWeek) && s.hoursPerWeek > 0;
+      if (!hasLegacyHours && !hasNewHours) {
+        return 'Invalid student record in backup';
+      }
     }
   }
 
@@ -224,6 +237,23 @@ function validateCommonTables(d: Record<string, unknown>): string | null {
   return null;
 }
 
+function migrateBackupSettings(rawSettings: unknown): BackupSettings | undefined {
+  if (!isObject(rawSettings)) {
+    return undefined;
+  }
+  const migrated = migrateLegacySettingsToV4(rawSettings);
+  return {
+    theme: migrated.theme,
+    language: migrated.language,
+    lockAfterMinutes: migrated.lockAfterMinutes,
+    backupEveryDays: migrated.backupEveryDays,
+    defaultHoursPerWeek: migrated.defaultHoursPerWeek,
+    defaultDueRule: migrated.defaultDueRule,
+    paymentNote: migrated.paymentNote,
+    teacherName: migrated.teacherName,
+  };
+}
+
 export function parseAndValidateBackup(
   rawText: string,
 ):
@@ -245,7 +275,7 @@ export function parseAndValidateBackup(
   }
 
   const version = parsed.schemaVersion;
-  if (version !== 1 && version !== BACKUP_SCHEMA_VERSION) {
+  if (version !== 1 && version !== 2 && version !== BACKUP_SCHEMA_VERSION) {
     return {
       ok: false,
       error: `Unsupported backup version: ${String(version)}`,
@@ -278,7 +308,7 @@ export function parseAndValidateBackup(
     }
   }
 
-  const commonError = validateCommonTables(d);
+  const commonError = validateCommonTables(d, version);
   if (commonError) {
     return { ok: false, error: commonError };
   }
@@ -325,13 +355,17 @@ export function parseAndValidateBackup(
       subjects: d.subjects as LegacyV1Subject[],
     });
 
+    const migratedStudents = (d.students as Record<string, unknown>[]).map(
+      migrateLegacyStudentToV4,
+    );
+
     const payload: BackupPayload = {
       appId: BACKUP_APP_ID,
       schemaVersion: BACKUP_SCHEMA_VERSION,
       exportedAt: parsed.exportedAt,
       data: {
         families: d.families as Family[],
-        students: d.students as Student[],
+        students: migratedStudents,
         grades: migrated.grades,
         studentGrades: migrated.studentGrades,
         gradePrices: migrated.gradePrices,
@@ -339,7 +373,7 @@ export function parseAndValidateBackup(
         sessions: d.sessions as Session[],
         payments: d.payments as Payment[],
         monthResults: d.monthResults as MonthResult[],
-        settings: d.settings as BackupSettings | undefined,
+        settings: migrateBackupSettings(d.settings),
       },
     };
 
@@ -356,7 +390,7 @@ export function parseAndValidateBackup(
     };
   }
 
-  // schemaVersion === 2
+  // schemaVersion === 2 or 3
   if (!Array.isArray(d.grades)) {
     return { ok: false, error: 'Missing or invalid "grades" list' };
   }
@@ -408,6 +442,40 @@ export function parseAndValidateBackup(
     ) {
       return { ok: false, error: 'Invalid subject record in backup' };
     }
+  }
+
+  if (version === 2) {
+    const migratedStudents = (d.students as Record<string, unknown>[]).map(
+      migrateLegacyStudentToV4,
+    );
+    const payload: BackupPayload = {
+      appId: BACKUP_APP_ID,
+      schemaVersion: BACKUP_SCHEMA_VERSION,
+      exportedAt: parsed.exportedAt,
+      data: {
+        families: d.families as Family[],
+        students: migratedStudents,
+        grades: d.grades as Grade[],
+        studentGrades: d.studentGrades as StudentGrade[],
+        gradePrices: d.gradePrices as GradePrice[],
+        subjects: d.subjects as Subject[],
+        sessions: d.sessions as Session[],
+        payments: d.payments as Payment[],
+        monthResults: d.monthResults as MonthResult[],
+        settings: migrateBackupSettings(d.settings),
+      },
+    };
+    return {
+      ok: true,
+      payload,
+      summary: {
+        families: payload.data.families.length,
+        students: payload.data.students.length,
+        sessions: payload.data.sessions.length,
+        payments: payload.data.payments.length,
+        exportedAt: payload.exportedAt,
+      },
+    };
   }
 
   const payload = parsed as unknown as BackupPayload;

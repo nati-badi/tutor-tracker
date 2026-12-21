@@ -26,7 +26,7 @@ describe('settingsRules', () => {
   const studentA: MoneyStudent = {
     id: 'student-a',
     familyId: 'fam-1',
-    cycleHours: 12,
+    hoursPerWeek: 3,
     active: true,
   };
 

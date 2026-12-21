@@ -60,6 +60,11 @@ import {
 } from '../logic/settingsRules';
 import { getRecentlyDeletedEntries } from '../logic/softDelete';
 import type { StorageProtectionStatus } from '../logic/storage';
+import {
+  DEFAULT_HOURS_PER_WEEK,
+  getExpectedHoursForMonth,
+  normalizeHoursPerWeek,
+} from '../logic/teachingMonth';
 
 type SettingsSubScreen =
   | 'main'
@@ -160,14 +165,8 @@ export function SettingsScreen({
   const [renameSubjectEn, setRenameSubjectEn] = useState('');
 
   // Defaults form
-  const [defaultCycleHours, setDefaultCycleHours] = useState(
-    String(settings.defaultCycleHours),
-  );
-  const [defaultMonthDays, setDefaultMonthDays] = useState(
-    String(settings.defaultMonthDays),
-  );
-  const [defaultExpectedHours, setDefaultExpectedHours] = useState(
-    String(settings.defaultExpectedHours),
+  const [defaultHoursPerWeek, setDefaultHoursPerWeek] = useState(
+    String(settings.defaultHoursPerWeek ?? DEFAULT_HOURS_PER_WEEK),
   );
   const [backupEveryDays, setBackupEveryDays] = useState(
     String(settings.backupEveryDays),
@@ -181,16 +180,14 @@ export function SettingsScreen({
 
   // Keep form inputs in sync when settings update via liveQuery (e.g. after restore)
   useEffect(() => {
-    setDefaultCycleHours(String(settings.defaultCycleHours));
-    setDefaultMonthDays(String(settings.defaultMonthDays));
-    setDefaultExpectedHours(String(settings.defaultExpectedHours));
+    setDefaultHoursPerWeek(
+      String(settings.defaultHoursPerWeek ?? DEFAULT_HOURS_PER_WEEK),
+    );
     setBackupEveryDays(String(settings.backupEveryDays));
     setPaymentNote(settings.paymentNote ?? '');
     setTeacherName(settings.teacherName ?? '');
   }, [
-    settings.defaultCycleHours,
-    settings.defaultMonthDays,
-    settings.defaultExpectedHours,
+    settings.defaultHoursPerWeek,
     settings.backupEveryDays,
     settings.paymentNote,
     settings.teacherName,
@@ -367,9 +364,10 @@ export function SettingsScreen({
   async function handleSaveDefaults(e: React.FormEvent) {
     e.preventDefault();
     await onUpdateSettings({
-      defaultCycleHours: Math.max(1, Number(defaultCycleHours) || 12),
-      defaultMonthDays: Math.max(1, Number(defaultMonthDays) || 30),
-      defaultExpectedHours: Math.max(1, Number(defaultExpectedHours) || 12),
+      defaultHoursPerWeek: normalizeHoursPerWeek(
+        Number(defaultHoursPerWeek),
+        DEFAULT_HOURS_PER_WEEK,
+      ),
       defaultDueRule: 'all',
       backupEveryDays: Math.max(0, Number(backupEveryDays) || 0),
     });
@@ -1242,45 +1240,32 @@ export function SettingsScreen({
         </h2>
 
         <form onSubmit={handleSaveDefaults} className="space-y-4">
-          <div className="grid grid-cols-3 gap-2.5">
-            <div className="space-y-1.5">
-              <label className="block text-xs font-semibold text-foreground">
-                {t('people.cycleHours')}
-              </label>
-              <Input
-                type="number"
-                min="1"
-                step="0.5"
-                value={defaultCycleHours}
-                onChange={(e) => setDefaultCycleHours(e.target.value)}
-                className="px-3 text-sm"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <label className="block text-xs font-semibold text-foreground">
-                {t('people.monthDays')}
-              </label>
-              <Input
-                type="number"
-                min="1"
-                value={defaultMonthDays}
-                onChange={(e) => setDefaultMonthDays(e.target.value)}
-                className="px-3 text-sm"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <label className="block text-xs font-semibold text-foreground">
-                {t('people.expectedHours')}
-              </label>
-              <Input
-                type="number"
-                min="1"
-                step="0.5"
-                value={defaultExpectedHours}
-                onChange={(e) => setDefaultExpectedHours(e.target.value)}
-                className="px-3 text-sm"
-              />
-            </div>
+          <div className="space-y-1.5">
+            <label className="block text-xs font-semibold text-foreground">
+              {t('people.hoursPerWeek')}
+            </label>
+            <Input
+              type="number"
+              min="0.5"
+              step="0.5"
+              value={defaultHoursPerWeek}
+              onChange={(e) => setDefaultHoursPerWeek(e.target.value)}
+              className="px-3 text-sm"
+            />
+            {(() => {
+              const parsed = Number(defaultHoursPerWeek);
+              const effectivePerWeek =
+                Number.isFinite(parsed) && parsed > 0
+                  ? parsed
+                  : DEFAULT_HOURS_PER_WEEK;
+              const monthlyHours =
+                Math.round(getExpectedHoursForMonth(effectivePerWeek) * 10) / 10;
+              return (
+                <p className="text-xs text-muted-foreground">
+                  {t('people.hoursPerWeekLive', { hours: monthlyHours })}
+                </p>
+              );
+            })()}
           </div>
 
           <div className="space-y-1.5">

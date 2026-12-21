@@ -26,9 +26,7 @@ describe('backup logic', () => {
         familyId: 'fam-1',
         name: 'Student A',
         monthStart: '2026-11-26',
-        cycleHours: 12,
-        monthDays: 30,
-        expectedHours: 12,
+        hoursPerWeek: 3,
         active: true,
       },
     ],
@@ -79,10 +77,10 @@ describe('backup logic', () => {
     },
   };
 
-  it('builds a schemaVersion 2 backup payload without PIN or security question fields', () => {
+  it('builds a schemaVersion 3 backup payload without PIN or security question fields', () => {
     const payload = createBackupPayload(sampleInput, '2026-12-18T08:00:00.000Z');
     expect(payload.appId).toBe(BACKUP_APP_ID);
-    expect(payload.schemaVersion).toBe(2);
+    expect(payload.schemaVersion).toBe(3);
     expect(payload.schemaVersion).toBe(BACKUP_SCHEMA_VERSION);
     const json = JSON.stringify(payload);
     expect(json).not.toContain('secret-hash');
@@ -173,14 +171,25 @@ describe('backup logic', () => {
     }
   });
 
-  it('accepts a schemaVersion 1 backup file and converts it to schemaVersion 2', () => {
+  it('accepts a schemaVersion 1 backup file and converts it to schemaVersion 3', () => {
     const v1Backup = {
       appId: BACKUP_APP_ID,
       schemaVersion: 1,
       exportedAt: '2026-12-17T08:00:00.000Z',
       data: {
         families: sampleInput.families,
-        students: sampleInput.students,
+        students: [
+          {
+            id: 'stu-1',
+            familyId: 'fam-1',
+            name: 'Student A',
+            monthStart: '2026-11-26',
+            cycleHours: 10,
+            monthDays: 30,
+            expectedHours: 10,
+            active: true,
+          },
+        ],
         studentGrades: [
           { id: 'sg-1', studentId: 'stu-1', grade: 11, fromDate: '2026-01-01' },
         ],
@@ -200,7 +209,8 @@ describe('backup logic', () => {
     const result = parseAndValidateBackup(JSON.stringify(v1Backup));
     expect(result.ok).toBe(true);
     if (result.ok) {
-      expect(result.payload.schemaVersion).toBe(2);
+      expect(result.payload.schemaVersion).toBe(3);
+      expect(result.payload.data.students[0].hoursPerWeek).toBe(2.5);
       expect(result.payload.data.grades).toEqual([
         {
           id: 'grade-11',

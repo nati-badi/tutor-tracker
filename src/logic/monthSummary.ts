@@ -1,4 +1,4 @@
-import type { Session, Student } from '../db/types';
+import type { MonthResult, Session, Student } from '../db/types';
 import { computeSessionEarned } from './money';
 import { filterActiveRecords } from './softDelete';
 import {
@@ -27,14 +27,23 @@ export function getCurrentMonthSummaries(params: {
   students: readonly Student[];
   sessions: readonly Session[];
   today: string; // Gregorian YYYY-MM-DD
+  monthResults?: readonly MonthResult[];
 }): StudentCurrentMonthSummary[] {
-  const { students, sessions, today } = params;
+  const { students, sessions, today, monthResults } = params;
   const activeSessions = filterActiveRecords(sessions);
 
   return students
     .filter((student) => student.active)
     .map((student) => {
-      const month = getCurrentTeachingMonth(student, activeSessions, today);
+      const studentMonthResults = monthResults?.filter(
+        (r) => r.studentId === student.id,
+      );
+      const month = getCurrentTeachingMonth(
+        student,
+        activeSessions,
+        today,
+        studentMonthResults,
+      );
       const earnedSantim = activeSessions
         .filter(
           (s) =>

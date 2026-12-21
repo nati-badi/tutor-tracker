@@ -1,12 +1,15 @@
 import { addDays, gregorianToUnixDays } from './dates';
 
+export const DEFAULT_HOURS_PER_WEEK = 3;
+export const TEACHING_MONTH_WEEKS = 4;
+export const TEACHING_MONTH_DAYS = TEACHING_MONTH_WEEKS * 7; // 28 days
+
 export type TeachingMonthStatus = 'late' | 'on_track' | 'early';
 
 export interface TeachingMonthStudent {
   id: string;
   monthStart: string; // YYYY-MM-DD
-  monthDays: number; // default 30
-  expectedHours: number; // default 12
+  hoursPerWeek: number; // default 3, steps of 0.5
 }
 
 export interface TeachingMonthSession {
@@ -41,7 +44,28 @@ export interface NewMonthResultRecord extends TeachingMonthPeriod {
   dismissed: boolean;
 }
 
-export function getTeachingMonthEnd(monthStart: string, monthDays: number): string {
+export function roundToHalfHour(value: number): number {
+  return Math.round(value * 2) / 2;
+}
+
+export function normalizeHoursPerWeek(
+  value: unknown,
+  fallback: number = DEFAULT_HOURS_PER_WEEK,
+): number {
+  if (typeof value === 'number' && Number.isFinite(value) && value > 0) {
+    return Math.max(0.5, roundToHalfHour(value));
+  }
+  return fallback;
+}
+
+export function getExpectedHoursForMonth(hoursPerWeek: number): number {
+  return hoursPerWeek * TEACHING_MONTH_WEEKS;
+}
+
+export function getTeachingMonthEnd(
+  monthStart: string,
+  monthDays: number = TEACHING_MONTH_DAYS,
+): string {
   if (monthDays < 1) {
     throw new RangeError(`monthDays must be at least 1, got ${monthDays}`);
   }
@@ -50,8 +74,8 @@ export function getTeachingMonthEnd(monthStart: string, monthDays: number): stri
 
 export function getTeachingMonthPeriod(
   firstMonthStart: string,
-  monthDays: number,
   periodIndex: number,
+  monthDays: number = TEACHING_MONTH_DAYS,
 ): TeachingMonthPeriod {
   if (monthDays < 1) {
     throw new RangeError(`monthDays must be at least 1, got ${monthDays}`);
@@ -62,6 +86,25 @@ export function getTeachingMonthPeriod(
   const monthStart = addDays(firstMonthStart, periodIndex * monthDays);
   const monthEnd = getTeachingMonthEnd(monthStart, monthDays);
   return { monthStart, monthEnd };
+}
+
+export function getUnfinishedMonthAnchorStart(
+  firstMonthStart: string,
+  savedMonthResults?: readonly TeachingMonthPeriod[],
+): string {
+  if (!savedMonthResults || savedMonthResults.length === 0) {
+    return firstMonthStart;
+  }
+
+  let latestEnd = savedMonthResults[0].monthEnd;
+  for (let i = 1; i < savedMonthResults.length; i += 1) {
+    if (savedMonthResults[i].monthEnd > latestEnd) {
+      latestEnd = savedMonthResults[i].monthEnd;
+    }
+  }
+
+  const dayAfterLatest = addDays(latestEnd, 1);
+  return dayAfterLatest > firstMonthStart ? dayAfterLatest : firstMonthStart;
 }
 
 export function sumHoursInPeriod(
@@ -113,8 +156,8 @@ export function evaluateTeachingMonth(params: {
 
 export function getFinishedTeachingMonths(
   firstMonthStart: string,
-  monthDays: number,
   today: string,
+  monthDays: number = TEACHING_MONTH_DAYS,
 ): TeachingMonthPeriod[] {
   if (monthDays < 1) {
     throw new RangeError(`monthDays must be at least 1, got ${monthDays}`);
@@ -124,7 +167,7 @@ export function getFinishedTeachingMonths(
   let periodIndex = 0;
 
   while (true) {
-    const period = getTeachingMonthPeriod(firstMonthStart, monthDays, periodIndex);
+    const period = getTeachingMonthPeriod(firstMonthStart, periodIndex, monthDays);
     if (period.monthEnd < today) {
       finished.push(period);
       periodIndex += 1;
@@ -140,19 +183,24 @@ export function getCurrentTeachingMonth(
   student: TeachingMonthStudent,
   sessions: readonly TeachingMonthSession[],
   today: string,
+  savedMonthResults?: readonly TeachingMonthPeriod[],
 ): CurrentTeachingMonthSummary {
-  const firstStartDays = gregorianToUnixDays(student.monthStart);
+  const anchorStart = getUnfinishedMonthAnchorStart(
+    student.monthStart,
+    savedMonthResults,
+  );
+  const anchorStartDays = gregorianToUnixDays(anchorStart);
   const todayDays = gregorianToUnixDays(today);
 
   let periodIndex = 0;
-  if (todayDays >= firstStartDays) {
-    periodIndex = Math.floor((todayDays - firstStartDays) / student.monthDays);
+  if (todayDays >= anchorStartDays) {
+    periodIndex = Math.floor((todayDays - anchorStartDays) / TEACHING_MONTH_DAYS);
   }
 
   const period = getTeachingMonthPeriod(
-    student.monthStart,
-    student.monthDays,
+    anchorStart,
     periodIndex,
+    TEACHING_MONTH_DAYS,
   );
   const doneHours = sumHoursInPeriod(
     sessions,
@@ -164,14 +212,14 @@ export function getCurrentTeachingMonth(
   const evaluation = evaluateTeachingMonth({
     monthStart: period.monthStart,
     monthEnd: period.monthEnd,
-    expectedHours: student.expectedHours,
+    expectedHours: getExpectedHoursForMonth(student.hoursPerWeek),
     doneHours,
   });
 
   const endDays = gregorianToUnixDays(period.monthEnd);
   const daysLeft =
-    todayDays < firstStartDays
-      ? student.monthDays
+    todayDays < anchorStartDays
+      ? TEACHING_MONTH_DAYS
       : Math.max(0, endDays - todayDays + 1);
 
   return {
@@ -183,23 +231,36 @@ export function getCurrentTeachingMonth(
 export function getMissingMonthResults(params: {
   student: TeachingMonthStudent;
   sessions: readonly TeachingMonthSession[];
-  existingMonthStarts: ReadonlySet<string>;
+  existingMonthStarts?: ReadonlySet<string>;
+  savedMonthResults?: readonly TeachingMonthPeriod[];
   today: string;
 }): NewMonthResultRecord[] {
-  const { student, sessions, existingMonthStarts, today } = params;
-  const finished = getFinishedTeachingMonths(
+  const { student, sessions, existingMonthStarts, savedMonthResults, today } = params;
+  const anchorStart = getUnfinishedMonthAnchorStart(
     student.monthStart,
-    student.monthDays,
-    today,
+    savedMonthResults,
   );
+  const existingStarts = new Set<string>(existingMonthStarts ?? []);
+  if (savedMonthResults) {
+    for (const r of savedMonthResults) {
+      existingStarts.add(r.monthStart);
+    }
+  }
+
+  const finished = getFinishedTeachingMonths(
+    anchorStart,
+    today,
+    TEACHING_MONTH_DAYS,
+  );
+  const expectedHours = getExpectedHoursForMonth(student.hoursPerWeek);
 
   return finished
-    .filter((period) => !existingMonthStarts.has(period.monthStart))
+    .filter((period) => !existingStarts.has(period.monthStart))
     .map((period) => ({
       studentId: student.id,
       monthStart: period.monthStart,
       monthEnd: period.monthEnd,
-      expectedHours: student.expectedHours,
+      expectedHours,
       doneHours: sumHoursInPeriod(
         sessions,
         student.id,

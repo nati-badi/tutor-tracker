@@ -14,7 +14,7 @@ It will be a PWA. That is a website you install on your Android home screen. It 
 
 - Log a lesson in about three taps.
 - See how much each student, and each family, still owes.
-- Know when a student reaches 12 unpaid hours.
+- Know when a student reaches their monthly expected hours (default 3 hours/week × 4 weeks = 12 unpaid hours).
 - Copy a ready Amharic message to send to the parent.
 - Back up your data, so a lost phone does not mean lost records.
 
@@ -35,14 +35,14 @@ These are your answers. The rest of this document follows them.
 | Payments | One entry per payment. The oldest sessions are paid first. Partial payments work. |
 | Price | Set per grade. A student can have an optional special price that is used instead. You can change any grade price. |
 | Default grade prices | Grade 9 = 425, Grade 10 = 450, Grade 11 = 475, Grade 12 = 500 (Birr per hour) |
-| Payment due | When both students of a family have reached 12 unpaid hours, because you ask for payment only after you finish both. Days may move, so hours decide, not dates. |
+| Payment due | When every active student of a family has reached their expected hours (`hoursPerWeek × 4`, default 12 unpaid hours), because you ask for payment only after you finish all of them. Days may move, so hours decide, not dates. |
 | Reminder | A banner and a red badge when you open the app. Real phone notifications come later. |
 | Look | Teal like the spreadsheet, plain, with big buttons |
 | Extras in version 1 | Session notes and a parent message |
 | Backup | Share a backup file to Telegram, Google Drive or WhatsApp |
 | Lock | Simple 4-digit PIN, with a security question to reset it |
 | Your experience | Used Cursor a little, never published a website. The build steps in section 11 are written for that. |
-| Teaching month | Each student has a 30-day month that starts on a date you choose. You plan to teach 12 hours in it. After it ends, the app says “N hours late” or “N hours early”. |
+| Teaching month | Each student has a 4-week (28-day) month that starts automatically on their first lesson (and is editable in their profile). You set one number, `hoursPerWeek` (default 3, steps of 0.5), and the app calculates `expectedHours = hoursPerWeek × 4` (12 by default). After a month ends, the app says “N hours late” or “N hours early”. |
 | Parent contact | The mother is the family contact. Her number is saved with Call, Telegram and WhatsApp buttons. The parent message can open her chat. |
 | Profiles | You can open and edit any family or student profile. |
 | Theme | Light, Dark or Auto, chosen with a switch in Settings. Auto is the default. |
@@ -55,16 +55,16 @@ The same word always means the same thing, in this document and in the app.
 | Word | Meaning |
 | --- | --- |
 | Family | The household whose parent pays. It has a name, the mother’s phone number (the family contact) and one or more students. Daniel and Dagmawit are one family. |
-| Student | A child you teach: name, grade, family, optional own phone, start date of their 30-day month, cycle hours (12 unless changed). |
+| Student | A child you teach: name, grade, family, optional own phone, start date of their 4-week (28-day) month, `hoursPerWeek` (default 3, steps of 0.5). |
 | Grade price | Birr per hour for one grade. It has a history, so old prices are never lost. |
 | Session | One lesson for one student: date, subject, hours, optional notes. The price is saved on the session at that moment and never changes later. |
 | Payment | Money a parent gave you: date, family, amount, optional note. |
 | Unpaid hours | Hours of sessions that payments have not covered yet. A half-covered session counts as half. |
-| Cycle | 12 unpaid hours for one student. A family is due for payment when every student in it has finished a cycle. |
+| Cycle | A student’s `expectedHours` (`hoursPerWeek × 4`, default 12 unpaid hours). A family is due for payment when every active student in it has reached their `expectedHours`. |
 | Balance owed | Money still owed, in Birr. |
 | Credit | Money paid in advance, more than the sessions so far. |
-| Teaching month | A 30-day period for one student that starts on a date you choose. You plan to teach 12 hours in it. |
-| Late and early | Worked out when a teaching month has ended, for one student. Fewer than 12 hours taught is “N hours late”. More than 12 is “N hours early”. |
+| Teaching month | A 4-week (28-day) period for one student starting from their month start date (set automatically from their first lesson and editable in their profile). Expected hours = `hoursPerWeek × 4`. |
+| Late and early | Worked out when a 28-day teaching month has ended, for one student: `hours done − expectedHours`. Fewer than `expectedHours` is “N hours late”; more is “N hours early”. |
 
 ## 4. What version 1 does
 
@@ -76,7 +76,7 @@ Version 1 has 19 features. “Must” means the app is not finished without it.
 | F2 | Repeat last session | One button per student that copies the last subject and hours for today. | Must |
 | F3 | Add a payment | Pick family, date and amount. The app settles the oldest sessions first. | Must |
 | F4 | Dashboard | For each family and student: balance owed, money received, unpaid hours, cycle progress such as 7 / 12 hours. | Must |
-| F5 | Payment due alert | A banner and a red badge when every student of a family has 12 or more unpaid hours. Until then, Home shows a calm line such as Daniel is ready, waiting for Dagmawit (6 / 12). | Must |
+| F5 | Payment due alert | A banner and a red badge when every active student of a family has reached their `expectedHours` (`hoursPerWeek × 4`, default 12 unpaid hours). Until then, Home shows a calm line such as Daniel is ready, waiting for Dagmawit (6 / 12). | Must |
 | F6 | Families and students | Add families and students. Open any profile to edit it: names, grades, phone numbers, the mother’s number and the month start date. Each student has a grade and a family. | Must |
 | F7 | Grade price list | One price per grade, with history. Change a price from a date; old sessions keep their old price. | Must |
 | F8 | Subjects list | Add, rename or hide subjects. | Must |
@@ -87,10 +87,10 @@ Version 1 has 19 features. “Must” means the app is not finished without it.
 | F13 | Install and offline | Installs on the home screen and works with no internet. | Must |
 | F14 | Edit or delete past entries | Fix a wrong session or payment. This was not on your list. I added it because without it one typo stays forever. | Should |
 | F15 | Dark theme | Light, Dark or Auto, chosen with a switch in Settings. Auto is the default and follows the phone. | Must |
-| F16 | Teaching month | Each student has a 30-day month starting on a date you choose. Home shows hours done and days left. After it ends it says N hours late or N hours early. | Must |
+| F16 | Teaching month | Each student has a 4-week (28-day) month starting automatically from their first lesson (editable in their profile), with `expectedHours = hoursPerWeek × 4`. Home shows hours done and days left. After it ends it says N hours late or N hours early. | Must |
 | F17 | Contact buttons | Call, Telegram and WhatsApp buttons next to the mother’s number and each student’s number. | Must |
 | F18 | Backup reminder | A calm banner on Home suggests a backup when the last one is older than the number of days you set (default 7). One tap opens the share menu. Dismissing it hides it until tomorrow. | Must |
-| F19 | Settings you can change | Nothing important is fixed in the code. Cycle hours, teaching month length, expected hours per month, price per grade, optional price per student, family due rule, backup days and month start date are all values you change in the app. Settings holds the defaults; a student or family can override them. | Must |
+| F19 | Settings you can change | Nothing important is fixed in the code. Default hours per week (`defaultHoursPerWeek`, default 3), price per grade, optional price per student, backup days and month start date are all values you change in the app. Each student has one `hoursPerWeek` setting (steps of 0.5) and the app derives the 28-day month and `expectedHours = hoursPerWeek × 4` (which is also the payment cycle). | Must |
 
 ## 5. Money rules
 
@@ -103,22 +103,22 @@ These rules are the heart of the app. Cursor must follow them exactly.
 5. **Session status.** Paid, partly paid, or unpaid. A partly paid session has money still owed on it.
 6. **Unpaid hours of a session** = hours × (amount still owed ÷ earned). When comparing unpaid hours with the cycle, allow a tiny tolerance (11.9999999 counts as 12), because fractions such as 175 ÷ 450 are never exact.
 7. **Credit.** If payments are more than everything earned, the extra is credit. New sessions use up the credit automatically.
-8. **Cycle.** Add up a student’s unpaid hours. At 12 or more, that student has finished a cycle. Show it as, for example, “1 cycle + 2.5 hours”. The 12 can be changed per student.
-9. **Family due.** Each family has a due rule: all students finished (default), any student finished, or a set number of family unpaid hours (familyDueHours). A student has finished when their unpaid hours reach the cycle hours. Only active students count, but an inactive student with unpaid hours still counts until paid. A family is never due unless at least one student counts, so a new family with no active students shows no banner.
+8. **Cycle.** Add up a student’s unpaid hours. Each student’s cycle equals their `expectedHours = hoursPerWeek × 4` (default 3 × 4 = 12 hours). At `expectedHours` or more, that student has finished a cycle. Show it as, for example, “1 cycle + 2.5 hours”.
+9. **Family due.** Payment is due when every active student in the family has reached their `expectedHours` (`hoursPerWeek × 4`). An inactive student with unpaid hours still counts until paid. A family is never due unless at least one student counts, so a new family with no active students shows no banner.
 10. **Editing.** Changing a session’s hours changes its earned amount. Changing its date or student looks up the price again for the new date.
 
 ### The teaching month: late and early
 
 This tracks your teaching, not the money. It is separate from payments.
 
-- Each student has a month start date that you choose. A month is 30 days long, and the next month starts the day after.
-- In each month you plan to teach 12 hours per student (the cycle hours).
-- While the month runs, Home shows hours done and days left, for example 8 / 12 hours, 9 days left.
-- When a month has ended with fewer than 12 hours taught, Home shows N hours late. With 10 hours taught it shows 2 hours late.
-- When a month has ended with more than 12 hours taught, Home shows N hours early. With 14 taught it shows 2 hours early.
-- Only sessions dated inside the 30 days count for that month.
+- Each student has a month start date (set automatically from their first lesson, and editable in their profile). A month is always 4 weeks (28 days) long, and the next month starts the day after.
+- Each student has one setting: `hoursPerWeek` (steps of 0.5, default 3). The app calculates `expectedHours = hoursPerWeek × 4` (12 hours by default).
+- While the month runs, Home shows hours done and days left, for example 8 / 12 hours, 7 days left.
+- When a 28-day month has ended, late and early are `hours done − expectedHours`. With 10 hours taught out of 12, Home shows 2 hours late.
+- With more than `expectedHours` taught, Home shows N hours early. With 14 taught out of 12, it shows 2 hours early.
+- Only sessions dated inside the 28 days count for that month.
 - Late and early are worked out for each student on their own.
-- **Exact dates and saved results.** A month runs from its start date to start date + 29 days, both days included. Starting on 26 Nov 2026, day 30 is 25 Dec 2026 and the next month starts on 26 Dec 2026. Exactly 12 hours shows as On track; fewer is late, more is early. Sessions dated before a student’s first month start are ignored here but still count for money. When a month ends, the app saves a MonthResult record that freezes the dates and the expected hours, so changing the expected hours later never rewrites old months. The hours done are recalculated from the sessions whenever a session in that month is added, edited or deleted, so a late entry is never missed. On every app start, the app steps forward from monthStart in monthDays-day chunks and saves a MonthResult for every finished month that has none yet, so skipping the app for a month loses nothing. (studentId, monthStart) must be unique, so a double run in development never creates duplicates. Home shows the current month and, below it, the last ended month as a small line until you tap OK.
+- **Exact dates and saved results.** A month runs from its start date to start date + 27 days, both days included (28 days). Starting on 26 Nov 2026, day 28 is 23 Dec 2026 and the next month starts on 24 Dec 2026. Exactly `expectedHours` shows as On track; fewer is late, more is early. Sessions dated before a student’s first month start are ignored here but still count for money. When a month ends, the app saves a MonthResult record that freezes the dates and `expectedHours`, so changing `hoursPerWeek` later never rewrites old months. Saved MonthResults from earlier versions keep their old dates and numbers; only months that are not finished yet use the 28-day length. The hours done are recalculated from the sessions whenever a session in that month is added, edited or deleted, so a late entry is never missed. On every app start, the app steps forward in 28-day chunks for unfinished months and saves a MonthResult for every finished month that has none yet, so skipping the app for a month loses nothing. (studentId, monthStart) must be unique, so a double run in development never creates duplicates. Home shows the current month and, below it, the last ended month as a small line until you tap OK.
 
 ### Worked example (use it as a test)
 
@@ -161,7 +161,7 @@ The app has six screens and a bottom bar with four tabs: Home, History, People a
 | Log a session | Big student buttons, then subject chips, then hours with minus and plus buttons (steps of 0.5, default 1). The date shows today in Ethiopian form; tap it to pick another. A “More details” section opens topic, understanding 1 to 5, homework and next lesson plan. One big Save button. |
 | Add a payment | Pick the family, the date, and the amount. A preview line says what it will settle, for example “Pays 8 sessions in full and part of the 9th”. Save. |
 | History | Sessions and payments, newest first. Filter by student. Tap an entry to edit or delete it. |
-| People | Families and students. Add a family, add students to it, set each student’s grade and cycle hours. A student’s grade can change from a date. Tap any family or student to open and edit their profile: names, grades, phone numbers, the mother’s number and the start date of the student’s month. Each number has Call, Telegram and WhatsApp buttons. |
+| People | Families and students. Add a family, add students to it, set each student’s grade and hours per week (with a live preview line such as “That is 12 hours in a 4-week month.”). A student’s grade can change from a date. Tap any family or student to open and edit their profile: names, grades, phone numbers, the mother’s number, hours per week and the start date of the student’s month. Each number has Call, Telegram and WhatsApp buttons. |
 | Settings | Grade prices, subjects, theme (Light, Dark or Auto), PIN and security question, backup and restore. |
 
 ### The parent message
@@ -183,20 +183,20 @@ Only store facts. Never store totals, statuses or unpaid hours. Work those out e
 | Table | Fields | Notes |
 | --- | --- | --- |
 | Family | id, name, parentName, parentPhone, parentTelegramUsername (optional), dueRule (all students done, any student done, or family hours), familyDueHours (used only by the family hours rule) | The mother is the family contact; her name is optional. Example: “Daniel and Dagmawit” |
-| Student | id, familyId, name, phone (optional), monthStart, cycleHours, monthDays, expectedHours, priceOverride (optional), telegramUsername (optional), active | Phone is text, so a leading 0 stays. monthStart is the first day of the student’s teaching month. cycleHours, monthDays and expectedHours start from the Settings defaults and can be changed per student. If priceOverride is empty, the grade price is used. |
+| Student | id, familyId, name, phone (optional), monthStart, hoursPerWeek, priceOverride (optional), telegramUsername (optional), active | Phone is text, so a leading 0 stays. monthStart is the first day of the student’s 4-week (28-day) teaching month (set automatically from their first lesson and editable in the profile). hoursPerWeek (steps of 0.5, default 3) starts from Settings.defaultHoursPerWeek; expectedHours and payment cycle are calculated as hoursPerWeek × 4. If priceOverride is empty, the grade price is used. |
 | StudentGrade | id, studentId, grade, fromDate | Grade history. The latest row on or before a date is the grade on that date. |
 | GradePrice | id, grade, fromDate, pricePerHour | Price history per grade. |
 | Subject | id, name, active | Hide instead of delete, so old sessions keep their subject. |
 | Session | id, studentId, date, subjectId, hours, pricePerHour, topic, understanding, homework, nextPlan, createdAt | Date is stored as a normal date (YYYY-MM-DD). pricePerHour is saved here. The last four notes fields are optional. |
 | Payment | id, familyId, date, amount, note, createdAt |  |
-| Settings | id (one row, “default”), pinHash, pinSalt, failedPinAttempts, pinLockedUntil, lockAfterMinutes (5), securityQuestion, securityAnswerHash, securityAnswerSalt, theme (light, dark or auto), backupEveryDays (7), backupReminderDismissedUntil, defaultCycleHours (12), defaultMonthDays (30), defaultExpectedHours (12), defaultDueRule (all), lastBackupAt | The PIN and the security answer are stored as hashes (scrambled), never as plain text. |
+| Settings | id (one row, “default”), pinHash, pinSalt, failedPinAttempts, pinLockedUntil, lockAfterMinutes (5), securityQuestion, securityAnswerHash, securityAnswerSalt, theme (light, dark or auto), backupEveryDays (7), backupReminderDismissedUntil, defaultHoursPerWeek (3), defaultDueRule (all), lastBackupAt | The PIN and the security answer are stored as hashes (scrambled), never as plain text. |
 | MonthResult | id, studentId, monthStart, monthEnd, expectedHours, doneHours, dismissed | Saved when a teaching month ends. Late or early = doneHours minus expectedHours. dismissed is set when you tap OK on Home. It is included in the backup file. |
 
 ### Starting data (seed)
 
 The app is a public web page, so real names and phone numbers must never be written in the code. On first run the app is empty. A Settings button “Load demo data” fills fake data for testing:
 
-- One demo family “Demo Family” with two demo students, Student A (Grade 11) and Student B (Grade 10), both with cycleHours 12, made-up phone numbers and a month start date for each.
+- One demo family “Demo Family” with two demo students, Student A (Grade 11) and Student B (Grade 10), both with `hoursPerWeek` 3 (12 hours in a 4-week month), made-up phone numbers and a month start date for each.
 - Grade prices from 1 Jan 2026: Grade 9 = 425, Grade 10 = 450, Grade 11 = 475, Grade 12 = 500.
 - Subjects: Math, Chemistry, Physics, Biology, English, Economics (Amharic names: ማትስ, ኬሚስትሪ, ፊዚክስ, ባዮሎጂ, እንግሊዝኛ, ኢኮኖሚክስ).
 - The 13 sessions in the table in section 5, each 1 hour, price saved from the grade price.
@@ -340,7 +340,7 @@ Keep the **rules separate from the screens**. Put dates and money in plain files
 | --- | --- | --- |
 | 1. Setup | Create the React, Vite, TypeScript project with the PWA plugin, Tailwind and Dexie. Also create a file AGENTS.md (or .cursorrules) with the fixed rules: all logic lives in src/logic, money is whole santim, dates come from local calendar parts, labels are Amharic first, a saved session price never changes, and real names or phone numbers never go in the code, placeholders or labels (use Student A and Student B). | It runs on your laptop and shows “Tutor Tracker”. |
 | 2. Dates | Write `dates.ts` with the formulas in section 8, plus tests. Also write phone.ts, which turns 0927…, +251927… or 251927… (with or without spaces and hyphens; both 09… Ethio Telecom and 07… Safaricom numbers must work, each with a test) into +251… for calls and Telegram and 251… without a plus for WhatsApp, with tests. | All 6 date tests pass. |
-| 3. Money | Write `money.ts` with the rules in section 5, plus the worked example as a test. Also write teachingMonth.ts with tests: 10 hours is late, 12 is on track, 14 is early, and the 30-day rollover. All money is whole santim. In tests use Student A and Student B instead of the real names. | The example gives 6,025 owed, then 2,025 after a 4,000 payment. |
+| 3. Money | Write `money.ts` with the rules in section 5, plus the worked example as a test. Also write teachingMonth.ts with tests: 10 hours is late, 12 is on track, 14 is early, and the 28-day rollover. All money is whole santim. In tests use Student A and Student B instead of the real names. | The example gives 6,025 owed, then 2,025 after a 4,000 payment. |
 | 4. Database | Create the tables in section 7 and a “Load demo data” button (fake data only). | The demo sessions appear after one tap. |
 | 5. Core screens | Build Log a session, then Home, then Add a payment. Repeat last session is off for a student with no sessions, ignores double taps and shows a 5-second Undo message. | You can log a lesson and see the dashboard change. |
 | 6. Extras | Session notes, parent message, History with edit and delete. | The message text matches section 6. |
@@ -402,7 +402,7 @@ Version 1 is finished when every line below works on your real phone.
 
 **Teaching month, profiles, PIN and theme**
 
-- [ ] Daniel’s month starts on 26 Nov. If only 10 hours were taught in those 30 days, Home shows 2 hours late. With 14 taught, it shows 2 hours early.
+- [ ] Daniel’s month starts on 26 Nov (28-day month, 3 hours/week = 12 expected hours). If only 10 hours were taught in those 28 days, Home shows 2 hours late. With 14 taught, it shows 2 hours early.
 - [ ] Editing a profile works: change a phone number, the mother’s number and a month start date. The change shows everywhere.
 - [ ] The Call, Telegram and WhatsApp buttons use the right number, and Message parent opens the mother’s chat with the text ready.
 - [ ] Forgot PIN: the right security answer sets a new PIN and keeps the data. A wrong answer does not.
@@ -425,9 +425,9 @@ These are good ideas. They wait so version 1 stays small and gets finished.
 
 I filled these gaps myself. Please read them and tell me what is wrong.
 
-1. The 12-hour cycle is counted **per student**. A family is due for payment only when every student in it has 12 or more unpaid hours, because you ask for payment after both students’ hours are done.
-2. Each student has a 30-day teaching month that starts on a date you choose, with 12 hours expected in it. This replaces the old weekly plan, so the app no longer guesses “weeks until due”.
-3. Late and early are judged when a month ends, for each student on their own: 10 hours is 2 hours late, 14 hours is 2 hours early. **Please check:** they do not carry into the next month, and every new month expects 12 hours again.
+1. The payment cycle is counted **per student** as `expectedHours = hoursPerWeek × 4` (default 3 × 4 = 12 hours). A family is due for payment only when every active student in it has reached their `expectedHours`, because you ask for payment after all students’ hours are done.
+2. Each student has a 4-week (28-day) teaching month that starts automatically on their first lesson (and is editable in their profile), with `expectedHours = hoursPerWeek × 4` expected in it.
+3. Late and early are judged when a 28-day month ends, for each student on their own: `hours done − expectedHours` (with 12 expected, 10 hours is 2 hours late, 14 hours is 2 hours early). **Please check:** they do not carry into the next month, and every new 28-day month expects `hoursPerWeek × 4` again.
 4. Hours go in steps of 0.5, from 0.5 to 8. A session or a payment cannot be dated in the future.
 5. A student’s grade is changed by you. It does not move up by itself at the new school year.
 6. Seed grade prices start on 1 Jan 2026, so every existing session gets the right price.
@@ -440,5 +440,5 @@ I filled these gaps myself. Please read them and tell me what is wrong.
 13. Your data belongs to the web address of the app. If that address changes, the app looks empty until you restore a backup.
 14. The security question resets a forgotten PIN and keeps your data. Pick an answer other people cannot guess. If you forget the answer too, you erase the app data and restore a backup.
 15. The theme switch has Light, Dark and Auto (the default). The dark colours in section 9 are my suggestion.
-16. Everything you listed as scalable is a changeable value, not fixed in the code: hours per cycle (12), teaching month length (30 days), expected hours per month (12), start dates, price per grade, an optional price per student, whether a family is one student or several, and the family due rule. Settings holds the defaults. Changing a default affects only new students and new sessions. Old sessions keep their saved price. **Please check:** priceOverride and the cycle settings apply going forward only. Saved session prices and saved month results never change. Grade prices and grades have their own start dates.
+16. Everything you listed as scalable is a changeable value, not fixed in the code: `hoursPerWeek` per student (steps of 0.5, default 3, from which the app derives `expectedHours = hoursPerWeek × 4` and the 28-day teaching month), start dates, price per grade, an optional price per student, and whether a family is one student or several. Settings holds `defaultHoursPerWeek` (3). Changing a default affects only new students and new sessions. Old sessions keep their saved price. **Please check:** priceOverride and `hoursPerWeek` apply going forward only. Saved session prices and saved month results never change. Grade prices and grades have their own start dates.
 17. The build rules that were listed here (phone.ts, hide instead of delete, Undo on Repeat last session, first start order, font, tab bar sizes, update banner, Netlify name) now sit in the stages of section 11.

@@ -25,7 +25,7 @@ const studentA: MessageStudent = {
   id: 'stu-a',
   familyId: 'fam-1',
   name: 'Student A',
-  cycleHours: 12,
+  hoursPerWeek: 3,
   active: true,
 };
 
@@ -33,7 +33,7 @@ const studentB: MessageStudent = {
   id: 'stu-b',
   familyId: 'fam-1',
   name: 'Student B',
-  cycleHours: 12,
+  hoursPerWeek: 3,
   active: true,
 };
 
@@ -41,7 +41,7 @@ const studentC: MessageStudent = {
   id: 'stu-c',
   familyId: 'fam-1',
   name: 'Student C',
-  cycleHours: 12,
+  hoursPerWeek: 3,
   active: true,
 };
 

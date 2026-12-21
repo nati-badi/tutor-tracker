@@ -25,9 +25,7 @@ export interface Student {
   name: string;
   phone?: string;
   monthStart: string; // YYYY-MM-DD
-  cycleHours: number;
-  monthDays: number;
-  expectedHours: number;
+  hoursPerWeek: number; // steps of 0.5, default 3
   priceOverride?: number; // whole santim
   telegramUsername?: string;
   active: boolean;
@@ -105,9 +103,7 @@ export interface Settings {
   language: Language;
   backupEveryDays: number;
   backupReminderDismissedUntil?: string;
-  defaultCycleHours: number;
-  defaultMonthDays: number;
-  defaultExpectedHours: number;
+  defaultHoursPerWeek: number;
   defaultDueRule: DueRule;
   paymentNote?: string;
   teacherName?: string;

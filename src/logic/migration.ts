@@ -1,9 +1,16 @@
 import type {
   Grade,
   GradePrice,
+  Settings,
+  Student,
   StudentGrade,
   Subject,
 } from '../db/types';
+import {
+  DEFAULT_HOURS_PER_WEEK,
+  TEACHING_MONTH_WEEKS,
+  normalizeHoursPerWeek,
+} from './teachingMonth';
 
 export interface LegacyV1StudentGrade {
   id: string;
@@ -125,5 +132,67 @@ export function migrateV1DataToV2(input: {
     studentGrades,
     gradePrices,
     subjects,
+  };
+}
+
+export function deriveHoursPerWeekFromExpected(expectedHours: unknown): number {
+  if (
+    typeof expectedHours === 'number' &&
+    Number.isFinite(expectedHours) &&
+    expectedHours > 0
+  ) {
+    return normalizeHoursPerWeek(
+      expectedHours / TEACHING_MONTH_WEEKS,
+      DEFAULT_HOURS_PER_WEEK,
+    );
+  }
+  return DEFAULT_HOURS_PER_WEEK;
+}
+
+export function migrateLegacyStudentToV4(
+  legacy: Record<string, unknown>,
+): Student {
+  const {
+    cycleHours: _cycleHours,
+    monthDays: _monthDays,
+    expectedHours,
+    hoursPerWeek,
+    ...rest
+  } = legacy;
+
+  const resolvedHoursPerWeek =
+    typeof hoursPerWeek === 'number' &&
+    Number.isFinite(hoursPerWeek) &&
+    hoursPerWeek > 0
+      ? normalizeHoursPerWeek(hoursPerWeek, DEFAULT_HOURS_PER_WEEK)
+      : deriveHoursPerWeekFromExpected(expectedHours);
+
+  return {
+    ...(rest as Omit<Student, 'hoursPerWeek'>),
+    hoursPerWeek: resolvedHoursPerWeek,
+  };
+}
+
+export function migrateLegacySettingsToV4(
+  legacy: Record<string, unknown>,
+): Settings {
+  const {
+    defaultCycleHours: _defaultCycleHours,
+    defaultMonthDays: _defaultMonthDays,
+    defaultExpectedHours,
+    defaultHoursPerWeek,
+    ...rest
+  } = legacy;
+
+  const resolvedDefaultHoursPerWeek =
+    typeof defaultHoursPerWeek === 'number' &&
+    Number.isFinite(defaultHoursPerWeek) &&
+    defaultHoursPerWeek > 0
+      ? normalizeHoursPerWeek(defaultHoursPerWeek, DEFAULT_HOURS_PER_WEEK)
+      : deriveHoursPerWeekFromExpected(defaultExpectedHours);
+
+  return {
+    ...(rest as Omit<Settings, 'defaultHoursPerWeek'>),
+    defaultHoursPerWeek: resolvedDefaultHoursPerWeek,
   };
 }
