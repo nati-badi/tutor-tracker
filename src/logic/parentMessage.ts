@@ -84,7 +84,7 @@ export function buildParentMessage(params: {
 
   const trimmedParentName = family.parentName?.trim();
   const parentGreeting = trimmedParentName
-    ? `ወ/ሮ ${trimmedParentName}`
+    ? trimmedParentName
     : `የ${family.name} ቤተሰብ`;
   const greetingLine = `ሰላም ${parentGreeting}! እንዴት ነዎት?`;
 

@@ -34,4 +34,13 @@ describe('i18n', () => {
     expect(getLocalizedName({ nameAm: 'ማትስ' }, 'en')).toBe('ማትስ');
     expect(getLocalizedName({ nameAm: '', nameEn: 'Math' }, 'am')).toBe('Math');
   });
+
+  it('uses "Parent or guardian" wording instead of "Mother" in people labels', () => {
+    expect(en['people.parentName']).toContain('Parent or guardian name');
+    expect(en['people.parentPhone']).toContain('Parent or guardian phone');
+    expect(am['people.parentName']).toContain('ወላጅ ወይም አሳዳጊ');
+    expect(am['people.parentPhone']).toContain('ወላጅ ወይም አሳዳጊ');
+    expect(en['people.addStudentOptionHint'].toLowerCase()).not.toContain('family');
+    expect(am['people.addStudentOptionHint']).not.toContain('ቤተሰብ');
+  });
 });

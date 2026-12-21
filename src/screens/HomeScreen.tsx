@@ -98,15 +98,7 @@ export function HomeScreen({
 
   const dueFamilies = familyLedgers.filter((item) => item.ledger.isDue);
 
-  function getDueReason(family: Family, ledger: FamilyLedgerSummary): string {
-    if (family.dueRule === 'any') {
-      return t('home.dueReasonAny');
-    }
-    if (family.dueRule === 'familyHours') {
-      return t('home.dueReasonFamilyHours', {
-        hours: family.familyDueHours ?? 0,
-      });
-    }
+  function getDueReason(ledger: FamilyLedgerSummary): string {
     return ledger.countingStudentIds.length === 1
       ? t('home.dueReasonOne')
       : t('home.dueReasonAll');
@@ -181,7 +173,7 @@ export function HomeScreen({
 
       {/* Liquid Glass Due Banner */}
       {dueFamilies.map(({ family, ledger }) => {
-        const reason = getDueReason(family, ledger);
+        const reason = getDueReason(ledger);
         return (
           <div
             key={`due-${family.id}`}
@@ -275,7 +267,6 @@ export function HomeScreen({
           );
           const showWaitingLine =
             !ledger.isDue &&
-            family.dueRule === 'all' &&
             readyStudents.length > 0 &&
             waitingStudents.length > 0;
 

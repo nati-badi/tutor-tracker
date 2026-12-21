@@ -42,7 +42,6 @@ import {
   computeSessionEarned,
   formatBirr,
   santimToBirr,
-  type DueRule,
 } from '../logic/money';
 import {
   DEFAULT_LOCK_AFTER_MINUTES,
@@ -170,9 +169,6 @@ export function SettingsScreen({
   const [defaultExpectedHours, setDefaultExpectedHours] = useState(
     String(settings.defaultExpectedHours),
   );
-  const [defaultDueRule, setDefaultDueRule] = useState<DueRule>(
-    settings.defaultDueRule,
-  );
   const [backupEveryDays, setBackupEveryDays] = useState(
     String(settings.backupEveryDays),
   );
@@ -188,7 +184,6 @@ export function SettingsScreen({
     setDefaultCycleHours(String(settings.defaultCycleHours));
     setDefaultMonthDays(String(settings.defaultMonthDays));
     setDefaultExpectedHours(String(settings.defaultExpectedHours));
-    setDefaultDueRule(settings.defaultDueRule);
     setBackupEveryDays(String(settings.backupEveryDays));
     setPaymentNote(settings.paymentNote ?? '');
     setTeacherName(settings.teacherName ?? '');
@@ -196,7 +191,6 @@ export function SettingsScreen({
     settings.defaultCycleHours,
     settings.defaultMonthDays,
     settings.defaultExpectedHours,
-    settings.defaultDueRule,
     settings.backupEveryDays,
     settings.paymentNote,
     settings.teacherName,
@@ -376,7 +370,7 @@ export function SettingsScreen({
       defaultCycleHours: Math.max(1, Number(defaultCycleHours) || 12),
       defaultMonthDays: Math.max(1, Number(defaultMonthDays) || 30),
       defaultExpectedHours: Math.max(1, Number(defaultExpectedHours) || 12),
-      defaultDueRule,
+      defaultDueRule: 'all',
       backupEveryDays: Math.max(0, Number(backupEveryDays) || 0),
     });
     setDefaultsSaved(true);
@@ -404,6 +398,8 @@ export function SettingsScreen({
   }
 
   const orderedGrades = sortGrades(grades);
+  const hiddenGradesCount = orderedGrades.filter((g) => !g.active).length;
+  const hiddenSubjectsCount = subjects.filter((s) => !s.active).length;
   const visibleGrades = orderedGrades.filter((g) => showHiddenGrades || g.active);
   const visibleSubjects = subjects.filter((s) => showHiddenSubjects || s.active);
 
@@ -502,15 +498,18 @@ export function SettingsScreen({
         </div>
 
         <Card className="p-5 space-y-4">
-          <label className="inline-flex items-center gap-2.5 min-h-[48px] text-sm text-muted-foreground cursor-pointer">
-            <input
-              type="checkbox"
-              checked={showHiddenGrades}
-              onChange={(e) => setShowHiddenGrades(e.target.checked)}
-              className="w-5 h-5 accent-primary rounded"
-            />
-            <span>{t('common.showHidden')}</span>
-          </label>
+          <button
+            type="button"
+            aria-pressed={showHiddenGrades}
+            onClick={() => setShowHiddenGrades((prev) => !prev)}
+            className={`inline-flex items-center rounded-full px-3.5 py-1.5 min-h-[36px] text-[13px] font-semibold transition-colors cursor-pointer ${
+              showHiddenGrades
+                ? 'bg-primary text-primary-foreground shadow-xs'
+                : 'bg-secondary/75 text-muted-foreground hover:bg-secondary'
+            }`}
+          >
+            {t('common.hiddenCount', { count: hiddenGradesCount })}
+          </button>
 
           {visibleGrades.length === 0 ? (
             <p className="text-sm text-muted-foreground py-2">
@@ -819,15 +818,18 @@ export function SettingsScreen({
         </div>
 
         <Card className="p-5 space-y-4">
-          <label className="inline-flex items-center gap-2.5 min-h-[48px] text-sm text-muted-foreground cursor-pointer">
-            <input
-              type="checkbox"
-              checked={showHiddenSubjects}
-              onChange={(e) => setShowHiddenSubjects(e.target.checked)}
-              className="w-5 h-5 accent-primary rounded"
-            />
-            <span>{t('common.showHidden')}</span>
-          </label>
+          <button
+            type="button"
+            aria-pressed={showHiddenSubjects}
+            onClick={() => setShowHiddenSubjects((prev) => !prev)}
+            className={`inline-flex items-center rounded-full px-3.5 py-1.5 min-h-[36px] text-[13px] font-semibold transition-colors cursor-pointer ${
+              showHiddenSubjects
+                ? 'bg-primary text-primary-foreground shadow-xs'
+                : 'bg-secondary/75 text-muted-foreground hover:bg-secondary'
+            }`}
+          >
+            {t('common.hiddenCount', { count: hiddenSubjectsCount })}
+          </button>
 
           <ul className="space-y-2.5">
             {visibleSubjects.map((subject) => {
@@ -1281,35 +1283,17 @@ export function SettingsScreen({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-2.5">
-            <div className="space-y-1.5">
-              <label className="block text-xs font-semibold text-foreground">
-                {t('settings.dueRuleLabel')}
-              </label>
-              <select
-                value={defaultDueRule}
-                onChange={(e) => setDefaultDueRule(e.target.value as DueRule)}
-                className="w-full min-h-[48px] rounded-[18px] border border-input bg-white/80 dark:bg-card px-3 text-sm text-foreground"
-              >
-                <option value="all">{t('people.dueRuleAllShort')}</option>
-                <option value="any">{t('people.dueRuleAnyShort')}</option>
-                <option value="familyHours">
-                  {t('people.dueRuleFamilyHours')}
-                </option>
-              </select>
-            </div>
-            <div className="space-y-1.5">
-              <label className="block text-xs font-semibold text-foreground">
-                {t('settings.backupDaysLabel')}
-              </label>
-              <Input
-                type="number"
-                min="0"
-                value={backupEveryDays}
-                onChange={(e) => setBackupEveryDays(e.target.value)}
-                className="px-3 text-sm"
-              />
-            </div>
+          <div className="space-y-1.5">
+            <label className="block text-xs font-semibold text-foreground">
+              {t('settings.backupDaysLabel')}
+            </label>
+            <Input
+              type="number"
+              min="0"
+              value={backupEveryDays}
+              onChange={(e) => setBackupEveryDays(e.target.value)}
+              className="px-3 text-sm"
+            />
           </div>
 
           <Button type="submit" variant="accent" className="w-full">

@@ -150,7 +150,7 @@ describe('buildParentMessage', () => {
     // Student A: 3h, 1,425 | Student B: 3h, 1,350 | Total earned: 2,775 | Paid: 275 | Balance: 2,500
     expect(message).toBe(
       [
-        'ሰላም ወ/ሮ Parent A! እንዴት ነዎት?',
+        'ሰላም Parent A! እንዴት ነዎት?',
         'የStudent A እና የStudent B የትምህርት ማጠቃለያ (ታኅሣሥ 7 – ታኅሣሥ 13)፦',
         'Student A፦ 3 ሰዓት — 1,425 ብር\nትምህርቶች፦ ሂሳብ፣ ኬሚስትሪ',
         'Student B፦ 3 ሰዓት — 1,350 ብር\nትምህርቶች፦ ሂሳብ፣ ኢኮኖሚክስ',
@@ -234,7 +234,7 @@ describe('buildParentMessage', () => {
 
     expect(message).toBe(
       [
-        'ሰላም ወ/ሮ Parent A! እንዴት ነዎት?',
+        'ሰላም Parent A! እንዴት ነዎት?',
         'ምንም ቀሪ ሂሳብ የለም።\nተጨማሪ የተከፈለ፦ 1,025 ብር — ለቀጣይ ትምህርቶች ይቆጠራል።',
         'እናመሰግናለን!',
       ].join('\n\n'),

@@ -268,17 +268,9 @@ export function calculateFamilyLedger(params: {
     (s) => s.active || s.unpaidHours > UNPAID_HOURS_EPSILON,
   );
 
-  let isDue = false;
-  if (countingStudents.length > 0) {
-    if (family.dueRule === 'all') {
-      isDue = countingStudents.every((s) => s.hasFinishedCycle);
-    } else if (family.dueRule === 'any') {
-      isDue = countingStudents.some((s) => s.hasFinishedCycle);
-    } else if (family.dueRule === 'familyHours') {
-      const targetHours = family.familyDueHours ?? 0;
-      isDue = targetHours > 0 && totalUnpaidHours + UNPAID_HOURS_EPSILON >= targetHours;
-    }
-  }
+  const isDue =
+    countingStudents.length > 0 &&
+    countingStudents.every((s) => s.hasFinishedCycle);
 
   return {
     familyId: family.id,

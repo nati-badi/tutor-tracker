@@ -282,7 +282,7 @@ describe('cycle and family due rules', () => {
     expect(bothDone.isDue).toBe(true);
   });
 
-  it('supports "any" and "familyHours" due rules and never marks empty family due', () => {
+  it('ignores non-"all" due rules and never marks empty family due', () => {
     const sessions: MoneySession[] = [
       { id: 's1', studentId: 'student-a', date: '2026-12-01', hours: 12, pricePerHour: 47500, createdAt: 1 },
       { id: 's2', studentId: 'student-b', date: '2026-12-01', hours: 6, pricePerHour: 45000, createdAt: 2 },
@@ -294,7 +294,7 @@ describe('cycle and family due rules', () => {
       sessions,
       payments: [],
     });
-    expect(anyRule.isDue).toBe(true);
+    expect(anyRule.isDue).toBe(false);
 
     const familyHoursRule = calculateFamilyLedger({
       family: { id: 'family-1', dueRule: 'familyHours', familyDueHours: 18 },
@@ -302,7 +302,7 @@ describe('cycle and family due rules', () => {
       sessions,
       payments: [],
     });
-    expect(familyHoursRule.isDue).toBe(true);
+    expect(familyHoursRule.isDue).toBe(false);
 
     const emptyFamily = calculateFamilyLedger({
       family: { id: 'family-1', dueRule: 'all' },
