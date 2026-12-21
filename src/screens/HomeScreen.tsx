@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import {
   AlertCircle,
+  BarChart3,
   CalendarClock,
   Clock,
   CloudUpload,
@@ -14,6 +15,7 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { MoreExpander } from '@/components/ui/more-expander';
 import { Progress } from '@/components/ui/progress';
 import { Separator } from '@/components/ui/separator';
 import type {
@@ -40,7 +42,7 @@ import {
 } from '../logic/dates';
 import { formatBirr } from '../logic/money';
 
-interface HomeScreenProps {
+export interface HomeScreenProps {
   families: Family[];
   students: Student[];
   subjects: Subject[];
@@ -205,6 +207,20 @@ export function HomeScreen({
   const ethMonthName =
     getEthiopianMonths(lang)[dashboard.money.ethiopianMonth - 1] ?? '';
 
+  const weekTotals = useMemo(() => {
+    const done = dashboard.weeklyProgress.reduce(
+      (sum, item) => sum + item.doneHours,
+      0,
+    );
+    const target = dashboard.weeklyProgress.reduce(
+      (sum, item) => sum + item.targetHours,
+      0,
+    );
+    return { done, target };
+  }, [dashboard.weeklyProgress]);
+
+  const visibleInsights = dashboard.insights.slice(0, 2);
+
   function renderInsightText(insight: DashboardInsight): string {
     switch (insight.type) {
       case 'student_behind_month':
@@ -228,7 +244,7 @@ export function HomeScreen({
   }
 
   return (
-    <div className="space-y-5 pb-20">
+    <div className="space-y-4 pb-20">
       {/* Demo data banner */}
       {showDemoBanner && (
         <div className="rounded-[20px] bg-money-bg text-money-fg px-4 py-3 space-y-2.5">
@@ -319,9 +335,13 @@ export function HomeScreen({
         </Card>
       ) : (
         <>
-          {/* 1) Alerts — show only what applies */}
+          {/* 1) Alerts first — show only what applies */}
           {dashboard.alerts.length > 0 && (
-            <section aria-label={t('home.alertsTitle')} className="space-y-2.5">
+            <section
+              aria-label={t('home.alertsTitle')}
+              data-testid="home-alerts"
+              className="space-y-2.5"
+            >
               {dashboard.alerts.map((alert) => {
                 if (alert.type === 'payment_due') {
                   const reason =
@@ -417,84 +437,93 @@ export function HomeScreen({
             </section>
           )}
 
-          {/* 2) This week (Monday to Sunday) */}
-          <Card className="p-5 space-y-4">
-            <div className="flex items-baseline justify-between gap-2">
-              <h2 className="text-[17px] font-bold text-foreground leading-tight">
-                {t('home.thisWeekTitle')}
-              </h2>
-              <span className="text-[12px] font-medium text-muted-foreground shrink-0">
+          {/* 2) This week — shows main number, details open on tap */}
+          <MoreExpander
+            data-testid="home-block-week"
+            icon={<Clock className="w-4 h-4" />}
+            title={t('home.thisWeekTitle')}
+            value={t('home.weeklyHoursProgress', {
+              done: formatDashboardHours(weekTotals.done),
+              target: formatDashboardHours(weekTotals.target),
+            })}
+          >
+            <div className="space-y-4 pt-1">
+              <div className="text-[12px] font-medium text-muted-foreground">
                 {t('home.thisWeekRange', {
                   from: formatEthiopianMonthDay(
                     dashboard.weekRange.weekStart,
                     lang,
                   ),
-                  to: formatEthiopianMonthDay(dashboard.weekRange.weekEnd, lang),
-                })}
-              </span>
-            </div>
-
-            {dashboard.weeklyProgress.length === 0 ? (
-              <p className="text-[14px] text-muted-foreground">
-                {t('home.noStudentsYet')}
-              </p>
-            ) : (
-              <div className="space-y-4">
-                {dashboard.weeklyProgress.map((item) => {
-                  const student = studentById.get(item.studentId);
-                  const lastSubject = item.lastSession
-                    ? subjectById.get(item.lastSession.subjectId)
-                    : null;
-                  const isRepeating = repeatingStudentIds.has(item.studentId);
-
-                  return (
-                    <div key={item.studentId} className="space-y-2">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-[16px] font-bold text-foreground truncate min-w-0">
-                          {item.studentName}
-                        </span>
-                        <div className="flex items-center gap-2 shrink-0">
-                          <span className="text-[17px] font-bold tabular-nums text-foreground">
-                            {t('home.weeklyHoursProgress', {
-                              done: formatDashboardHours(item.doneHours),
-                              target: formatDashboardHours(item.targetHours),
-                            })}
-                          </span>
-                          {student && item.lastSession && (
-                            <button
-                              type="button"
-                              disabled={isRepeating}
-                              onClick={() => void onRepeatLastSession(student)}
-                              aria-label={`${t('home.repeatLast')}: ${item.studentName}${lastSubject ? ` · ${getLocalizedName(lastSubject, lang)}` : ''}`}
-                              title={t('home.repeatLast')}
-                              className="w-9 h-9 rounded-full bg-secondary/80 hover:bg-secondary text-primary dark:text-foreground flex items-center justify-center shrink-0 active:scale-95 disabled:opacity-45 cursor-pointer transition-colors"
-                            >
-                              <RotateCcw className="w-4 h-4" />
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                      <Progress
-                        value={item.progressPct}
-                        className="h-3"
-                        indicatorClassName={
-                          item.isComplete ? 'bg-paid-fg' : 'bg-primary'
-                        }
-                      />
-                    </div>
-                  );
+                  to: formatEthiopianMonthDay(
+                    dashboard.weekRange.weekEnd,
+                    lang,
+                  ),
                 })}
               </div>
-            )}
-          </Card>
 
-          {/* 3) Money: owed by each parent + collected this Ethiopian month */}
-          <Card className="p-5 space-y-4">
-            <h2 className="text-[17px] font-bold text-foreground leading-tight">
-              {t('home.moneyTitle')}
-            </h2>
+              {dashboard.weeklyProgress.length === 0 ? (
+                <p className="text-[14px] text-muted-foreground">
+                  {t('home.noStudentsYet')}
+                </p>
+              ) : (
+                <div className="space-y-4">
+                  {dashboard.weeklyProgress.map((item) => {
+                    const student = studentById.get(item.studentId);
+                    const lastSubject = item.lastSession
+                      ? subjectById.get(item.lastSession.subjectId)
+                      : null;
+                    const isRepeating = repeatingStudentIds.has(item.studentId);
 
-            <div className="space-y-4">
+                    return (
+                      <div key={item.studentId} className="space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[15px] font-bold text-foreground truncate min-w-0">
+                            {item.studentName}
+                          </span>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <span className="text-[15px] font-bold tabular-nums text-foreground">
+                              {t('home.weeklyHoursProgress', {
+                                done: formatDashboardHours(item.doneHours),
+                                target: formatDashboardHours(item.targetHours),
+                              })}
+                            </span>
+                            {student && item.lastSession && (
+                              <button
+                                type="button"
+                                disabled={isRepeating}
+                                onClick={() => void onRepeatLastSession(student)}
+                                aria-label={`${t('home.repeatLast')}: ${item.studentName}${lastSubject ? ` · ${getLocalizedName(lastSubject, lang)}` : ''}`}
+                                title={t('home.repeatLast')}
+                                className="w-9 h-9 rounded-full bg-secondary/80 hover:bg-secondary text-primary dark:text-foreground flex items-center justify-center shrink-0 active:scale-95 disabled:opacity-45 cursor-pointer transition-colors"
+                              >
+                                <RotateCcw className="w-4 h-4" />
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                        <Progress
+                          value={item.progressPct}
+                          className="h-3"
+                          indicatorClassName={
+                            item.isComplete ? 'bg-paid-fg' : 'bg-primary'
+                          }
+                        />
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </MoreExpander>
+
+          {/* 3) Money — shows main total owed, details open on tap */}
+          <MoreExpander
+            data-testid="home-block-money"
+            icon={<Wallet className="w-4 h-4" />}
+            title={t('home.moneyTitle')}
+            value={`${formatBirr(dashboard.money.totalOwedSantim)} ${t('common.birr')}`}
+          >
+            <div className="space-y-4 pt-1">
               {dashboard.money.parents.map((parent, idx) => {
                 const family = familyById.get(parent.familyId);
                 return (
@@ -506,16 +535,19 @@ export function HomeScreen({
                           {parent.parentLabel}
                         </div>
                         <div className="mt-1 flex items-baseline gap-2">
-                          <span className="text-[36px] font-bold tracking-tight text-foreground tabular-nums leading-none">
+                          <span className="text-[28px] font-bold tracking-tight text-foreground tabular-nums leading-none">
                             {formatBirr(parent.balanceOwedSantim)}
                           </span>
-                          <span className="text-[16px] font-semibold text-muted-foreground">
+                          <span className="text-[15px] font-semibold text-muted-foreground">
                             {t('common.birr')}
                           </span>
                         </div>
                       </div>
                       {parent.creditSantim > 0 && (
-                        <Badge variant="paid" className="px-2.5 py-1 text-[12px] shrink-0">
+                        <Badge
+                          variant="paid"
+                          className="px-2.5 py-1 text-[12px] shrink-0"
+                        >
                           {t('home.credit')}: {formatBirr(parent.creditSantim)}
                         </Badge>
                       )}
@@ -546,59 +578,59 @@ export function HomeScreen({
                   </div>
                 );
               })}
-            </div>
 
-            <Separator />
+              <Separator />
 
-            <div className="flex items-baseline justify-between gap-3 pt-0.5">
-              <span className="text-[14px] font-semibold text-muted-foreground">
-                {t('home.collectedThisMonth', { month: ethMonthName })}
-              </span>
-              <div className="flex items-baseline gap-1.5 shrink-0">
-                <span className="text-[26px] font-bold text-paid-fg tabular-nums leading-none">
-                  {formatBirr(dashboard.money.collectedThisEthiopianMonthSantim)}
-                </span>
+              <div className="flex items-baseline justify-between gap-3 pt-0.5">
                 <span className="text-[14px] font-semibold text-muted-foreground">
-                  {t('common.birr')}
+                  {t('home.collectedThisMonth', { month: ethMonthName })}
                 </span>
+                <div className="flex items-baseline gap-1.5 shrink-0">
+                  <span className="text-[22px] font-bold text-paid-fg tabular-nums leading-none">
+                    {formatBirr(
+                      dashboard.money.collectedThisEthiopianMonthSantim,
+                    )}
+                  </span>
+                  <span className="text-[13px] font-semibold text-muted-foreground">
+                    {t('common.birr')}
+                  </span>
+                </div>
               </div>
             </div>
-          </Card>
+          </MoreExpander>
 
-          {/* 4) Trend: 8-week hours bar chart (plain SVG) */}
-          <Card className="p-5 space-y-3">
-            <div className="flex items-baseline justify-between gap-2">
-              <h2 className="text-[17px] font-bold text-foreground leading-tight">
-                {t('home.trendTitle')}
-              </h2>
-              <span className="text-[13px] font-semibold text-muted-foreground tabular-nums shrink-0">
-                {t('home.trendTotalHours', {
-                  hours: formatDashboardHours(dashboard.trend.totalHours),
-                })}
-              </span>
+          {/* 4) Trend — shows total hours, 8-week chart opens on tap */}
+          <MoreExpander
+            data-testid="home-block-trend"
+            icon={<BarChart3 className="w-4 h-4" />}
+            title={t('home.trendTitle')}
+            value={t('home.trendTotalHours', {
+              hours: formatDashboardHours(dashboard.trend.totalHours),
+            })}
+          >
+            <div className="pt-1">
+              <WeeklyTrendChart
+                trend={dashboard.trend}
+                nowLabel={t('home.trendNow')}
+                ariaLabel={t('home.trendAriaLabel')}
+              />
             </div>
+          </MoreExpander>
 
-            <WeeklyTrendChart
-              trend={dashboard.trend}
-              nowLabel={t('home.trendNow')}
-              ariaLabel={t('home.trendAriaLabel')}
-            />
-          </Card>
-
-          {/* 5) Insights: 1 to 3 short lines */}
-          {dashboard.insights.length > 0 && (
-            <Card className="p-5 space-y-3">
+          {/* 5) Insights — limited to two lines */}
+          {visibleInsights.length > 0 && (
+            <Card data-testid="home-insights" className="p-4 space-y-2.5">
               <div className="flex items-center gap-2">
                 <Lightbulb className="w-4 h-4 text-money-fg shrink-0" />
-                <h2 className="text-[17px] font-bold text-foreground leading-tight">
+                <h2 className="text-[15px] font-bold text-foreground leading-tight">
                   {t('home.insightsTitle')}
                 </h2>
               </div>
-              <ul className="space-y-2.5">
-                {dashboard.insights.map((insight, index) => (
+              <ul className="space-y-2">
+                {visibleInsights.map((insight, index) => (
                   <li
                     key={`${insight.type}-${index}`}
-                    className="text-[15px] font-medium text-foreground leading-snug"
+                    className="text-[14px] font-medium text-foreground leading-snug"
                   >
                     {renderInsightText(insight)}
                   </li>

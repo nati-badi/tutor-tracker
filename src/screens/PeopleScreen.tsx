@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import {
   ArrowLeft,
+  CheckCircle2,
   MessageCircle,
   Pencil,
   Phone,
@@ -8,21 +9,16 @@ import {
   Send,
   UserPlus,
   Users,
-  X,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { Expander } from '@/components/ui/expander';
 import { Input } from '@/components/ui/input';
 import { ListRow } from '@/components/ui/list-row';
+import { MoreExpander } from '@/components/ui/more-expander';
 import { Separator } from '@/components/ui/separator';
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetTitle,
-} from '@/components/ui/sheet';
+import { Stepper } from '@/components/ui/stepper';
 import { EthiopianDatePicker } from '../components/EthiopianDatePicker';
 import type {
   Family,
@@ -70,16 +66,21 @@ export interface PeopleScreenProps {
   onToggleStudentActive: (studentId: string, active: boolean) => Promise<void>;
 }
 
+interface AddedStudentSummary {
+  id: string;
+  name: string;
+  gradeLabel?: string;
+}
+
 type PeopleView =
   | { type: 'list' }
   | { type: 'parent_detail'; familyId: string }
-  | { type: 'single_student_step1' }
-  | { type: 'single_student_step2' }
-  | { type: 'family_step1' }
   | {
-      type: 'family_step2';
-      familyId: string;
-      addedStudents: Array<{ id: string; name: string; gradeLabel?: string }>;
+      type: 'wizard';
+      mode: 'student' | 'family';
+      step: 1 | 2 | 3;
+      createdFamilyId?: string;
+      addedStudents: AddedStudentSummary[];
     }
   | { type: 'edit_family'; family: Family; returnFamilyId?: string }
   | { type: 'add_student'; familyId: string; returnFamilyId?: string }
@@ -209,18 +210,11 @@ export function PeopleScreen({
     setView({ type: 'parent_detail', familyId });
   }
 
-  function startSingleStudentFlow() {
+  function startWizard(mode: 'student' | 'family') {
     setAddMenuOpen(false);
     resetStudentFields();
     resetParentFields();
-    setView({ type: 'single_student_step1' });
-  }
-
-  function startFamilyFlow() {
-    setAddMenuOpen(false);
-    resetParentFields();
-    resetStudentFields();
-    setView({ type: 'family_step1' });
+    setView({ type: 'wizard', mode, step: 1, addedStudents: [] });
   }
 
   function openEditFamily(family: Family, returnFamilyId?: string) {
@@ -278,14 +272,54 @@ export function PeopleScreen({
     };
   }
 
-  async function handleSaveSingleStudent(e: React.FormEvent) {
-    e.preventDefault();
-    if (!stuName.trim() || !famParentPhone.trim()) return;
+  async function handleWizardStep1Next() {
+    if (view.type !== 'wizard' || !stuName.trim()) return;
+
+    // If family already created (user tapped "Add another student" from Step 3), save directly to it
+    if (view.createdFamilyId) {
+      setSaving(true);
+      try {
+        const student = buildStudentRecord(view.createdFamilyId);
+        const gradeSelection = stuGradeId
+          ? ({ mode: 'new', gradeId: stuGradeId } as const)
+          : undefined;
+        await onSaveStudent(student, gradeSelection);
+        const grade = stuGradeId ? gradeById.get(stuGradeId) : undefined;
+        setView({
+          ...view,
+          step: 3,
+          addedStudents: [
+            ...view.addedStudents,
+            {
+              id: student.id,
+              name: student.name,
+              gradeLabel: grade ? getLocalizedName(grade, lang) : undefined,
+            },
+          ],
+        });
+      } finally {
+        setSaving(false);
+      }
+      return;
+    }
+
+    setView({ ...view, step: 2 });
+  }
+
+  async function handleWizardStep2Next() {
+    if (view.type !== 'wizard' || !stuName.trim() || !famParentPhone.trim()) {
+      return;
+    }
     setSaving(true);
     try {
+      const resolvedFamilyName =
+        famName.trim() ||
+        (view.mode === 'family' ? famParentName.trim() : '') ||
+        stuName.trim();
+
       const family: Family = {
         id: crypto.randomUUID(),
-        name: stuName.trim(),
+        name: resolvedFamilyName,
         parentName: famParentName.trim() || undefined,
         parentPhone: famParentPhone.trim(),
         parentTelegramUsername: famTelegram.trim() || undefined,
@@ -293,77 +327,27 @@ export function PeopleScreen({
         active: true,
       };
       await onSaveFamily(family);
+
       const student = buildStudentRecord(family.id);
       const gradeSelection = stuGradeId
         ? ({ mode: 'new', gradeId: stuGradeId } as const)
         : undefined;
       await onSaveStudent(student, gradeSelection);
-      setView({ type: 'list' });
-    } finally {
-      setSaving(false);
-    }
-  }
 
-  async function handleFamilyStep1Next(e: React.FormEvent) {
-    e.preventDefault();
-    if (!famName.trim() || !famParentPhone.trim()) return;
-    setSaving(true);
-    try {
-      const family: Family = {
-        id: crypto.randomUUID(),
-        name: famName.trim(),
-        parentName: famParentName.trim() || undefined,
-        parentPhone: famParentPhone.trim(),
-        parentTelegramUsername: famTelegram.trim() || undefined,
-        dueRule: 'all',
-        active: true,
-      };
-      await onSaveFamily(family);
-      resetStudentFields();
-      setView({
-        type: 'family_step2',
-        familyId: family.id,
-        addedStudents: [],
-      });
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  async function handleFamilyStep2Save(addAnother: boolean) {
-    if (view.type !== 'family_step2') return;
-    if (!stuName.trim()) {
-      if (!addAnother && view.addedStudents.length > 0) {
-        setView({ type: 'list' });
-      }
-      return;
-    }
-    setSaving(true);
-    try {
-      const student = buildStudentRecord(view.familyId);
-      const gradeSelection = stuGradeId
-        ? ({ mode: 'new', gradeId: stuGradeId } as const)
-        : undefined;
-      await onSaveStudent(student, gradeSelection);
       const grade = stuGradeId ? gradeById.get(stuGradeId) : undefined;
-      const nextAdded = [
-        ...view.addedStudents,
-        {
-          id: student.id,
-          name: student.name,
-          gradeLabel: grade ? getLocalizedName(grade, lang) : undefined,
-        },
-      ];
-      if (addAnother) {
-        resetStudentFields();
-        setView({
-          type: 'family_step2',
-          familyId: view.familyId,
-          addedStudents: nextAdded,
-        });
-      } else {
-        setView({ type: 'list' });
-      }
+      setView({
+        ...view,
+        step: 3,
+        createdFamilyId: family.id,
+        addedStudents: [
+          ...view.addedStudents,
+          {
+            id: student.id,
+            name: student.name,
+            gradeLabel: grade ? getLocalizedName(grade, lang) : undefined,
+          },
+        ],
+      });
     } finally {
       setSaving(false);
     }
@@ -442,404 +426,295 @@ export function PeopleScreen({
 
   function renderStudentFieldsCard() {
     return (
-      <Card className="p-5 space-y-5">
-        <div className="space-y-1.5">
-          <label className="block text-[15px] font-semibold text-foreground">
-            {t('people.studentName')}
-          </label>
-          <Input
-            type="text"
-            required
-            value={stuName}
-            onChange={(e) => setStuName(e.target.value)}
-            placeholder="Student A"
-          />
-        </div>
-
-        <div className="space-y-1.5">
-          <label className="block text-[15px] font-semibold text-foreground">
-            {t('people.grade')}
-          </label>
-          <select
-            value={stuGradeId}
-            onChange={(e) => setStuGradeId(e.target.value)}
-            className="w-full min-h-[48px] rounded-[18px] border border-input bg-white/80 dark:bg-card px-3.5 text-[16px] text-foreground"
-          >
-            {selectableGrades.map((g) => (
-              <option key={g.id} value={g.id}>
-                {getLocalizedName(g, lang)}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="space-y-1.5">
-          <label className="block text-[15px] font-semibold text-foreground">
-            {t('people.monthStart')}
-          </label>
-          <EthiopianDatePicker
-            value={stuMonthStart}
-            onChange={setStuMonthStart}
-          />
-        </div>
-
-        <div className="space-y-1.5">
-          <label className="block text-[15px] font-semibold text-foreground">
-            {t('people.hoursPerWeek')}
-          </label>
-          <Input
-            type="number"
-            min="0.5"
-            step="0.5"
-            value={stuHoursPerWeek}
-            onChange={(e) => setStuHoursPerWeek(e.target.value)}
-            className="px-3.5"
-          />
-          {(() => {
-            const parsed = Number(stuHoursPerWeek);
-            const effectivePerWeek =
-              Number.isFinite(parsed) && parsed > 0
-                ? parsed
-                : (settings.defaultHoursPerWeek ?? DEFAULT_HOURS_PER_WEEK);
-            const monthlyHours =
-              Math.round(getExpectedHoursForMonth(effectivePerWeek) * 10) / 10;
-            return (
-              <p className="text-[13px] text-muted-foreground">
-                {t('people.hoursPerWeekLive', { hours: monthlyHours })}
-              </p>
-            );
-          })()}
-        </div>
-
-        <div className="space-y-1.5">
-          <label className="block text-[15px] font-semibold text-foreground">
-            {t('people.priceOverride')}
-          </label>
-          <Input
-            type="number"
-            min="0"
-            step="any"
-            value={stuPriceOverride}
-            onChange={(e) => setStuPriceOverride(e.target.value)}
-            placeholder={t('people.priceOverridePlaceholder')}
-          />
-        </div>
-
-        <div className="space-y-1.5">
-          <label className="block text-[15px] font-semibold text-foreground">
-            {t('people.studentPhone')}
-          </label>
-          <Input
-            type="tel"
-            value={stuPhone}
-            onChange={(e) => setStuPhone(e.target.value)}
-            placeholder="0900000000"
-          />
-        </div>
-
-        <div className="space-y-1.5">
-          <label className="block text-[15px] font-semibold text-foreground">
-            {t('people.studentTelegram')}
-          </label>
-          <Input
-            type="text"
-            value={stuTelegram}
-            onChange={(e) => setStuTelegram(e.target.value)}
-            placeholder="@username"
-          />
-        </div>
-      </Card>
-    );
-  }
-
-  // Single-student flow, Step 1: Student details
-  if (view.type === 'single_student_step1') {
-    return (
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (!stuName.trim()) return;
-          setView({ type: 'single_student_step2' });
-        }}
-        className="space-y-5 pb-12"
-      >
-        <div className="flex items-center justify-between gap-3">
-          <div className="min-w-0">
-            <h2 className="text-[20px] font-bold text-foreground truncate">
-              {t('people.addStudentOption')}
-            </h2>
-            <p className="text-[13px] text-muted-foreground mt-0.5">
-              {t('people.singleStudentStep1')}
-            </p>
-          </div>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => setView({ type: 'list' })}
-            className="shrink-0"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            <span>{t('common.back')}</span>
-          </Button>
-        </div>
-
-        {renderStudentFieldsCard()}
-
-        <Button
-          type="submit"
-          size="lg"
-          className="w-full min-h-[56px] text-[17px]"
-        >
-          {t('common.next')}
-        </Button>
-      </form>
-    );
-  }
-
-  // Single-student flow, Step 2: Parent or guardian details
-  if (view.type === 'single_student_step2') {
-    return (
-      <form onSubmit={handleSaveSingleStudent} className="space-y-5 pb-12">
-        <div className="flex items-center justify-between gap-3">
-          <div className="min-w-0">
-            <h2 className="text-[20px] font-bold text-foreground truncate">
-              {t('people.addStudentOption')}
-            </h2>
-            <p className="text-[13px] text-muted-foreground mt-0.5">
-              {t('people.singleStudentStep2')}
-            </p>
-          </div>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => setView({ type: 'single_student_step1' })}
-            className="shrink-0"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            <span>{t('common.back')}</span>
-          </Button>
-        </div>
-
+      <div className="space-y-4">
         <Card className="p-5 space-y-5">
           <div className="space-y-1.5">
             <label className="block text-[15px] font-semibold text-foreground">
-              {t('people.parentName')}
+              {t('people.studentName')}
             </label>
             <Input
               type="text"
-              value={famParentName}
-              onChange={(e) => setFamParentName(e.target.value)}
-              placeholder="Parent A"
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <label className="block text-[15px] font-semibold text-foreground">
-              {t('people.parentPhone')}
-            </label>
-            <Input
-              type="tel"
               required
-              value={famParentPhone}
-              onChange={(e) => setFamParentPhone(e.target.value)}
-              placeholder="0900000000"
+              value={stuName}
+              onChange={(e) => setStuName(e.target.value)}
+              placeholder="Student A"
             />
           </div>
 
           <div className="space-y-1.5">
             <label className="block text-[15px] font-semibold text-foreground">
-              {t('people.telegramOptional')}
+              {t('people.grade')}
+            </label>
+            <select
+              value={stuGradeId}
+              onChange={(e) => setStuGradeId(e.target.value)}
+              className="w-full min-h-[48px] rounded-[18px] border border-input bg-white/80 dark:bg-card px-3.5 text-[16px] text-foreground"
+            >
+              {selectableGrades.map((g) => (
+                <option key={g.id} value={g.id}>
+                  {getLocalizedName(g, lang)}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="block text-[15px] font-semibold text-foreground">
+              {t('people.hoursPerWeek')}
             </label>
             <Input
-              type="text"
-              value={famTelegram}
-              onChange={(e) => setFamTelegram(e.target.value)}
-              placeholder="@username"
+              type="number"
+              min="0.5"
+              step="0.5"
+              value={stuHoursPerWeek}
+              onChange={(e) => setStuHoursPerWeek(e.target.value)}
+              className="px-3.5"
             />
+            {(() => {
+              const parsed = Number(stuHoursPerWeek);
+              const effectivePerWeek =
+                Number.isFinite(parsed) && parsed > 0
+                  ? parsed
+                  : (settings.defaultHoursPerWeek ?? DEFAULT_HOURS_PER_WEEK);
+              const monthlyHours =
+                Math.round(getExpectedHoursForMonth(effectivePerWeek) * 10) /
+                10;
+              return (
+                <p className="text-[13px] text-muted-foreground">
+                  {t('people.hoursPerWeekLive', { hours: monthlyHours })}
+                </p>
+              );
+            })()}
           </div>
         </Card>
 
-        <Button
-          type="submit"
-          size="lg"
-          disabled={saving}
-          className="w-full min-h-[56px] text-[17px]"
-        >
-          {saving ? t('common.saving') : t('common.save')}
-        </Button>
-      </form>
-    );
-  }
-
-  // Family flow, Step 1: Parent / family details
-  if (view.type === 'family_step1') {
-    return (
-      <form onSubmit={handleFamilyStep1Next} className="space-y-5 pb-12">
-        <div className="flex items-center justify-between gap-3">
-          <div className="min-w-0">
-            <h2 className="text-[20px] font-bold text-foreground truncate">
-              {t('people.addFamilyOption')}
-            </h2>
-            <p className="text-[13px] text-muted-foreground mt-0.5">
-              {t('people.familyStep1')}
-            </p>
-          </div>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => setView({ type: 'list' })}
-            className="shrink-0"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            <span>{t('common.back')}</span>
-          </Button>
-        </div>
-
-        <Card className="p-5 space-y-5">
-          <div className="space-y-1.5">
-            <label className="block text-[15px] font-semibold text-foreground">
-              {t('people.familyName')}
-            </label>
-            <Input
-              type="text"
-              required
-              value={famName}
-              onChange={(e) => setFamName(e.target.value)}
-              placeholder="Demo Family"
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <label className="block text-[15px] font-semibold text-foreground">
-              {t('people.parentName')}
-            </label>
-            <Input
-              type="text"
-              value={famParentName}
-              onChange={(e) => setFamParentName(e.target.value)}
-              placeholder="Parent A"
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <label className="block text-[15px] font-semibold text-foreground">
-              {t('people.parentPhone')}
-            </label>
-            <Input
-              type="tel"
-              required
-              value={famParentPhone}
-              onChange={(e) => setFamParentPhone(e.target.value)}
-              placeholder="0900000000"
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <label className="block text-[15px] font-semibold text-foreground">
-              {t('people.telegramOptional')}
-            </label>
-            <Input
-              type="text"
-              value={famTelegram}
-              onChange={(e) => setFamTelegram(e.target.value)}
-              placeholder="@username"
-            />
-          </div>
-        </Card>
-
-        <Button
-          type="submit"
-          size="lg"
-          disabled={saving}
-          className="w-full min-h-[56px] text-[17px]"
-        >
-          {saving ? t('common.saving') : t('common.next')}
-        </Button>
-      </form>
-    );
-  }
-
-  // Family flow, Step 2: Add students one after another
-  if (view.type === 'family_step2') {
-    const hasStudentInput = stuName.trim().length > 0;
-    const hasAddedAny = view.addedStudents.length > 0;
-
-    return (
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          void handleFamilyStep2Save(true);
-        }}
-        className="space-y-5 pb-12"
-      >
-        <div className="flex items-center justify-between gap-3">
-          <div className="min-w-0">
-            <h2 className="text-[20px] font-bold text-foreground truncate">
-              {t('people.addFamilyOption')}
-            </h2>
-            <p className="text-[13px] text-muted-foreground mt-0.5">
-              {t('people.familyStep2')}
-            </p>
-          </div>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => setView({ type: 'list' })}
-            className="shrink-0"
-          >
-            <span>{t('common.done')}</span>
-          </Button>
-        </div>
-
-        {hasAddedAny && (
-          <Card className="p-4 space-y-2">
-            <div className="text-[13px] font-semibold text-muted-foreground">
-              {t('people.addedStudents', { count: view.addedStudents.length })}
+        <MoreExpander data-testid="student-more-fields">
+          <div className="space-y-4 pt-2">
+            <div className="space-y-1.5">
+              <label className="block text-[14px] font-semibold text-foreground">
+                {t('people.monthStart')}
+              </label>
+              <EthiopianDatePicker
+                value={stuMonthStart}
+                onChange={setStuMonthStart}
+              />
             </div>
-            <div className="flex flex-wrap gap-2">
+
+            <div className="space-y-1.5">
+              <label className="block text-[14px] font-semibold text-foreground">
+                {t('people.priceOverride')}
+              </label>
+              <Input
+                type="number"
+                min="0"
+                step="any"
+                value={stuPriceOverride}
+                onChange={(e) => setStuPriceOverride(e.target.value)}
+                placeholder={t('people.priceOverridePlaceholder')}
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="block text-[14px] font-semibold text-foreground">
+                {t('people.studentPhone')}
+              </label>
+              <Input
+                type="tel"
+                value={stuPhone}
+                onChange={(e) => setStuPhone(e.target.value)}
+                placeholder="0900000000"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="block text-[14px] font-semibold text-foreground">
+                {t('people.studentTelegram')}
+              </label>
+              <Input
+                type="text"
+                value={stuTelegram}
+                onChange={(e) => setStuTelegram(e.target.value)}
+                placeholder="@username"
+              />
+            </div>
+          </div>
+        </MoreExpander>
+      </div>
+    );
+  }
+
+  // Unified Stepper flow for Add a student & Add a family
+  if (view.type === 'wizard') {
+    const wizardTitle =
+      view.mode === 'student'
+        ? t('people.addStudentOption')
+        : t('people.addFamilyOption');
+
+    // Step 1: Student (name, grade, hours per week; optional fields under More)
+    if (view.step === 1) {
+      return (
+        <Stepper
+          data-testid="people-wizard-step1"
+          title={wizardTitle}
+          stepIndex={0}
+          totalSteps={3}
+          stepLabel={t('people.stepStudent')}
+          onBack={() =>
+            view.createdFamilyId
+              ? setView({ ...view, step: 3 })
+              : setView({ type: 'list' })
+          }
+          onNext={handleWizardStep1Next}
+          nextLabel={
+            view.createdFamilyId ? t('common.save') : t('common.next')
+          }
+          nextDisabled={!stuName.trim()}
+          nextLoading={saving}
+        >
+          {renderStudentFieldsCard()}
+        </Stepper>
+      );
+    }
+
+    // Step 2: Parent or guardian (name, phone; optional fields under More)
+    if (view.step === 2) {
+      return (
+        <Stepper
+          data-testid="people-wizard-step2"
+          title={wizardTitle}
+          stepIndex={1}
+          totalSteps={3}
+          stepLabel={t('people.stepParent')}
+          onBack={() => setView({ ...view, step: 1 })}
+          onNext={handleWizardStep2Next}
+          nextLabel={t('common.next')}
+          nextDisabled={!famParentPhone.trim()}
+          nextLoading={saving}
+        >
+          <div className="space-y-4">
+            <Card className="p-5 space-y-5">
+              <div className="space-y-1.5">
+                <label className="block text-[15px] font-semibold text-foreground">
+                  {t('people.parentName')}
+                </label>
+                <Input
+                  type="text"
+                  value={famParentName}
+                  onChange={(e) => setFamParentName(e.target.value)}
+                  placeholder="Parent A"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="block text-[15px] font-semibold text-foreground">
+                  {t('people.parentPhone')}
+                </label>
+                <Input
+                  type="tel"
+                  required
+                  value={famParentPhone}
+                  onChange={(e) => setFamParentPhone(e.target.value)}
+                  placeholder="0900000000"
+                />
+              </div>
+            </Card>
+
+            <MoreExpander data-testid="parent-more-fields">
+              <div className="space-y-4 pt-2">
+                {view.mode === 'family' && (
+                  <div className="space-y-1.5">
+                    <label className="block text-[14px] font-semibold text-foreground">
+                      {t('people.familyName')}
+                    </label>
+                    <Input
+                      type="text"
+                      value={famName}
+                      onChange={(e) => setFamName(e.target.value)}
+                      placeholder="Demo Family"
+                    />
+                  </div>
+                )}
+
+                <div className="space-y-1.5">
+                  <label className="block text-[14px] font-semibold text-foreground">
+                    {t('people.telegramOptional')}
+                  </label>
+                  <Input
+                    type="text"
+                    value={famTelegram}
+                    onChange={(e) => setFamTelegram(e.target.value)}
+                    placeholder="@username"
+                  />
+                </div>
+              </div>
+            </MoreExpander>
+          </div>
+        </Stepper>
+      );
+    }
+
+    // Step 3: Final step offering "Add another student" and "Done"
+    return (
+      <Stepper
+        data-testid="people-wizard-step3"
+        title={wizardTitle}
+        stepIndex={2}
+        totalSteps={3}
+        stepLabel={t('people.stepDone')}
+        onBack={() => setView({ type: 'list' })}
+        hideBack
+        hideNext
+        footerExtra={
+          <div className="space-y-2.5">
+            <Button
+              type="button"
+              variant="secondary"
+              size="lg"
+              data-testid="wizard-add-another-student"
+              onClick={() => {
+                resetStudentFields();
+                setView({ ...view, step: 1 });
+              }}
+              className="w-full min-h-[54px] text-[16px]"
+            >
+              <UserPlus className="w-4 h-4" />
+              <span>{t('people.addAnotherStudent')}</span>
+            </Button>
+            <Button
+              type="button"
+              size="lg"
+              data-testid="wizard-done"
+              onClick={() => setView({ type: 'list' })}
+              className="w-full min-h-[54px] text-[16px]"
+            >
+              {t('common.done')}
+            </Button>
+          </div>
+        }
+      >
+        <Card className="p-5 space-y-3">
+          <div className="flex items-center gap-2.5 text-paid-fg">
+            <CheckCircle2 className="w-5 h-5 shrink-0" />
+            <p className="text-[15px] font-semibold text-foreground">
+              {t('people.studentAddedMessage')}
+            </p>
+          </div>
+          {view.addedStudents.length > 0 && (
+            <div className="flex flex-wrap gap-2 pt-1">
               {view.addedStudents.map((item) => (
                 <Badge
                   key={item.id}
                   variant="paid"
-                  className="px-3 py-1 text-[12px]"
+                  className="px-3 py-1 text-[13px]"
                 >
                   {item.name}
                   {item.gradeLabel ? ` · ${item.gradeLabel}` : ''}
                 </Badge>
               ))}
             </div>
-          </Card>
-        )}
-
-        {renderStudentFieldsCard()}
-
-        <div className="space-y-2.5">
-          <Button
-            type="submit"
-            size="lg"
-            disabled={saving || !hasStudentInput}
-            className="w-full min-h-[56px] text-[16px]"
-          >
-            {saving ? t('common.saving') : t('people.saveAndAddAnother')}
-          </Button>
-          {(hasStudentInput || hasAddedAny) && (
-            <Button
-              type="button"
-              variant="outline"
-              size="lg"
-              disabled={saving}
-              onClick={() => void handleFamilyStep2Save(false)}
-              className="w-full min-h-[52px] text-[16px]"
-            >
-              {hasStudentInput ? t('people.saveAndFinish') : t('common.done')}
-            </Button>
           )}
-        </div>
-      </form>
+        </Card>
+      </Stepper>
     );
   }
 
@@ -917,9 +792,11 @@ export function PeopleScreen({
               placeholder="0900000000"
             />
           </div>
+        </Card>
 
-          <div className="space-y-1.5">
-            <label className="block text-[15px] font-semibold text-foreground">
+        <MoreExpander>
+          <div className="space-y-1.5 pt-2">
+            <label className="block text-[14px] font-semibold text-foreground">
               {t('people.telegramOptional')}
             </label>
             <Input
@@ -929,7 +806,7 @@ export function PeopleScreen({
               placeholder="@username"
             />
           </div>
-        </Card>
+        </MoreExpander>
 
         <Button
           type="submit"
@@ -1106,7 +983,7 @@ export function PeopleScreen({
           />
         </Card>
 
-        {/* Students accordion list: one collapsed card per student showing only name and grade */}
+        {/* Students accordion list */}
         <div className="space-y-3">
           <div className="flex items-center justify-between gap-2 px-0.5">
             <span className="text-[13px] font-semibold text-muted-foreground">
@@ -1133,7 +1010,7 @@ export function PeopleScreen({
               const isOpen = expandedStudentId === student.id;
 
               return (
-                <Expander
+                <MoreExpander
                   key={student.id}
                   data-testid={`student-card-${student.id}`}
                   title={student.name}
@@ -1155,7 +1032,7 @@ export function PeopleScreen({
                   }
                   className={!student.active ? 'opacity-70' : undefined}
                 >
-                  <div className="space-y-3 pt-2">
+                  <div className="space-y-3 pt-1">
                     <div className="space-y-1 text-[13px] text-muted-foreground">
                       <p>
                         {t('people.hoursPerWeekValue', {
@@ -1219,7 +1096,7 @@ export function PeopleScreen({
                       </Button>
                     </div>
                   </div>
-                </Expander>
+                </MoreExpander>
               );
             })}
           </div>
@@ -1270,6 +1147,7 @@ export function PeopleScreen({
         <Button
           type="button"
           size="sm"
+          data-testid="people-add-button"
           onClick={() => setAddMenuOpen(true)}
           className="shrink-0"
         >
@@ -1277,69 +1155,29 @@ export function PeopleScreen({
         </Button>
       </div>
 
-      {/* + Add menu Sheet */}
-      <Sheet open={addMenuOpen} onOpenChange={setAddMenuOpen}>
-        <SheetContent aria-label={t('people.addMenuTitle')}>
-          <div className="space-y-4">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <SheetTitle>{t('people.addMenuTitle')}</SheetTitle>
-                <SheetDescription className="sr-only">
-                  {t('people.addMenuTitle')}
-                </SheetDescription>
-              </div>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                onClick={() => setAddMenuOpen(false)}
-                aria-label={t('common.close')}
-                className="rounded-full -mr-1 -mt-1"
-              >
-                <X className="w-5 h-5" />
-              </Button>
-            </div>
-
-            <div className="space-y-2.5">
-              <button
-                type="button"
-                onClick={startSingleStudentFlow}
-                className="w-full min-h-[68px] rounded-[20px] bg-secondary/75 hover:bg-secondary p-4 text-left flex items-center gap-3.5 transition-colors motion-reduce:transition-none cursor-pointer"
-              >
-                <div className="w-10 h-10 rounded-full bg-primary/12 text-primary flex items-center justify-center shrink-0">
-                  <UserPlus className="w-5 h-5" />
-                </div>
-                <div className="min-w-0">
-                  <div className="text-[16px] font-bold text-foreground leading-tight">
-                    {t('people.addStudentOption')}
-                  </div>
-                  <div className="text-[13px] text-muted-foreground mt-0.5 leading-snug">
-                    {t('people.addStudentOptionHint')}
-                  </div>
-                </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={startFamilyFlow}
-                className="w-full min-h-[68px] rounded-[20px] bg-secondary/75 hover:bg-secondary p-4 text-left flex items-center gap-3.5 transition-colors motion-reduce:transition-none cursor-pointer"
-              >
-                <div className="w-10 h-10 rounded-full bg-primary/12 text-primary flex items-center justify-center shrink-0">
-                  <Users className="w-5 h-5" />
-                </div>
-                <div className="min-w-0">
-                  <div className="text-[16px] font-bold text-foreground leading-tight">
-                    {t('people.addFamilyOption')}
-                  </div>
-                  <div className="text-[13px] text-muted-foreground mt-0.5 leading-snug">
-                    {t('people.addFamilyOptionHint')}
-                  </div>
-                </div>
-              </button>
-            </div>
-          </div>
-        </SheetContent>
-      </Sheet>
+      {/* + Add menu BottomSheet */}
+      <BottomSheet
+        open={addMenuOpen}
+        onOpenChange={setAddMenuOpen}
+        title={t('people.addMenuTitle')}
+        data-testid="people-add-sheet"
+      >
+        <Card className="overflow-hidden">
+          <ListRow
+            data-testid="add-student-option"
+            icon={<UserPlus className="w-4 h-4" />}
+            title={t('people.addStudentOption')}
+            onClick={() => startWizard('student')}
+          />
+          <Separator />
+          <ListRow
+            data-testid="add-family-option"
+            icon={<Users className="w-4 h-4" />}
+            title={t('people.addFamilyOption')}
+            onClick={() => startWizard('family')}
+          />
+        </Card>
+      </BottomSheet>
 
       {parentRows.length === 0 ? (
         <Card className="p-7 text-center space-y-2">

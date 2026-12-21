@@ -3,6 +3,7 @@ import { ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { MoreExpander } from '@/components/ui/more-expander';
 import { EthiopianDatePicker } from '../components/EthiopianDatePicker';
 import { HelpButton } from '../components/HelpButton';
 import type { Family, Payment, Session, Student } from '../db/types';
@@ -15,7 +16,7 @@ import {
   previewPaymentSettlement,
 } from '../logic/money';
 
-interface AddPaymentScreenProps {
+export interface AddPaymentScreenProps {
   families: Family[];
   students: Student[];
   sessions: Session[];
@@ -165,7 +166,10 @@ export function AddPaymentScreen({
     }
 
     return (
-      <div className="rounded-[22px] bg-paid-bg text-paid-fg px-5 py-4 space-y-2">
+      <div
+        data-testid="payment-settlement-preview"
+        className="rounded-[22px] bg-paid-bg text-paid-fg px-5 py-4 space-y-2"
+      >
         <div className="text-[16px] font-semibold leading-snug">{text}</div>
         <div className="text-[13px] pt-2 border-t border-current/15 flex justify-between gap-2">
           <span>{t('addPayment.balanceAfter')}</span>
@@ -212,15 +216,16 @@ export function AddPaymentScreen({
         </Card>
       ) : (
         <>
-          <Card className="p-5 space-y-6">
-            {/* 1. Family */}
+          <Card className="p-5 space-y-5">
+            {/* 1. Parent / Family */}
             <section className="space-y-2.5">
               <div className="text-[16px] font-semibold text-foreground leading-tight">
-                {t('addPayment.family')}
+                {t('people.parentLabel')}
               </div>
               <div className="space-y-2">
                 {activeFamilies.map((family) => {
                   const selected = family.id === familyId;
+                  const label = family.parentName?.trim() || family.name;
                   return (
                     <button
                       key={family.id}
@@ -232,7 +237,7 @@ export function AddPaymentScreen({
                           : 'bg-secondary/75 text-foreground hover:bg-secondary'
                       }`}
                     >
-                      {family.name}
+                      {label}
                     </button>
                   );
                 })}
@@ -247,15 +252,7 @@ export function AddPaymentScreen({
               )}
             </section>
 
-            {/* 2. Date */}
-            <section className="space-y-2.5">
-              <div className="text-[16px] font-semibold text-foreground leading-tight">
-                {t('addPayment.date')}
-              </div>
-              <EthiopianDatePicker value={date} onChange={setDate} maxDate={today} />
-            </section>
-
-            {/* 3. Amount */}
+            {/* 2. Amount */}
             <section className="space-y-2.5">
               <div className="text-[16px] font-semibold text-foreground leading-tight">
                 {t('addPayment.amount')}
@@ -286,21 +283,35 @@ export function AddPaymentScreen({
               )}
             </section>
 
-            {/* Optional note */}
-            <section className="space-y-2">
-              <div className="text-[15px] font-semibold text-foreground leading-tight">
-                {t('addPayment.note')}
+            {/* 3. Date (today) */}
+            <section className="space-y-2.5">
+              <div className="text-[16px] font-semibold text-foreground leading-tight">
+                {t('addPayment.date')}
               </div>
+              <EthiopianDatePicker
+                value={date}
+                onChange={setDate}
+                maxDate={today}
+              />
+            </section>
+          </Card>
+
+          {/* Optional note under More (closed by default) */}
+          <MoreExpander data-testid="add-payment-more">
+            <div className="space-y-2 pt-2">
+              <label className="block text-[15px] font-semibold text-foreground leading-tight">
+                {t('addPayment.note')}
+              </label>
               <Input
                 type="text"
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
                 placeholder={t('addPayment.notePlaceholder')}
               />
-            </section>
-          </Card>
+            </div>
+          </MoreExpander>
 
-          {/* Live settlement preview */}
+          {/* Live settlement preview — appears only after an amount is typed */}
           {renderPreviewText()}
 
           {error && (

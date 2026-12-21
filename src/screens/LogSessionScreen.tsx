@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { ArrowLeft, ChevronDown, ChevronUp, Minus, Plus } from 'lucide-react';
+import { ArrowLeft, ChevronDown, Minus, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { Separator } from '@/components/ui/separator';
+import { MoreExpander } from '@/components/ui/more-expander';
 import { Textarea } from '@/components/ui/textarea';
 import { EthiopianDatePicker } from '../components/EthiopianDatePicker';
 import { HelpButton } from '../components/HelpButton';
@@ -24,7 +24,7 @@ import {
   resolveSessionPrice,
 } from '../logic/money';
 
-interface LogSessionScreenProps {
+export interface LogSessionScreenProps {
   students: Student[];
   subjects: Subject[];
   studentGrades: StudentGrade[];
@@ -78,21 +78,17 @@ export function LogSessionScreen({
   const [hours, setHours] = useState<number>(initialSession?.hours ?? 1);
   const [date, setDate] = useState<string>(initialSession?.date ?? today);
 
-  const hasInitialNotes = Boolean(
-    initialSession?.topic ||
-      initialSession?.understanding ||
-      initialSession?.homework ||
-      initialSession?.nextPlan,
-  );
-  const [showNotes, setShowNotes] = useState<boolean>(hasInitialNotes);
+  const [lastTimeExpanded, setLastTimeExpanded] = useState(false);
   const [topic, setTopic] = useState<string>(initialSession?.topic ?? '');
-  const [understanding, setUnderstanding] = useState<1 | 2 | 3 | 4 | 5 | undefined>(
-    initialSession?.understanding,
-  );
+  const [understanding, setUnderstanding] = useState<
+    1 | 2 | 3 | 4 | 5 | undefined
+  >(initialSession?.understanding);
   const [homework, setHomework] = useState<HomeworkStatus | undefined>(
     initialSession?.homework,
   );
-  const [nextPlan, setNextPlan] = useState<string>(initialSession?.nextPlan ?? '');
+  const [nextPlan, setNextPlan] = useState<string>(
+    initialSession?.nextPlan ?? '',
+  );
 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -112,6 +108,9 @@ export function LogSessionScreen({
         : lastTime?.homework === 'not_done'
           ? 'logSession.homeworkNotDone'
           : null;
+  const lastTimeHasDetails = Boolean(
+    lastTime?.topic || lastTimeHomeworkKey || lastTime?.nextPlan,
+  );
 
   // Rule 5 & Section 5 Rule 10: Keep saved price when editing unless student or date changed.
   const keepSavedPrice =
@@ -217,7 +216,10 @@ export function LogSessionScreen({
                     <button
                       key={student.id}
                       type="button"
-                      onClick={() => setStudentId(student.id)}
+                      onClick={() => {
+                        setStudentId(student.id);
+                        setLastTimeExpanded(false);
+                      }}
                       className={`min-h-[52px] rounded-[20px] px-4 py-2.5 text-[16px] font-semibold transition-colors cursor-pointer ${
                         selected
                           ? 'bg-primary text-primary-foreground shadow-sm'
@@ -230,48 +232,73 @@ export function LogSessionScreen({
                 })}
               </div>
 
-              {/* Compact "Last time" card */}
+              {/* One-line "Last time" card that expands when tapped */}
               {lastTime && (
-                <div className="rounded-[14px] bg-secondary/60 px-3 py-2 text-[12px] leading-snug text-foreground space-y-0.5">
-                  <div className="flex items-center gap-1.5 flex-wrap">
-                    <span className="font-bold text-primary dark:text-foreground">
-                      {t('logSession.lastTime')}:
-                    </span>
-                    <span className="text-muted-foreground">
-                      {formatEthiopianDate(lastTime.date, lang)}
-                    </span>
-                    {lastTimeSubject && (
-                      <span className="font-semibold">
-                        · {getLocalizedName(lastTimeSubject, lang)}
+                <div
+                  data-testid="last-time-card"
+                  data-state={lastTimeExpanded ? 'open' : 'closed'}
+                  className="rounded-[14px] bg-secondary/60 overflow-hidden"
+                >
+                  <button
+                    type="button"
+                    aria-expanded={lastTimeExpanded}
+                    onClick={() => setLastTimeExpanded((prev) => !prev)}
+                    className="w-full px-3 py-2.5 flex items-center justify-between gap-2 text-left text-[12px] leading-snug text-foreground cursor-pointer hover:bg-secondary/80 transition-colors"
+                  >
+                    <div className="flex items-center gap-1.5 min-w-0 truncate">
+                      <span className="font-bold text-primary dark:text-foreground shrink-0">
+                        {t('logSession.lastTime')}:
                       </span>
-                    )}
-                  </div>
-                  {(lastTime.topic || lastTimeHomeworkKey) && (
-                    <div className="flex items-center gap-x-2.5 gap-y-0.5 flex-wrap">
+                      <span className="text-muted-foreground shrink-0">
+                        {formatEthiopianDate(lastTime.date, lang)}
+                      </span>
+                      {lastTimeSubject && (
+                        <span className="font-semibold truncate">
+                          · {getLocalizedName(lastTimeSubject, lang)}
+                        </span>
+                      )}
+                    </div>
+                    <ChevronDown
+                      className={`w-3.5 h-3.5 text-muted-foreground shrink-0 transition-transform duration-150 ${
+                        lastTimeExpanded ? 'rotate-180' : ''
+                      }`}
+                    />
+                  </button>
+
+                  {lastTimeExpanded && (
+                    <div className="px-3 pb-2.5 pt-1.5 border-t border-border/60 text-[12px] leading-snug text-foreground space-y-1">
                       {lastTime.topic && (
-                        <span className="truncate max-w-full">
+                        <div>
                           <span className="font-semibold text-muted-foreground">
                             {t('logSession.lastTimeTopic')}
                           </span>{' '}
                           {lastTime.topic}
-                        </span>
+                        </div>
                       )}
                       {lastTimeHomeworkKey && (
-                        <span className="shrink-0">
+                        <div>
                           <span className="font-semibold text-muted-foreground">
                             {t('logSession.lastTimeHomework')}
                           </span>{' '}
                           {t(lastTimeHomeworkKey)}
-                        </span>
+                        </div>
                       )}
-                    </div>
-                  )}
-                  {lastTime.nextPlan && (
-                    <div className="truncate">
-                      <span className="font-semibold text-muted-foreground">
-                        {t('logSession.lastTimeNext')}
-                      </span>{' '}
-                      {lastTime.nextPlan}
+                      {lastTime.nextPlan && (
+                        <div>
+                          <span className="font-semibold text-muted-foreground">
+                            {t('logSession.lastTimeNext')}
+                          </span>{' '}
+                          {lastTime.nextPlan}
+                        </div>
+                      )}
+                      {!lastTimeHasDetails && (
+                        <div className="text-muted-foreground">
+                          {formatEthiopianDate(lastTime.date, lang)}
+                          {lastTimeSubject
+                            ? ` · ${getLocalizedName(lastTimeSubject, lang)}`
+                            : ''}
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>
@@ -346,116 +373,103 @@ export function LogSessionScreen({
               <div className="text-[16px] font-semibold text-foreground leading-tight">
                 {t('logSession.date')}
               </div>
-              <EthiopianDatePicker value={date} onChange={setDate} maxDate={today} />
+              <EthiopianDatePicker
+                value={date}
+                onChange={setDate}
+                maxDate={today}
+              />
             </section>
           </Card>
 
-          {/* 5. More details (optional session notes) */}
-          <Card className="overflow-hidden">
-            <button
-              type="button"
-              onClick={() => setShowNotes((prev) => !prev)}
-              className="w-full min-h-[56px] px-5 py-3.5 flex items-center justify-between text-left cursor-pointer"
-            >
-              <span className="text-[16px] font-semibold text-foreground leading-tight">
-                {t('logSession.moreDetails')}
-              </span>
-              {showNotes ? (
-                <ChevronUp className="w-5 h-5 text-muted-foreground" />
-              ) : (
-                <ChevronDown className="w-5 h-5 text-muted-foreground" />
-              )}
-            </button>
+          {/* 5. More details (closed by default) */}
+          <MoreExpander
+            title={t('logSession.moreDetails')}
+            data-testid="log-session-more-details"
+          >
+            <div className="space-y-5 pt-2">
+              {/* Topic */}
+              <div className="space-y-1.5">
+                <label className="block text-[15px] font-semibold text-foreground">
+                  {t('logSession.topic')}
+                </label>
+                <Input
+                  type="text"
+                  value={topic}
+                  onChange={(e) => setTopic(e.target.value)}
+                  placeholder={t('logSession.topicPlaceholder')}
+                />
+              </div>
 
-            {showNotes && (
-              <>
-                <Separator />
-                <div className="p-5 space-y-5">
-                  {/* Topic */}
-                  <div className="space-y-1.5">
-                    <label className="block text-[15px] font-semibold text-foreground">
-                      {t('logSession.topic')}
-                    </label>
-                    <Input
-                      type="text"
-                      value={topic}
-                      onChange={(e) => setTopic(e.target.value)}
-                      placeholder={t('logSession.topicPlaceholder')}
-                    />
-                  </div>
-
-                  {/* Understanding 1..5 */}
-                  <div className="space-y-2">
-                    <div className="text-[15px] font-semibold text-foreground">
-                      {t('logSession.understanding')}
-                    </div>
-                    <div className="grid grid-cols-5 gap-2">
-                      {([1, 2, 3, 4, 5] as const).map((level) => {
-                        const selected = understanding === level;
-                        return (
-                          <button
-                            key={level}
-                            type="button"
-                            onClick={() =>
-                              setUnderstanding(selected ? undefined : level)
-                            }
-                            className={`min-h-[48px] rounded-[16px] font-bold text-[17px] transition-colors cursor-pointer ${
-                              selected
-                                ? 'bg-accent text-accent-foreground shadow-xs'
-                                : 'bg-secondary/75 text-foreground hover:bg-secondary'
-                            }`}
-                          >
-                            {level}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  {/* Homework */}
-                  <div className="space-y-2">
-                    <div className="text-[15px] font-semibold text-foreground">
-                      {t('logSession.homework')}
-                    </div>
-                    <div className="grid grid-cols-3 gap-2">
-                      {HOMEWORK_OPTIONS.map((opt) => {
-                        const selected = homework === opt.value;
-                        return (
-                          <button
-                            key={opt.value}
-                            type="button"
-                            onClick={() =>
-                              setHomework(selected ? undefined : opt.value)
-                            }
-                            className={`min-h-[48px] rounded-[16px] px-2 py-2 text-center text-[14px] font-semibold transition-colors cursor-pointer ${
-                              selected
-                                ? 'bg-accent text-accent-foreground shadow-xs'
-                                : 'bg-secondary/75 text-foreground hover:bg-secondary'
-                            }`}
-                          >
-                            {t(opt.labelKey)}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  {/* Next lesson plan */}
-                  <div className="space-y-1.5">
-                    <label className="block text-[15px] font-semibold text-foreground">
-                      {t('logSession.nextPlan')}
-                    </label>
-                    <Textarea
-                      rows={2}
-                      value={nextPlan}
-                      onChange={(e) => setNextPlan(e.target.value)}
-                      placeholder={t('logSession.nextPlanPlaceholder')}
-                    />
-                  </div>
+              {/* Understanding 1..5 */}
+              <div className="space-y-2">
+                <div className="text-[15px] font-semibold text-foreground">
+                  {t('logSession.understanding')}
                 </div>
-              </>
-            )}
-          </Card>
+                <div className="grid grid-cols-5 gap-2">
+                  {([1, 2, 3, 4, 5] as const).map((level) => {
+                    const selected = understanding === level;
+                    return (
+                      <button
+                        key={level}
+                        type="button"
+                        onClick={() =>
+                          setUnderstanding(selected ? undefined : level)
+                        }
+                        className={`min-h-[48px] rounded-[16px] font-bold text-[17px] transition-colors cursor-pointer ${
+                          selected
+                            ? 'bg-accent text-accent-foreground shadow-xs'
+                            : 'bg-secondary/75 text-foreground hover:bg-secondary'
+                        }`}
+                      >
+                        {level}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Homework */}
+              <div className="space-y-2">
+                <div className="text-[15px] font-semibold text-foreground">
+                  {t('logSession.homework')}
+                </div>
+                <div className="grid grid-cols-3 gap-2">
+                  {HOMEWORK_OPTIONS.map((opt) => {
+                    const selected = homework === opt.value;
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        onClick={() =>
+                          setHomework(selected ? undefined : opt.value)
+                        }
+                        className={`min-h-[48px] rounded-[16px] px-2 py-2 text-center text-[14px] font-semibold transition-colors cursor-pointer ${
+                          selected
+                            ? 'bg-accent text-accent-foreground shadow-xs'
+                            : 'bg-secondary/75 text-foreground hover:bg-secondary'
+                        }`}
+                      >
+                        {t(opt.labelKey)}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Next lesson plan */}
+              <div className="space-y-1.5">
+                <label className="block text-[15px] font-semibold text-foreground">
+                  {t('logSession.nextPlan')}
+                </label>
+                <Textarea
+                  rows={2}
+                  value={nextPlan}
+                  onChange={(e) => setNextPlan(e.target.value)}
+                  placeholder={t('logSession.nextPlanPlaceholder')}
+                />
+              </div>
+            </div>
+          </MoreExpander>
 
           {/* Price preview */}
           {resolvedPrice != null && earnedPreview != null ? (

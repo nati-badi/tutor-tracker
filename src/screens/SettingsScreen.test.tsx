@@ -4,13 +4,18 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_SETTINGS } from '../db/database';
 import type {
+  Family,
   Grade,
   GradePrice,
   Language,
+  Payment,
+  Session,
   Settings,
+  Student,
   Subject,
 } from '../db/types';
 import { I18nProvider } from '../i18n';
+import { getTodayGregorian } from '../logic/dates';
 import { generateSalt, hashSecret } from '../logic/security';
 import { SettingsScreen } from './SettingsScreen';
 
@@ -66,6 +71,12 @@ describe('SettingsScreen', () => {
   async function renderSettings(options?: {
     lang?: Language;
     settingsOverride?: Partial<Settings>;
+    grades?: Grade[];
+    subjects?: Subject[];
+    families?: Family[];
+    students?: Student[];
+    sessions?: Session[];
+    payments?: Payment[];
   }) {
     const lang = options?.lang ?? 'en';
     const settings: Settings = {
@@ -98,14 +109,14 @@ describe('SettingsScreen', () => {
       root.render(
         <I18nProvider lang={lang}>
           <SettingsScreen
-            families={[]}
-            students={[]}
-            grades={grades}
+            families={options?.families ?? []}
+            students={options?.students ?? []}
+            grades={options?.grades ?? grades}
             gradePrices={gradePrices}
             studentGrades={[]}
-            sessions={[]}
-            payments={[]}
-            subjects={subjects}
+            sessions={options?.sessions ?? []}
+            payments={options?.payments ?? []}
+            subjects={options?.subjects ?? subjects}
             settings={settings}
             storageStatus="protected"
             seeding={false}
@@ -138,7 +149,6 @@ describe('SettingsScreen', () => {
       ).not.toBeNull();
     }
 
-    // Check right-side values on key rows
     expect(
       container.querySelector('[data-testid="settings-row-profile"]')?.textContent,
     ).toContain('English');
@@ -149,15 +159,12 @@ describe('SettingsScreen', () => {
       container.querySelector('[data-testid="settings-row-appearance"]')?.textContent,
     ).toContain('Auto');
 
-    // Danger zone row exists at bottom
     const dangerRow = container.querySelector(
       '[data-testid="settings-row-danger-erase"]',
     );
     expect(dangerRow).not.toBeNull();
     expect(dangerRow?.textContent).toContain('Erase all data');
-    expect(container.textContent).toContain('Danger zone');
 
-    // Amharic screen title comes from i18n
     await renderSettings({ lang: 'am' });
     expect(container.querySelector('h2')?.textContent).toBe('ቅንብር');
   });
@@ -193,7 +200,6 @@ describe('SettingsScreen', () => {
       language: 'am',
     });
 
-    // More options expander is closed by default
     const moreBtn = Array.from(container.querySelectorAll('button')).find((b) =>
       b.textContent?.includes('More options'),
     );
@@ -219,7 +225,7 @@ describe('SettingsScreen', () => {
     });
   });
 
-  it('saves Security settings (lock timing, PIN, lock now, and security question under More options)', async () => {
+  it('organises Security into 3 rows that each open a focused sheet', async () => {
     const salt = generateSalt();
     const pinHash = await hashSecret('1234', salt);
     const spies = await renderSettings({
@@ -233,34 +239,34 @@ describe('SettingsScreen', () => {
         ?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     });
 
-    // Update lock timing to 15 minutes
-    const lock15Btn = Array.from(container.querySelectorAll('button')).find(
-      (b) => b.textContent === 'After 15 minutes',
-    );
-    await act(async () => {
-      lock15Btn?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    });
-    expect(spies.onUpdateSettings).toHaveBeenCalledWith({ lockAfterMinutes: 15 });
+    const pinRow = container.querySelector('[data-testid="security-row-pin"]');
+    const lockRow = container.querySelector('[data-testid="security-row-lock-after"]');
+    const qRow = container.querySelector('[data-testid="security-row-question"]');
 
-    // Lock now button works
-    const lockNowBtn = Array.from(container.querySelectorAll('button')).find((b) =>
-      b.textContent?.includes('Lock now'),
-    );
-    await act(async () => {
-      lockNowBtn?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    });
-    expect(spies.onLockNow).toHaveBeenCalledTimes(1);
+    expect(pinRow?.textContent).toContain('PIN');
+    expect(pinRow?.textContent).toContain('Change');
+    expect(lockRow?.textContent).toContain('Lock the app');
+    expect(lockRow?.textContent).toContain('5 minutes');
+    expect(qRow?.textContent).toContain('Security question');
+    expect(qRow?.textContent).toContain('Change');
 
-    // Change PIN works
-    const pinInputs = container.querySelectorAll('input[type="password"]');
+    // 1. Change PIN via sheet (asks for old PIN first, all password inputs)
+    await act(async () => {
+      pinRow?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    const pinSheet = document.querySelector('[data-testid="security-pin-sheet"]')!;
+    expect(pinSheet).not.toBeNull();
+    const pinInputs = pinSheet.querySelectorAll('input[type="password"]');
+    expect(pinInputs.length).toBe(3);
     await act(async () => {
       setInputValue(pinInputs[0] as HTMLInputElement, '1234');
       setInputValue(pinInputs[1] as HTMLInputElement, '5678');
       setInputValue(pinInputs[2] as HTMLInputElement, '5678');
     });
-    const pinForm = container.querySelector('form');
     await act(async () => {
-      pinForm?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+      pinSheet
+        .querySelector('form')
+        ?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
       await vi.waitFor(() => {
         expect(spies.onUpdateSettings).toHaveBeenCalledWith(
           expect.objectContaining({
@@ -271,25 +277,39 @@ describe('SettingsScreen', () => {
       });
     });
 
-    // Open More options -> save security question
-    const moreBtn = Array.from(container.querySelectorAll('button')).find((b) =>
-      b.textContent?.includes('More options'),
+    // 2. Lock timing via sheet
+    await act(async () => {
+      lockRow?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    const lockSheet = document.querySelector('[data-testid="security-lock-sheet"]')!;
+    const lock15Btn = Array.from(lockSheet.querySelectorAll('button')).find(
+      (b) => b.textContent === 'After 15 minutes',
     );
-    expect(moreBtn?.getAttribute('aria-expanded')).toBe('false');
     await act(async () => {
-      moreBtn?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      lock15Btn?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     });
+    await act(async () => {
+      lockSheet
+        .querySelector('form')
+        ?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    });
+    expect(spies.onUpdateSettings).toHaveBeenCalledWith({ lockAfterMinutes: 15 });
 
-    const forms = container.querySelectorAll('form');
-    const qForm = forms[1];
-    const qPinInput = qForm.querySelector('input[type="password"]') as HTMLInputElement;
-    const qAnsInput = qForm.querySelector('input[type="text"]') as HTMLInputElement;
+    // 3. Security question via sheet (answer input is password so never shown)
     await act(async () => {
-      setInputValue(qPinInput, '1234');
-      setInputValue(qAnsInput, 'Sample Answer');
+      qRow?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    const qSheet = document.querySelector('[data-testid="security-question-sheet"]')!;
+    const qPassInputs = qSheet.querySelectorAll('input[type="password"]');
+    expect(qPassInputs.length).toBe(2);
+    await act(async () => {
+      setInputValue(qPassInputs[0] as HTMLInputElement, '1234');
+      setInputValue(qPassInputs[1] as HTMLInputElement, 'Sample Answer');
     });
     await act(async () => {
-      qForm.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+      qSheet
+        .querySelector('form')
+        ?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
       await vi.waitFor(() => {
         expect(spies.onUpdateSettings).toHaveBeenCalledWith(
           expect.objectContaining({
@@ -300,91 +320,221 @@ describe('SettingsScreen', () => {
         );
       });
     });
+
+    // Lock now button works
+    const lockNowBtn = Array.from(container.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('Lock now'),
+    );
+    await act(async () => {
+      lockNowBtn?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    expect(spies.onLockNow).toHaveBeenCalledTimes(1);
   });
 
-  it('saves Prices and grades, Subjects, Backup and data, Appearance, and Help settings', async () => {
-    const spies = await renderSettings({ lang: 'en' });
+  it('uses sheets and Hidden (n) chips for Prices and grades and Subjects', async () => {
+    const gradesWithHidden: Grade[] = [
+      ...grades,
+      { id: 'grade-8', nameAm: 'ክፍል 8', nameEn: 'Grade 8', sortOrder: 3, active: false },
+    ];
+    const subjectsWithHidden: Subject[] = [
+      ...subjects,
+      { id: 'subj-chem', nameAm: 'ኬሚስትሪ', nameEn: 'Chemistry', active: false },
+    ];
 
-    // 1. Prices and grades -> add grade + defaultHoursPerWeek under More options
+    const spies = await renderSettings({
+      lang: 'en',
+      grades: gradesWithHidden,
+      subjects: subjectsWithHidden,
+    });
+
+    // 1. Prices and grades
     await act(async () => {
       container
         .querySelector('[data-testid="settings-row-prices_and_grades"]')
         ?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     });
-    const addGradeForm = container.querySelector('form')!;
-    const gradeTextInputs = addGradeForm.querySelectorAll('input[type="text"]');
-    const gradePriceInput = addGradeForm.querySelector('input[type="number"]') as HTMLInputElement;
+
+    // Visible grade rows show name and price; hidden grade behind Hidden (1) chip
+    const grade10Row = container.querySelector('[data-testid="grade-row-grade-10"]');
+    expect(grade10Row?.textContent).toContain('Grade 10');
+    expect(grade10Row?.textContent).toContain('450 Birr');
+    expect(container.querySelector('[data-testid="grade-row-grade-8"]')).toBeNull();
+    const hiddenGradesChip = container.querySelector('[data-testid="hidden-grades-chip"]');
+    expect(hiddenGradesChip?.textContent).toBe('Hidden (1)');
+
+    // Tapping Grade 10 opens sheet with price field; Rename and Hide under More
     await act(async () => {
-      setInputValue(gradeTextInputs[0] as HTMLInputElement, 'ክፍል 12');
-      setInputValue(gradeTextInputs[1] as HTMLInputElement, 'Grade 12');
-      setInputValue(gradePriceInput, '500');
+      grade10Row?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    const editGradeSheet = document.querySelector('[data-testid="edit-grade-sheet"]')!;
+    const priceInput = editGradeSheet.querySelector('input[type="number"]') as HTMLInputElement;
+    expect(priceInput.value).toBe('450');
+    const editGradeMore = editGradeSheet.querySelector('[data-testid="edit-grade-more"]');
+    expect(editGradeMore?.getAttribute('data-state')).toBe('closed');
+
+    await act(async () => {
+      setInputValue(priceInput, '460');
     });
     await act(async () => {
-      addGradeForm.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+      editGradeSheet
+        .querySelector('form')
+        ?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    });
+    expect(spies.onSetGradePrice).toHaveBeenCalledWith('grade-10', 46000);
+
+    // + Add grade opens sheet
+    await act(async () => {
+      container
+        .querySelector('[data-testid="add-grade-button"]')
+        ?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    const addGradeSheet = document.querySelector('[data-testid="add-grade-sheet"]')!;
+    const addGradeName = addGradeSheet.querySelector('input[type="text"]') as HTMLInputElement;
+    const addGradePrice = addGradeSheet.querySelector('input[type="number"]') as HTMLInputElement;
+    await act(async () => {
+      setInputValue(addGradeName, 'Grade 12');
+      setInputValue(addGradePrice, '500');
+    });
+    await act(async () => {
+      addGradeSheet
+        .querySelector('form')
+        ?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     });
     expect(spies.onAddGrade).toHaveBeenCalledWith({
-      nameAm: 'ክፍል 12',
+      nameAm: 'Grade 12',
       nameEn: 'Grade 12',
       initialPriceSantim: 50000,
     });
 
-    // Default hours per week under More options
-    const morePricesBtn = Array.from(container.querySelectorAll('button')).find((b) =>
-      b.textContent?.includes('More options'),
-    );
-    await act(async () => {
-      morePricesBtn?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    });
-    const defaultHoursForm = container.querySelectorAll('form')[1];
-    const hoursInput = defaultHoursForm.querySelector('input[type="number"]') as HTMLInputElement;
-    await act(async () => {
-      setInputValue(hoursInput, '4');
-    });
-    await act(async () => {
-      defaultHoursForm.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
-    });
-    expect(spies.onUpdateSettings).toHaveBeenCalledWith({
-      defaultHoursPerWeek: 4,
-      defaultDueRule: 'all',
-    });
-
-    // Back to main
+    // Back to main -> Subjects
     await act(async () => {
       Array.from(container.querySelectorAll('button'))
         .find((b) => b.textContent?.includes('Back'))
         ?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     });
-
-    // 2. Subjects -> add subject
     await act(async () => {
       container
         .querySelector('[data-testid="settings-row-subjects"]')
         ?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     });
-    const subjForm = container.querySelector('form')!;
-    const subjInputs = subjForm.querySelectorAll('input[type="text"]');
-    await act(async () => {
-      setInputValue(subjInputs[0] as HTMLInputElement, 'ባዮሎጂ');
-      setInputValue(subjInputs[1] as HTMLInputElement, 'Biology');
-    });
-    await act(async () => {
-      subjForm.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
-    });
-    expect(spies.onAddSubject).toHaveBeenCalledWith('ባዮሎጂ', 'Biology');
 
-    // Back to main
+    const mathRow = container.querySelector('[data-testid="subject-row-subj-math"]');
+    expect(mathRow?.textContent).toBe('Math');
+    expect(container.querySelector('[data-testid="subject-row-subj-chem"]')).toBeNull();
+    expect(container.querySelector('[data-testid="hidden-subjects-chip"]')?.textContent).toBe(
+      'Hidden (1)',
+    );
+
+    // Tap Math -> edit sheet with name + More closed by default
     await act(async () => {
-      Array.from(container.querySelectorAll('button'))
-        .find((b) => b.textContent?.includes('Back'))
+      mathRow?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    const editSubjectSheet = document.querySelector('[data-testid="edit-subject-sheet"]')!;
+    expect(
+      editSubjectSheet
+        .querySelector('[data-testid="edit-subject-more"]')
+        ?.getAttribute('data-state'),
+    ).toBe('closed');
+    const subjNameInput = editSubjectSheet.querySelector('input[type="text"]') as HTMLInputElement;
+    await act(async () => {
+      setInputValue(subjNameInput, 'Mathematics');
+    });
+    await act(async () => {
+      editSubjectSheet
+        .querySelector('form')
+        ?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    });
+    expect(spies.onRenameSubject).toHaveBeenCalledWith('subj-math', 'ማትስ', 'Mathematics');
+
+    // + Add subject via sheet
+    await act(async () => {
+      container
+        .querySelector('[data-testid="add-subject-button"]')
         ?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     });
+    const addSubjSheet = document.querySelector('[data-testid="add-subject-sheet"]')!;
+    const newSubjInput = addSubjSheet.querySelector('input[type="text"]') as HTMLInputElement;
+    await act(async () => {
+      setInputValue(newSubjInput, 'Biology');
+    });
+    await act(async () => {
+      addSubjSheet
+        .querySelector('form')
+        ?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    });
+    expect(spies.onAddSubject).toHaveBeenCalledWith('Biology', 'Biology');
+  });
 
-    // 3. Backup and data -> backup now + backupEveryDays under More options
+  it('shows Backup and data with big button + rows, Recently deleted grouped by day, Appearance, and Help', async () => {
+    const today = getTodayGregorian();
+    const deletedSessions: Session[] = [
+      {
+        id: 'ses-del-1',
+        studentId: 'stu-1',
+        date: '2026-12-10',
+        subjectId: 'subj-math',
+        hours: 1,
+        pricePerHour: 45000,
+        createdAt: '2026-12-10T10:00:00Z',
+        deletedAt: '2026-12-15T09:00:00Z',
+      },
+    ];
+    const deletedPayments: Payment[] = [
+      {
+        id: 'pay-del-1',
+        familyId: 'fam-1',
+        date: '2026-12-11',
+        amount: 100000,
+        createdAt: '2026-12-11T10:00:00Z',
+        deletedAt: '2026-12-14T09:00:00Z',
+      },
+    ];
+
+    const spies = await renderSettings({
+      lang: 'en',
+      settingsOverride: { lastBackupAt: `${today}T08:00:00Z` },
+      families: [
+        {
+          id: 'fam-1',
+          name: 'Demo Family',
+          parentPhone: '0911000001',
+          dueRule: 'all',
+          active: true,
+        },
+      ],
+      students: [
+        {
+          id: 'stu-1',
+          familyId: 'fam-1',
+          name: 'Student A',
+          monthStart: '2026-12-01',
+          hoursPerWeek: 3,
+          active: true,
+        },
+      ],
+      sessions: deletedSessions,
+      payments: deletedPayments,
+    });
+
+    // Open Backup and data
     await act(async () => {
       container
         .querySelector('[data-testid="settings-row-backup_and_data"]')
         ?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     });
+
+    expect(
+      container.querySelector('[data-testid="last-backup-subtitle"]')?.textContent,
+    ).toBe('Last backup: Today');
+    expect(container.querySelector('[data-testid="backup-row-restore"]')).not.toBeNull();
+    expect(
+      container.querySelector('[data-testid="backup-row-protection"]')?.textContent,
+    ).toContain('Protected');
+    expect(
+      container.querySelector('[data-testid="backup-row-deleted"]')?.textContent,
+    ).toContain('2 items');
+
+    // Tap Back up now
     await act(async () => {
       Array.from(container.querySelectorAll('button'))
         .find((b) => b.textContent?.includes('Back up now'))
@@ -392,31 +542,37 @@ describe('SettingsScreen', () => {
     });
     expect(spies.onBackupNow).toHaveBeenCalledTimes(1);
 
-    const moreBackupBtn = Array.from(container.querySelectorAll('button')).find((b) =>
-      b.textContent?.includes('More options'),
-    );
+    // Open Recently deleted -> grouped by day, shows only what it was + Restore
     await act(async () => {
-      moreBackupBtn?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      container
+        .querySelector('[data-testid="backup-row-deleted"]')
+        ?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     });
-    const backupDaysForm = container.querySelector('form')!;
-    const daysInput = backupDaysForm.querySelector('input[type="number"]') as HTMLInputElement;
-    await act(async () => {
-      setInputValue(daysInput, '14');
-    });
-    await act(async () => {
-      backupDaysForm.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
-    });
-    expect(spies.onUpdateSettings).toHaveBeenCalledWith({ backupEveryDays: 14 });
-    expect(container.textContent).toContain('Protected');
+    expect(container.querySelector('[data-testid="deleted-group-2026-12-15"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="deleted-group-2026-12-14"]')).not.toBeNull();
+    expect(container.textContent).toContain('Student A · Math');
+    expect(container.textContent).toContain('Payment · Demo Family');
 
-    // Back to main
+    const restoreBtns = Array.from(container.querySelectorAll('button')).filter(
+      (b) => b.textContent?.includes('Restore'),
+    );
+    expect(restoreBtns.length).toBe(2);
+    await act(async () => {
+      restoreBtns[0]?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    expect(spies.onRestoreSession).toHaveBeenCalledWith('ses-del-1');
+
+    // Back -> Back -> Appearance -> Dark
     await act(async () => {
       Array.from(container.querySelectorAll('button'))
         .find((b) => b.textContent?.includes('Back'))
         ?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     });
-
-    // 4. Appearance -> switch theme to dark
+    await act(async () => {
+      Array.from(container.querySelectorAll('button'))
+        .find((b) => b.textContent?.includes('Back'))
+        ?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
     await act(async () => {
       container
         .querySelector('[data-testid="settings-row-appearance"]')
@@ -429,14 +585,12 @@ describe('SettingsScreen', () => {
     });
     expect(spies.onUpdateSettings).toHaveBeenCalledWith({ theme: 'dark' });
 
-    // Back to main
+    // Back -> Help -> Show tour again
     await act(async () => {
       Array.from(container.querySelectorAll('button'))
         .find((b) => b.textContent?.includes('Back'))
         ?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     });
-
-    // 5. Help -> show tour again
     await act(async () => {
       container
         .querySelector('[data-testid="settings-row-help"]')

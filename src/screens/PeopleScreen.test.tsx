@@ -234,4 +234,75 @@ describe('PeopleScreen (My students)', () => {
       container.querySelector('[data-testid="parent-row-fam-1"]')?.textContent,
     ).toBe('Student A, Student B');
   });
+
+  it('uses Stepper for Add a student with optional fields under More and Add another student on final step', async () => {
+    const spies = await renderPeople({ lang: 'en' });
+
+    // Open + Add bottom sheet -> Add a student
+    await act(async () => {
+      container
+        .querySelector('[data-testid="people-add-button"]')
+        ?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    await act(async () => {
+      document
+        .querySelector('[data-testid="add-student-option"]')
+        ?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+
+    // Step 1: Student (name, grade, hours per week; optional fields under More closed by default)
+    const step1 = container.querySelector('[data-testid="people-wizard-step1"]');
+    expect(step1).not.toBeNull();
+    expect(
+      container
+        .querySelector('[data-testid="student-more-fields"]')
+        ?.getAttribute('data-state'),
+    ).toBe('closed');
+
+    const stuNameInput = container.querySelector('input[type="text"]') as HTMLInputElement;
+    const setter = Object.getOwnPropertyDescriptor(
+      window.HTMLInputElement.prototype,
+      'value',
+    )?.set;
+    await act(async () => {
+      setter?.call(stuNameInput, 'Student D');
+      stuNameInput.dispatchEvent(new Event('input', { bubbles: true }));
+      stuNameInput.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+
+    // Next -> Step 2: Parent or guardian
+    await act(async () => {
+      container
+        .querySelector('form')
+        ?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    });
+    const step2 = container.querySelector('[data-testid="people-wizard-step2"]');
+    expect(step2).not.toBeNull();
+    expect(
+      container
+        .querySelector('[data-testid="parent-more-fields"]')
+        ?.getAttribute('data-state'),
+    ).toBe('closed');
+
+    const phoneInput = container.querySelector('input[type="tel"]') as HTMLInputElement;
+    await act(async () => {
+      setter?.call(phoneInput, '0911000099');
+      phoneInput.dispatchEvent(new Event('input', { bubbles: true }));
+      phoneInput.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+
+    // Next -> saves family + student and advances to Step 3 offering "Add another student"
+    await act(async () => {
+      container
+        .querySelector('form')
+        ?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    });
+
+    expect(spies.onSaveFamily).toHaveBeenCalledTimes(1);
+    expect(spies.onSaveStudent).toHaveBeenCalledTimes(1);
+    expect(container.querySelector('[data-testid="people-wizard-step3"]')).not.toBeNull();
+    expect(
+      container.querySelector('[data-testid="wizard-add-another-student"]')?.textContent,
+    ).toContain('Add another student');
+  });
 });

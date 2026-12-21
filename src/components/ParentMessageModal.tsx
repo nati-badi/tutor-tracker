@@ -1,12 +1,8 @@
 import { useState } from 'react';
-import { Check, Copy, MessageCircle, Send, X } from 'lucide-react';
+import { Check, Copy, MessageCircle, Send } from 'lucide-react';
+import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { Button } from '@/components/ui/button';
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetTitle,
-} from '@/components/ui/sheet';
+import { MoreExpander } from '@/components/ui/more-expander';
 import { Textarea } from '@/components/ui/textarea';
 import { HelpButton } from './HelpButton';
 import type { Family, Payment, Session, Student, Subject } from '../db/types';
@@ -15,7 +11,7 @@ import { getTodayGregorian } from '../logic/dates';
 import { buildParentMessage } from '../logic/parentMessage';
 import { getTelegramUrl, getWhatsAppUrl } from '../logic/phone';
 
-interface ParentMessageModalProps {
+export interface ParentMessageModalProps {
   family: Family;
   students: Student[];
   subjects: Subject[];
@@ -131,33 +127,38 @@ export function ParentMessageModal({
   }
 
   return (
-    <Sheet open onOpenChange={(open) => { if (!open) onClose(); }}>
-      <SheetContent aria-label={t('parentMessage.title')}>
-        <div className="space-y-4">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <div className="flex items-center gap-2">
-                <SheetTitle>{t('parentMessage.title')}</SheetTitle>
-                <HelpButton
-                  titleKey="help.parentMessageTitle"
-                  bodyKeys={['help.parentMessageP1', 'help.parentMessageP2']}
-                />
-              </div>
-              <SheetDescription className="mt-0.5">{family.name}</SheetDescription>
-            </div>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              onClick={onClose}
-              aria-label={t('common.close')}
-              className="rounded-full -mr-1 -mt-1"
-            >
-              <X className="w-5 h-5" />
-            </Button>
-          </div>
+    <BottomSheet
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+      title={t('parentMessage.title')}
+      description={family.name}
+      headerExtra={
+        <HelpButton
+          titleKey="help.parentMessageTitle"
+          bodyKeys={['help.parentMessageP1', 'help.parentMessageP2']}
+        />
+      }
+      data-testid="parent-message-sheet"
+    >
+      <div className="space-y-4">
+        <div className="space-y-1.5">
+          <Textarea
+            value={messageText}
+            onChange={(e) => setMessageText(e.target.value)}
+            rows={10}
+            aria-label={t('parentMessage.title')}
+            className="min-h-[220px] rounded-[20px] bg-secondary/75 text-[15px] leading-relaxed"
+          />
+          <p className="text-[12px] text-muted-foreground px-1">
+            {t('parentMessage.editHint')}
+          </p>
+        </div>
 
-          <div className="flex items-center justify-between gap-3 rounded-[18px] bg-secondary/65 px-4 py-3">
+        {/* "Show each lesson" switch goes under More (closed by default) */}
+        <MoreExpander variant="subtle" data-testid="parent-message-more">
+          <div className="flex items-center justify-between gap-3 pt-1">
             <span className="text-[14px] font-semibold text-foreground">
               {t('parentMessage.showEachLesson')}
             </span>
@@ -178,76 +179,63 @@ export function ParentMessageModal({
               />
             </button>
           </div>
+        </MoreExpander>
 
-          <div className="space-y-1.5">
-            <Textarea
-              value={messageText}
-              onChange={(e) => setMessageText(e.target.value)}
-              rows={11}
-              aria-label={t('parentMessage.title')}
-              className="min-h-[240px] rounded-[20px] bg-secondary/75 text-[15px] leading-relaxed"
-            />
-            <p className="text-[12px] text-muted-foreground px-1">
-              {t('parentMessage.editHint')}
-            </p>
+        {statusMessage && (
+          <div className="rounded-[18px] bg-paid-bg text-paid-fg px-4 py-3 text-sm font-semibold flex items-center gap-2">
+            <Check className="w-4 h-4 shrink-0" />
+            <span>{statusMessage}</span>
           </div>
+        )}
 
-          {statusMessage && (
-            <div className="rounded-[18px] bg-paid-bg text-paid-fg px-4 py-3 text-sm font-semibold flex items-center gap-2">
-              <Check className="w-4 h-4 shrink-0" />
-              <span>{statusMessage}</span>
-            </div>
-          )}
+        <div className="space-y-2.5 pt-1">
+          <Button
+            type="button"
+            size="lg"
+            onClick={handleCopy}
+            className="w-full"
+          >
+            <Copy className="w-4 h-4" />
+            <span>{t('parentMessage.copy')}</span>
+          </Button>
 
-          <div className="space-y-2.5 pt-1">
+          <div className="grid grid-cols-2 gap-2.5">
             <Button
               type="button"
+              variant="accent"
               size="lg"
-              onClick={handleCopy}
-              className="w-full"
+              onClick={handleWhatsApp}
+              disabled={!whatsappUrl}
+              className="px-3 text-[15px]"
             >
-              <Copy className="w-4 h-4" />
-              <span>{t('parentMessage.copy')}</span>
+              <MessageCircle className="w-4 h-4 shrink-0" />
+              <span className="truncate">
+                {whatsappUrl
+                  ? t('parentMessage.openWhatsApp')
+                  : t('parentMessage.noPhone')}
+              </span>
             </Button>
 
-            <div className="grid grid-cols-2 gap-2.5">
-              <Button
-                type="button"
-                variant="accent"
-                size="lg"
-                onClick={handleWhatsApp}
-                disabled={!whatsappUrl}
-                className="px-3 text-[15px]"
-              >
-                <MessageCircle className="w-4 h-4 shrink-0" />
-                <span className="truncate">
-                  {whatsappUrl
-                    ? t('parentMessage.openWhatsApp')
-                    : t('parentMessage.noPhone')}
-                </span>
-              </Button>
-
-              <Button
-                type="button"
-                variant="secondary"
-                size="lg"
-                onClick={handleTelegram}
-                disabled={!telegramUrl}
-                className="px-3 text-[15px]"
-              >
-                <Send className="w-4 h-4 shrink-0" />
-                <span className="truncate">
-                  {telegramUrl
-                    ? hasTelegramUsername
-                      ? t('parentMessage.openTelegram')
-                      : t('parentMessage.copyAndOpenTelegram')
-                    : t('parentMessage.noPhone')}
-                </span>
-              </Button>
-            </div>
+            <Button
+              type="button"
+              variant="secondary"
+              size="lg"
+              onClick={handleTelegram}
+              disabled={!telegramUrl}
+              className="px-3 text-[15px]"
+            >
+              <Send className="w-4 h-4 shrink-0" />
+              <span className="truncate">
+                {telegramUrl
+                  ? hasTelegramUsername
+                    ? t('parentMessage.openTelegram')
+                    : t('parentMessage.copyAndOpenTelegram')
+                  : t('parentMessage.noPhone')}
+              </span>
+            </Button>
           </div>
         </div>
-      </SheetContent>
-    </Sheet>
+      </div>
+    </BottomSheet>
   );
 }
