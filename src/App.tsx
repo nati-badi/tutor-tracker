@@ -646,10 +646,6 @@ export default function App() {
     }
   }
 
-  async function handleDismissMonthResult(monthResultId: string) {
-    await db.monthResults.update(monthResultId, { dismissed: true });
-  }
-
   function markUnlocked() {
     const now = Date.now();
     writeLastActiveAt(now);
@@ -908,7 +904,6 @@ export default function App() {
                 }
                 onOpenParentMessage={(family) => setMessageFamily(family)}
                 onRepeatLastSession={handleRepeatLastSession}
-                onDismissMonthResult={handleDismissMonthResult}
               />
             ) : tab === 'history' ? (
               <HistoryScreen

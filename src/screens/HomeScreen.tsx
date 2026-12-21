@@ -1,8 +1,11 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   AlertCircle,
+  CalendarClock,
+  Clock,
   CloudUpload,
   FlaskConical,
+  Lightbulb,
   MessageSquare,
   Plus,
   RotateCcw,
@@ -23,18 +26,19 @@ import type {
 } from '../db/types';
 import { getLocalizedName, useI18n } from '../i18n';
 import type { BackupReminderState } from '../logic/backup';
-import { getTodayGregorian } from '../logic/dates';
 import {
-  calculateFamilyLedger,
-  formatBirr,
-  getLastSessionForStudent,
-  type FamilyLedgerSummary,
-} from '../logic/money';
+  buildDashboardData,
+  formatDashboardHours,
+  type DashboardInsight,
+  type WeeklyTrendSummary,
+} from '../logic/dashboard';
 import {
-  evaluateTeachingMonth,
-  getCurrentTeachingMonth,
-  getExpectedHoursForMonth,
-} from '../logic/teachingMonth';
+  formatEthiopianMonthDay,
+  getEthiopianMonths,
+  getTodayGregorian,
+  gregorianToEthiopian,
+} from '../logic/dates';
+import { formatBirr } from '../logic/money';
 
 interface HomeScreenProps {
   families: Family[];
@@ -55,12 +59,94 @@ interface HomeScreenProps {
   onOpenAddPayment: (familyId: string) => void;
   onOpenParentMessage: (family: Family) => void;
   onRepeatLastSession: (student: Student) => Promise<void>;
-  onDismissMonthResult: (monthResultId: string) => Promise<void>;
 }
 
-function formatHours(hours: number): string {
-  const rounded = Math.round(hours * 10) / 10;
-  return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
+function WeeklyTrendChart({
+  trend,
+  nowLabel,
+  ariaLabel,
+}: {
+  trend: WeeklyTrendSummary;
+  nowLabel: string;
+  ariaLabel: string;
+}) {
+  const width = 320;
+  const height = 128;
+  const colWidth = width / Math.max(1, trend.weeks.length);
+  const barWidth = 24;
+  const chartBottom = 96;
+  const maxBarHeight = 70;
+
+  return (
+    <svg
+      viewBox={`0 0 ${width} ${height}`}
+      className="w-full h-auto block select-none"
+      role="img"
+      aria-label={ariaLabel}
+    >
+      <line
+        x1={8}
+        y1={chartBottom}
+        x2={width - 8}
+        y2={chartBottom}
+        stroke="currentColor"
+        strokeWidth={1}
+        className="text-border"
+      />
+      {trend.weeks.map((week, idx) => {
+        const centerX = idx * colWidth + colWidth / 2;
+        const barX = centerX - barWidth / 2;
+        const hasHours = week.hours > 0;
+        const barHeight =
+          hasHours && trend.maxHours > 0
+            ? Math.max(8, Math.round((week.hours / trend.maxHours) * maxBarHeight))
+            : 4;
+        const barY = chartBottom - barHeight;
+        const ethStart = gregorianToEthiopian(week.weekStart);
+
+        const barClass = !hasHours
+          ? 'fill-secondary'
+          : week.isCurrentWeek
+            ? 'fill-primary'
+            : 'fill-accent/65 dark:fill-primary/55';
+
+        return (
+          <g key={week.weekStart}>
+            {hasHours && (
+              <text
+                x={centerX}
+                y={barY - 6}
+                textAnchor="middle"
+                className="fill-foreground text-[11px] font-bold"
+              >
+                {formatDashboardHours(week.hours)}
+              </text>
+            )}
+            <rect
+              x={barX}
+              y={barY}
+              width={barWidth}
+              height={barHeight}
+              rx={6}
+              className={barClass}
+            />
+            <text
+              x={centerX}
+              y={114}
+              textAnchor="middle"
+              className={
+                week.isCurrentWeek
+                  ? 'fill-foreground text-[11px] font-bold'
+                  : 'fill-muted-foreground text-[10px] font-medium'
+              }
+            >
+              {week.isCurrentWeek ? nowLabel : String(ethStart.day)}
+            </text>
+          </g>
+        );
+      })}
+    </svg>
+  );
 }
 
 export function HomeScreen({
@@ -82,30 +168,64 @@ export function HomeScreen({
   onOpenAddPayment,
   onOpenParentMessage,
   onRepeatLastSession,
-  onDismissMonthResult,
 }: HomeScreenProps) {
   const { lang, t } = useI18n();
   const [confirmRemoveDemo, setConfirmRemoveDemo] = useState(false);
   const [removingDemo, setRemovingDemo] = useState(false);
   const today = getTodayGregorian();
-  const subjectById = new Map(subjects.map((s) => [s.id, s]));
 
-  const familyLedgers = families
-    .filter((f) => f.active)
-    .map((family) => ({
-      family,
-      ledger: calculateFamilyLedger({ family, students, sessions, payments }),
-    }));
+  const familyById = useMemo(
+    () => new Map(families.map((f) => [f.id, f])),
+    [families],
+  );
+  const studentById = useMemo(
+    () => new Map(students.map((s) => [s.id, s])),
+    [students],
+  );
+  const subjectById = useMemo(
+    () => new Map(subjects.map((s) => [s.id, s])),
+    [subjects],
+  );
 
-  const dueFamilies = familyLedgers.filter((item) => item.ledger.isDue);
+  const dashboard = useMemo(
+    () =>
+      buildDashboardData({
+        families,
+        students,
+        sessions,
+        payments,
+        monthResults,
+        backupReminder,
+        today,
+      }),
+    [families, students, sessions, payments, monthResults, backupReminder, today],
+  );
 
-  function getDueReason(ledger: FamilyLedgerSummary): string {
-    return ledger.countingStudentIds.length === 1
-      ? t('home.dueReasonOne')
-      : t('home.dueReasonAll');
+  const activeFamiliesCount = dashboard.money.parents.length;
+  const ethMonthName =
+    getEthiopianMonths(lang)[dashboard.money.ethiopianMonth - 1] ?? '';
+
+  function renderInsightText(insight: DashboardInsight): string {
+    switch (insight.type) {
+      case 'student_behind_month':
+        return t('home.insightStudentBehind', {
+          student: insight.studentName,
+          hours: formatDashboardHours(insight.behindHours),
+        });
+      case 'parent_owes':
+        return t('home.insightParentOwes', {
+          parent: insight.parentLabel,
+          amount: formatBirr(insight.balanceOwedSantim),
+        });
+      case 'no_lesson_recently':
+        return t('home.insightNoLesson', {
+          student: insight.studentName,
+          days: insight.days,
+        });
+      case 'all_on_track':
+        return t('home.insightAllOnTrack');
+    }
   }
-
-  const listSeparator = lang === 'am' ? '፣ ' : ', ';
 
   return (
     <div className="space-y-5 pb-20">
@@ -172,60 +292,8 @@ export function HomeScreen({
         </div>
       )}
 
-      {/* Liquid Glass Due Banner */}
-      {dueFamilies.map(({ family, ledger }) => {
-        const reason = getDueReason(ledger);
-        return (
-          <div
-            key={`due-${family.id}`}
-            role="alert"
-            className="glass-due-banner rounded-[22px] text-due-fg px-4 py-4 flex items-start gap-3"
-          >
-            <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
-            <div className="text-[16px] font-bold leading-snug">
-              {t('home.dueBanner', {
-                family: family.name,
-                reason,
-                amount: formatBirr(ledger.balanceOwed),
-              })}
-            </div>
-          </div>
-        );
-      })}
-
-      {/* Calm backup reminder card */}
-      {backupReminder.show && (
-        <Card className="p-5 space-y-3.5">
-          <div className="flex items-start gap-3">
-            <CloudUpload className="w-5 h-5 text-accent dark:text-primary shrink-0 mt-0.5" />
-            <div className="text-[15px] font-semibold text-foreground leading-snug">
-              {backupReminder.neverBackedUp
-                ? t('home.backupNever')
-                : t('home.backupDaysAgo', { days: backupReminder.daysSinceBackup })}
-            </div>
-          </div>
-          <div className="flex gap-2.5">
-            <Button
-              type="button"
-              onClick={() => void onBackupNow()}
-              className="flex-1"
-            >
-              {t('home.backupNow')}
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => void onDismissBackupReminder()}
-              className="px-4"
-            >
-              {t('home.later')}
-            </Button>
-          </div>
-        </Card>
-      )}
-
       {/* Empty state */}
-      {familyLedgers.length === 0 ? (
+      {activeFamiliesCount === 0 ? (
         <Card className="p-7 text-center space-y-5">
           <div className="space-y-1.5">
             <h2 className="text-[19px] font-bold text-foreground">
@@ -250,278 +318,295 @@ export function HomeScreen({
           )}
         </Card>
       ) : (
-        familyLedgers.map(({ family, ledger }) => {
-          const familyStudents = students.filter(
-            (s) =>
-              s.familyId === family.id &&
-              (s.active || ledger.countingStudentIds.includes(s.id)),
-          );
-          const summaryByStudentId = new Map(
-            ledger.students.map((s) => [s.studentId, s]),
-          );
-
-          const readyStudents = familyStudents.filter(
-            (s) => summaryByStudentId.get(s.id)?.hasFinishedCycle,
-          );
-          const waitingStudents = familyStudents.filter(
-            (s) => !summaryByStudentId.get(s.id)?.hasFinishedCycle,
-          );
-          const showWaitingLine =
-            !ledger.isDue &&
-            readyStudents.length > 0 &&
-            waitingStudents.length > 0;
-
-          return (
-            <Card key={family.id} className="overflow-hidden">
-              {/* Family Overview: One big hero balance */}
-              <div className="p-5 space-y-4">
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <h2 className="text-[18px] font-bold text-foreground leading-tight">
-                      {family.name}
-                    </h2>
-                    <p className="text-[12px] text-muted-foreground mt-0.5">
-                      {t('home.family')}
-                    </p>
-                  </div>
-                  {ledger.credit > 0 && (
-                    <Badge variant="paid" className="px-3 py-1 text-[12px]">
-                      {t('home.credit')}: {formatBirr(ledger.credit)}{' '}
-                      {t('common.birr')}
-                    </Badge>
-                  )}
-                </div>
-
-                {/* Hero Balance */}
-                <div className="pt-1">
-                  <div className="text-[12px] font-medium text-muted-foreground">
-                    {t('home.balanceOwed')}
-                  </div>
-                  <div className="mt-1 flex items-baseline gap-2">
-                    <span className="text-[36px] font-bold tracking-tight text-foreground tabular-nums leading-none">
-                      {formatBirr(ledger.balanceOwed)}
-                    </span>
-                    <span className="text-[16px] font-semibold text-muted-foreground">
-                      {t('common.birr')}
-                    </span>
-                  </div>
-                  <div className="mt-2 text-[13px] text-muted-foreground">
-                    {t('home.moneyReceived')}:{' '}
-                    <span className="font-semibold text-paid-fg tabular-nums">
-                      {formatBirr(ledger.totalPaid)} {t('common.birr')}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Secondary actions */}
-                <div className="grid grid-cols-2 gap-2.5 pt-1">
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    onClick={() => onOpenAddPayment(family.id)}
-                    className="w-full px-3 text-[13px] whitespace-normal text-center leading-tight gap-1.5"
-                  >
-                    <Wallet className="w-4 h-4 shrink-0" />
-                    <span>{t('home.addPayment')}</span>
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => onOpenParentMessage(family)}
-                    className="w-full px-3 text-[13px] whitespace-normal text-center leading-tight gap-1.5"
-                  >
-                    <MessageSquare className="w-4 h-4 shrink-0" />
-                    <span>{t('home.messageParent')}</span>
-                  </Button>
-                </div>
-
-                {showWaitingLine && (
-                  <div className="rounded-[18px] bg-secondary/80 text-secondary-foreground px-4 py-3 text-[13px] font-semibold leading-snug">
-                    {t('home.waitingLine', {
-                      ready: readyStudents.map((s) => s.name).join(listSeparator),
-                      waiting: waitingStudents
-                        .map((s) => {
-                          const st = summaryByStudentId.get(s.id);
-                          const expected =
-                            st?.expectedHours ??
-                            getExpectedHoursForMonth(s.hoursPerWeek);
-                          return `${s.name} (${formatHours(st?.unpaidHours ?? 0)} / ${formatHours(expected)})`;
-                        })
-                        .join(listSeparator),
-                    })}
-                  </div>
-                )}
-              </div>
-
-              {/* Student Progress Rows */}
-              <div>
-                {familyStudents.map((student) => {
-                  const summary = summaryByStudentId.get(student.id);
-                  const unpaidHours = summary?.unpaidHours ?? 0;
-                  const owed = summary?.owed ?? 0;
-                  const completedCycles = summary?.completedCycles ?? 0;
-                  const remainderHours = summary?.remainderHours ?? 0;
-                  const expectedHours =
-                    summary?.expectedHours ??
-                    getExpectedHoursForMonth(student.hoursPerWeek);
-                  const progressPct =
-                    expectedHours > 0
-                      ? Math.min(100, (unpaidHours / expectedHours) * 100)
-                      : 0;
-
-                  const studentMonthResults = monthResults.filter(
-                    (mr) => mr.studentId === student.id,
+        <>
+          {/* 1) Alerts — show only what applies */}
+          {dashboard.alerts.length > 0 && (
+            <section aria-label={t('home.alertsTitle')} className="space-y-2.5">
+              {dashboard.alerts.map((alert) => {
+                if (alert.type === 'payment_due') {
+                  const reason =
+                    alert.countingStudentCount === 1
+                      ? t('home.dueReasonOne')
+                      : t('home.dueReasonAll');
+                  return (
+                    <div
+                      key={`due-${alert.familyId}`}
+                      role="alert"
+                      className="glass-due-banner rounded-[20px] text-due-fg px-4 py-3.5 flex items-start gap-3"
+                    >
+                      <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
+                      <div className="text-[15px] font-bold leading-snug">
+                        {t('home.dueBanner', {
+                          family: alert.familyName,
+                          reason,
+                          amount: formatBirr(alert.balanceOwedSantim),
+                        })}
+                      </div>
+                    </div>
                   );
-                  const currentMonth = getCurrentTeachingMonth(
-                    student,
-                    sessions,
-                    today,
-                    studentMonthResults,
+                }
+
+                if (alert.type === 'student_late') {
+                  return (
+                    <div
+                      key={`late-${alert.studentId}`}
+                      role="status"
+                      className="rounded-[20px] bg-money-bg text-money-fg px-4 py-3 flex items-center gap-3"
+                    >
+                      <Clock className="w-5 h-5 shrink-0" />
+                      <div className="text-[14px] font-semibold leading-snug">
+                        {t('home.alertStudentLate', {
+                          student: alert.studentName,
+                          hours: formatDashboardHours(alert.lateHours),
+                        })}
+                      </div>
+                    </div>
                   );
+                }
 
-                  const undismissedEnded = studentMonthResults
-                    .filter((mr) => !mr.dismissed)
-                    .sort((a, b) => b.monthStart.localeCompare(a.monthStart))[0];
+                if (alert.type === 'no_lesson_logged') {
+                  return (
+                    <div
+                      key={`inactive-${alert.studentId}`}
+                      role="status"
+                      className="rounded-[20px] bg-money-bg text-money-fg px-4 py-3 flex items-center gap-3"
+                    >
+                      <CalendarClock className="w-5 h-5 shrink-0" />
+                      <div className="text-[14px] font-semibold leading-snug">
+                        {t('home.alertNoLesson', {
+                          student: alert.studentName,
+                          days: alert.days,
+                        })}
+                      </div>
+                    </div>
+                  );
+                }
 
-                  const endedEval = undismissedEnded
-                    ? evaluateTeachingMonth({
-                        monthStart: undismissedEnded.monthStart,
-                        monthEnd: undismissedEnded.monthEnd,
-                        expectedHours: undismissedEnded.expectedHours,
-                        doneHours: undismissedEnded.doneHours,
-                      })
+                return (
+                  <Card key="backup-overdue" className="p-4 space-y-3">
+                    <div className="flex items-start gap-3">
+                      <CloudUpload className="w-5 h-5 text-accent dark:text-primary shrink-0 mt-0.5" />
+                      <div className="text-[14px] font-semibold text-foreground leading-snug">
+                        {alert.neverBackedUp
+                          ? t('home.backupNever')
+                          : t('home.backupDaysAgo', {
+                              days: alert.daysSinceBackup ?? 0,
+                            })}
+                      </div>
+                    </div>
+                    <div className="flex gap-2.5">
+                      <Button
+                        type="button"
+                        onClick={() => void onBackupNow()}
+                        className="flex-1"
+                      >
+                        {t('home.backupNow')}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => void onDismissBackupReminder()}
+                        className="px-4"
+                      >
+                        {t('home.later')}
+                      </Button>
+                    </div>
+                  </Card>
+                );
+              })}
+            </section>
+          )}
+
+          {/* 2) This week (Monday to Sunday) */}
+          <Card className="p-5 space-y-4">
+            <div className="flex items-baseline justify-between gap-2">
+              <h2 className="text-[17px] font-bold text-foreground leading-tight">
+                {t('home.thisWeekTitle')}
+              </h2>
+              <span className="text-[12px] font-medium text-muted-foreground shrink-0">
+                {t('home.thisWeekRange', {
+                  from: formatEthiopianMonthDay(
+                    dashboard.weekRange.weekStart,
+                    lang,
+                  ),
+                  to: formatEthiopianMonthDay(dashboard.weekRange.weekEnd, lang),
+                })}
+              </span>
+            </div>
+
+            {dashboard.weeklyProgress.length === 0 ? (
+              <p className="text-[14px] text-muted-foreground">
+                {t('home.noStudentsYet')}
+              </p>
+            ) : (
+              <div className="space-y-4">
+                {dashboard.weeklyProgress.map((item) => {
+                  const student = studentById.get(item.studentId);
+                  const lastSubject = item.lastSession
+                    ? subjectById.get(item.lastSession.subjectId)
                     : null;
-
-                  const lastSession = getLastSessionForStudent(sessions, student.id);
-                  const lastSubject = lastSession
-                    ? subjectById.get(lastSession.subjectId)
-                    : null;
-                  const isRepeating = repeatingStudentIds.has(student.id);
+                  const isRepeating = repeatingStudentIds.has(item.studentId);
 
                   return (
-                    <div key={student.id}>
-                      <Separator />
-                      <div className="p-5 space-y-3.5">
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="min-w-0">
-                            <div className="text-[17px] font-bold text-foreground leading-tight">
-                              {student.name}
-                            </div>
-                            <div className="text-[13px] font-medium text-muted-foreground mt-0.5">
-                              {completedCycles >= 1
-                                ? t('home.cyclePlusHours', {
-                                    cycles: completedCycles,
-                                    hours: formatHours(remainderHours),
-                                  })
-                                : t('home.cycleProgress', {
-                                    unpaid: formatHours(unpaidHours),
-                                    cycle: formatHours(expectedHours),
-                                  })}
-                            </div>
-                          </div>
-                          <div className="text-right shrink-0">
-                            <div className="text-[15px] font-bold text-money-fg tabular-nums">
-                              {formatBirr(owed)} {t('common.birr')}
-                            </div>
-                            <div className="text-[11px] text-muted-foreground">
-                              {t('home.owed')}
-                            </div>
-                          </div>
-                        </div>
-
-                        {/* Cycle progress bar */}
-                        <Progress
-                          value={progressPct}
-                          indicatorClassName={
-                            summary?.hasFinishedCycle
-                              ? 'bg-destructive'
-                              : 'bg-primary'
-                          }
-                        />
-
-                        {/* Teaching month line (secondary) */}
-                        <div className="text-[13px] text-muted-foreground">
-                          {t('home.monthLine', {
-                            done: formatHours(currentMonth.doneHours),
-                            expected: currentMonth.expectedHours,
-                            days: currentMonth.daysLeft,
-                          })}
-                        </div>
-
-                        {/* Last ended month result */}
-                        {undismissedEnded && endedEval && (
-                          <div className="rounded-[18px] bg-secondary/75 px-3.5 py-2.5 flex items-center justify-between gap-2 text-sm">
-                            <div>
-                              {endedEval.status === 'late' && (
-                                <div className="font-semibold text-due-fg">
-                                  {t('home.lastMonthLate', {
-                                    hours: formatHours(endedEval.lateHours),
-                                  })}
-                                </div>
-                              )}
-                              {endedEval.status === 'early' && (
-                                <div className="font-semibold text-paid-fg">
-                                  {t('home.lastMonthEarly', {
-                                    hours: formatHours(endedEval.earlyHours),
-                                  })}
-                                </div>
-                              )}
-                              {endedEval.status === 'on_track' && (
-                                <div className="font-semibold text-paid-fg">
-                                  {t('home.lastMonthOnTrack', {
-                                    hours: formatHours(endedEval.doneHours),
-                                  })}
-                                </div>
-                              )}
-                            </div>
-                            <Button
+                    <div key={item.studentId} className="space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[16px] font-bold text-foreground truncate min-w-0">
+                          {item.studentName}
+                        </span>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span className="text-[17px] font-bold tabular-nums text-foreground">
+                            {t('home.weeklyHoursProgress', {
+                              done: formatDashboardHours(item.doneHours),
+                              target: formatDashboardHours(item.targetHours),
+                            })}
+                          </span>
+                          {student && item.lastSession && (
+                            <button
                               type="button"
-                              variant="outline"
-                              size="sm"
-                              onClick={() =>
-                                onDismissMonthResult(undismissedEnded.id)
-                              }
-                              className="shrink-0 px-3.5"
+                              disabled={isRepeating}
+                              onClick={() => void onRepeatLastSession(student)}
+                              aria-label={`${t('home.repeatLast')}: ${item.studentName}${lastSubject ? ` · ${getLocalizedName(lastSubject, lang)}` : ''}`}
+                              title={t('home.repeatLast')}
+                              className="w-9 h-9 rounded-full bg-secondary/80 hover:bg-secondary text-primary dark:text-foreground flex items-center justify-center shrink-0 active:scale-95 disabled:opacity-45 cursor-pointer transition-colors"
                             >
-                              {t('common.ok')}
-                            </Button>
-                          </div>
-                        )}
-
-                        {/* Repeat last session */}
-                        <button
-                          type="button"
-                          disabled={!lastSession || isRepeating}
-                          onClick={() => onRepeatLastSession(student)}
-                          className="w-full min-h-[52px] rounded-[18px] bg-secondary/70 hover:bg-secondary text-foreground px-4 py-2.5 text-left flex items-center justify-between gap-3 active:opacity-85 disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer transition-colors"
-                        >
-                          <div className="min-w-0">
-                            <div className="text-[14px] font-semibold leading-tight">
-                              {isRepeating
-                                ? t('home.repeating')
-                                : t('home.repeatLast')}
-                            </div>
-                            <div className="text-[12px] text-muted-foreground mt-0.5 truncate">
-                              {lastSession
-                                ? t('home.repeatSummary', {
-                                    subject: lastSubject
-                                      ? getLocalizedName(lastSubject, lang)
-                                      : '',
-                                    hours: lastSession.hours,
-                                  })
-                                : t('home.repeatNone')}
-                            </div>
-                          </div>
-                          <RotateCcw className="w-4 h-4 text-primary dark:text-foreground shrink-0" />
-                        </button>
+                              <RotateCcw className="w-4 h-4" />
+                            </button>
+                          )}
+                        </div>
                       </div>
+                      <Progress
+                        value={item.progressPct}
+                        className="h-3"
+                        indicatorClassName={
+                          item.isComplete ? 'bg-paid-fg' : 'bg-primary'
+                        }
+                      />
                     </div>
                   );
                 })}
               </div>
+            )}
+          </Card>
+
+          {/* 3) Money: owed by each parent + collected this Ethiopian month */}
+          <Card className="p-5 space-y-4">
+            <h2 className="text-[17px] font-bold text-foreground leading-tight">
+              {t('home.moneyTitle')}
+            </h2>
+
+            <div className="space-y-4">
+              {dashboard.money.parents.map((parent, idx) => {
+                const family = familyById.get(parent.familyId);
+                return (
+                  <div key={parent.familyId} className="space-y-3">
+                    {idx > 0 && <Separator />}
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="text-[14px] font-semibold text-muted-foreground truncate">
+                          {parent.parentLabel}
+                        </div>
+                        <div className="mt-1 flex items-baseline gap-2">
+                          <span className="text-[36px] font-bold tracking-tight text-foreground tabular-nums leading-none">
+                            {formatBirr(parent.balanceOwedSantim)}
+                          </span>
+                          <span className="text-[16px] font-semibold text-muted-foreground">
+                            {t('common.birr')}
+                          </span>
+                        </div>
+                      </div>
+                      {parent.creditSantim > 0 && (
+                        <Badge variant="paid" className="px-2.5 py-1 text-[12px] shrink-0">
+                          {t('home.credit')}: {formatBirr(parent.creditSantim)}
+                        </Badge>
+                      )}
+                    </div>
+
+                    {family && (
+                      <div className="grid grid-cols-2 gap-2.5">
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          onClick={() => onOpenAddPayment(family.id)}
+                          className="w-full px-3 text-[13px] whitespace-normal text-center leading-tight gap-1.5"
+                        >
+                          <Wallet className="w-4 h-4 shrink-0" />
+                          <span>{t('home.addPayment')}</span>
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={() => onOpenParentMessage(family)}
+                          className="w-full px-3 text-[13px] whitespace-normal text-center leading-tight gap-1.5"
+                        >
+                          <MessageSquare className="w-4 h-4 shrink-0" />
+                          <span>{t('home.messageParent')}</span>
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            <Separator />
+
+            <div className="flex items-baseline justify-between gap-3 pt-0.5">
+              <span className="text-[14px] font-semibold text-muted-foreground">
+                {t('home.collectedThisMonth', { month: ethMonthName })}
+              </span>
+              <div className="flex items-baseline gap-1.5 shrink-0">
+                <span className="text-[26px] font-bold text-paid-fg tabular-nums leading-none">
+                  {formatBirr(dashboard.money.collectedThisEthiopianMonthSantim)}
+                </span>
+                <span className="text-[14px] font-semibold text-muted-foreground">
+                  {t('common.birr')}
+                </span>
+              </div>
+            </div>
+          </Card>
+
+          {/* 4) Trend: 8-week hours bar chart (plain SVG) */}
+          <Card className="p-5 space-y-3">
+            <div className="flex items-baseline justify-between gap-2">
+              <h2 className="text-[17px] font-bold text-foreground leading-tight">
+                {t('home.trendTitle')}
+              </h2>
+              <span className="text-[13px] font-semibold text-muted-foreground tabular-nums shrink-0">
+                {t('home.trendTotalHours', {
+                  hours: formatDashboardHours(dashboard.trend.totalHours),
+                })}
+              </span>
+            </div>
+
+            <WeeklyTrendChart
+              trend={dashboard.trend}
+              nowLabel={t('home.trendNow')}
+              ariaLabel={t('home.trendAriaLabel')}
+            />
+          </Card>
+
+          {/* 5) Insights: 1 to 3 short lines */}
+          {dashboard.insights.length > 0 && (
+            <Card className="p-5 space-y-3">
+              <div className="flex items-center gap-2">
+                <Lightbulb className="w-4 h-4 text-money-fg shrink-0" />
+                <h2 className="text-[17px] font-bold text-foreground leading-tight">
+                  {t('home.insightsTitle')}
+                </h2>
+              </div>
+              <ul className="space-y-2.5">
+                {dashboard.insights.map((insight, index) => (
+                  <li
+                    key={`${insight.type}-${index}`}
+                    className="text-[15px] font-medium text-foreground leading-snug"
+                  >
+                    {renderInsightText(insight)}
+                  </li>
+                ))}
+              </ul>
             </Card>
-          );
-        })
+          )}
+        </>
       )}
 
       {/* Floating + button */}
