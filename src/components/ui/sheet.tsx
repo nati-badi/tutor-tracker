@@ -60,7 +60,7 @@ const SheetTitle = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <DialogPrimitive.Title
     ref={ref}
-    className={cn('text-[19px] font-bold leading-tight text-foreground', className)}
+    className={cn('text-[1.1875rem] font-bold leading-tight text-foreground break-words', className)}
     {...props}
   />
 ));
@@ -72,7 +72,7 @@ const SheetDescription = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <DialogPrimitive.Description
     ref={ref}
-    className={cn('text-[13px] text-muted-foreground', className)}
+    className={cn('text-[0.8125rem] text-muted-foreground', className)}
     {...props}
   />
 ));

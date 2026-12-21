@@ -149,9 +149,9 @@ export function ParentMessageModal({
             onChange={(e) => setMessageText(e.target.value)}
             rows={10}
             aria-label={t('parentMessage.title')}
-            className="min-h-[220px] rounded-[20px] bg-secondary/75 text-[15px] leading-relaxed"
+            className="min-h-[220px] rounded-[20px] bg-secondary/75 text-[0.9375rem] leading-relaxed"
           />
-          <p className="text-[12px] text-muted-foreground px-1">
+          <p className="text-xs text-muted-foreground px-1">
             {t('parentMessage.editHint')}
           </p>
         </div>
@@ -159,7 +159,7 @@ export function ParentMessageModal({
         {/* "Show each lesson" switch goes under More (closed by default) */}
         <MoreExpander variant="subtle" data-testid="parent-message-more">
           <div className="flex items-center justify-between gap-3 pt-1">
-            <span className="text-[14px] font-semibold text-foreground">
+            <span className="text-sm font-semibold text-foreground break-words">
               {t('parentMessage.showEachLesson')}
             </span>
             <button
@@ -206,10 +206,10 @@ export function ParentMessageModal({
               size="lg"
               onClick={handleWhatsApp}
               disabled={!whatsappUrl}
-              className="px-3 text-[15px]"
+              className="px-3 text-[0.9375rem]"
             >
-              <MessageCircle className="w-4 h-4 shrink-0" />
-              <span className="truncate">
+              <MessageCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>
                 {whatsappUrl
                   ? t('parentMessage.openWhatsApp')
                   : t('parentMessage.noPhone')}
@@ -222,10 +222,10 @@ export function ParentMessageModal({
               size="lg"
               onClick={handleTelegram}
               disabled={!telegramUrl}
-              className="px-3 text-[15px]"
+              className="px-3 text-[0.9375rem]"
             >
-              <Send className="w-4 h-4 shrink-0" />
-              <span className="truncate">
+              <Send className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>
                 {telegramUrl
                   ? hasTelegramUsername
                     ? t('parentMessage.openTelegram')

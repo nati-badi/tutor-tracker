@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { AlertTriangle, Download, Trash2, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { FieldError, FieldLabel } from '@/components/ui/field-label';
 import { Input } from '@/components/ui/input';
 import {
   Sheet,
@@ -103,19 +104,20 @@ export function EraseAllDataModal({
               disabled={erasing}
               onClick={onClose}
               aria-label={t('common.close')}
+              title={t('common.close')}
               className="rounded-full -mr-1 -mt-1"
             >
-              <X className="w-5 h-5" />
+              <X className="w-5 h-5" aria-hidden="true" />
             </Button>
           </div>
 
           {step === 'backup' && (
             <div className="space-y-4">
               <div className="space-y-1.5">
-                <h3 className="text-[16px] font-bold text-foreground">
+                <h3 className="text-base font-bold text-foreground">
                   {t('erase.step1Title')}
                 </h3>
-                <SheetDescription className="text-[14px] leading-relaxed text-foreground">
+                <SheetDescription className="text-sm leading-relaxed text-foreground">
                   {t('erase.step1Body')}
                 </SheetDescription>
               </div>
@@ -126,7 +128,7 @@ export function EraseAllDataModal({
                 onClick={() => void handleBackup()}
                 className="w-full"
               >
-                <Download className="w-4 h-4" />
+                <Download className="w-4 h-4" aria-hidden="true" />
                 <span>{t('home.backupNow')}</span>
               </Button>
 
@@ -162,32 +164,34 @@ export function EraseAllDataModal({
           {step === 'pin' && (
             <form onSubmit={handlePinSubmit} className="space-y-4">
               <div className="space-y-1.5">
-                <h3 className="text-[16px] font-bold text-foreground">
+                <h3 className="text-base font-bold text-foreground">
                   {t('erase.step2Title')}
                 </h3>
-                <SheetDescription className="text-[14px] leading-relaxed text-foreground">
+                <SheetDescription className="text-sm leading-relaxed text-foreground">
                   {t('erase.step2Body')}
                 </SheetDescription>
               </div>
 
-              <Input
-                type="password"
-                inputMode="numeric"
-                maxLength={4}
-                value={pin}
-                onChange={(e) =>
-                  setPin(e.target.value.replace(/\D/g, '').slice(0, 4))
-                }
-                placeholder={t('erase.pinPlaceholder')}
-                className="text-xl tracking-[0.5em] text-center"
-                autoFocus
-              />
-
-              {pinError && (
-                <p className="text-sm font-medium text-due-fg bg-due-bg rounded-[16px] px-3.5 py-2.5">
-                  {pinError}
-                </p>
-              )}
+              <div className="space-y-1.5">
+                <FieldLabel htmlFor="erase-pin-input" required>
+                  {t('erase.step2Title')}
+                </FieldLabel>
+                <Input
+                  id="erase-pin-input"
+                  type="password"
+                  inputMode="numeric"
+                  maxLength={4}
+                  value={pin}
+                  onChange={(e) => {
+                    setPin(e.target.value.replace(/\D/g, '').slice(0, 4));
+                    setPinError(null);
+                  }}
+                  placeholder={t('erase.pinPlaceholder')}
+                  className="text-xl tracking-[0.5em] text-center"
+                  autoFocus
+                />
+                <FieldError message={pinError} />
+              </div>
 
               <div className="flex gap-2.5">
                 <Button
@@ -214,10 +218,10 @@ export function EraseAllDataModal({
           {step === 'confirm' && (
             <div className="space-y-4">
               <div className="rounded-[18px] bg-due-bg text-due-fg p-4 space-y-1.5">
-                <h3 className="text-[16px] font-bold">
+                <h3 className="text-base font-bold">
                   {t('erase.step3Title')}
                 </h3>
-                <SheetDescription className="text-[14px] leading-relaxed text-due-fg">
+                <SheetDescription className="text-sm leading-relaxed text-due-fg">
                   {t('erase.step3Body')}
                 </SheetDescription>
               </div>

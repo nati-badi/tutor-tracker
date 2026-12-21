@@ -2,6 +2,13 @@ import { useRef, useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import {
+  FieldError,
+  FieldHint,
+  FieldLabel,
+  SaveErrorBanner,
+  getSaveErrorMessage,
+} from '@/components/ui/field-label';
 import { Input } from '@/components/ui/input';
 import { MoreExpander } from '@/components/ui/more-expander';
 import { EthiopianDatePicker } from '../components/EthiopianDatePicker';
@@ -70,6 +77,7 @@ export function AddPaymentScreen({
     initialPayment != null ? String(initialPayment.amount / 100) : '',
   );
   const [note, setNote] = useState<string>(initialPayment?.note ?? '');
+  const [amountTouched, setAmountTouched] = useState(false);
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
@@ -125,8 +133,8 @@ export function AddPaymentScreen({
         createdAt: initialPayment?.createdAt ?? new Date().toISOString(),
       };
       await onSave(payment);
-    } catch {
-      setError(t('addPayment.saveError'));
+    } catch (err) {
+      setError(getSaveErrorMessage(err, t, 'addPayment.saveError'));
     } finally {
       savingRef.current = false;
       setSaving(false);
@@ -174,8 +182,8 @@ export function AddPaymentScreen({
         data-testid="payment-settlement-preview"
         className="rounded-[22px] bg-paid-bg text-paid-fg px-5 py-4 space-y-2"
       >
-        <div className="text-[16px] font-semibold leading-snug">{text}</div>
-        <div className="text-[13px] pt-2 border-t border-current/15 flex justify-between gap-2">
+        <div className="text-base font-semibold leading-snug break-words">{text}</div>
+        <div className="text-[0.8125rem] pt-2 border-t border-current/15 flex flex-wrap justify-between gap-2">
           <span>{t('addPayment.balanceAfter')}</span>
           <span className="font-bold tabular-nums">
             {preview.newBalanceOwed > 0
@@ -191,11 +199,16 @@ export function AddPaymentScreen({
     );
   }
 
+  const amountError =
+    (amountTouched || amountInput.trim() !== '') && !isValidAmount
+      ? t('validation.enterAmount')
+      : null;
+
   return (
     <div className="space-y-5 pb-4">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2 min-w-0">
-          <h2 className="text-[20px] font-bold text-foreground leading-tight">
+          <h2 className="text-xl font-bold text-foreground leading-tight break-words">
             {isEditing ? t('addPayment.editTitle') : t('addPayment.title')}
           </h2>
           <HelpButton
@@ -204,17 +217,17 @@ export function AddPaymentScreen({
           />
         </div>
         <Button type="button" variant="outline" size="sm" onClick={onCancel}>
-          <ArrowLeft className="w-4 h-4" />
+          <ArrowLeft className="w-4 h-4 shrink-0" aria-hidden="true" />
           <span>{t('common.back')}</span>
         </Button>
       </div>
 
       {activeFamilies.length === 0 ? (
         <Card className="p-6 text-center space-y-1.5">
-          <p className="text-[18px] font-semibold text-foreground">
+          <p className="text-lg font-semibold text-foreground">
             {t('addPayment.noFamiliesTitle')}
           </p>
-          <p className="text-[14px] text-muted-foreground">
+          <p className="text-sm text-muted-foreground">
             {t('addPayment.noFamiliesBody')}
           </p>
         </Card>
@@ -223,9 +236,9 @@ export function AddPaymentScreen({
           <Card className="p-5 space-y-5">
             {/* 1. Parent / Family */}
             <section className="space-y-2.5">
-              <div className="text-[16px] font-semibold text-foreground leading-tight">
+              <FieldLabel required className="text-base">
                 {t('people.parentLabel')}
-              </div>
+              </FieldLabel>
               <div className="space-y-2">
                 {activeFamilies.map((family) => {
                   const selected = family.id === familyId;
@@ -235,7 +248,7 @@ export function AddPaymentScreen({
                       key={family.id}
                       type="button"
                       onClick={() => setFamilyId(family.id)}
-                      className={`w-full min-h-[52px] rounded-[20px] px-4 py-3 text-left text-[16px] font-semibold transition-colors cursor-pointer ${
+                      className={`w-full min-h-[52px] rounded-[20px] px-4 py-3 text-left text-base font-semibold leading-snug break-words transition-colors cursor-pointer ${
                         selected
                           ? 'bg-primary text-primary-foreground shadow-sm'
                           : 'bg-secondary/75 text-foreground hover:bg-secondary'
@@ -247,9 +260,9 @@ export function AddPaymentScreen({
                 })}
               </div>
               {currentLedger && (
-                <div className="rounded-[18px] bg-money-bg text-money-fg px-4 py-3 flex items-center justify-between text-sm">
+                <div className="rounded-[18px] bg-money-bg text-money-fg px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-sm">
                   <span>{t('addPayment.currentBalance')}</span>
-                  <span className="font-bold text-[16px] tabular-nums">
+                  <span className="font-bold text-base tabular-nums">
                     {formatBirr(currentLedger.balanceOwed)} {t('common.birr')}
                   </span>
                 </div>
@@ -257,11 +270,12 @@ export function AddPaymentScreen({
             </section>
 
             {/* 2. Amount */}
-            <section className="space-y-2.5">
-              <div className="text-[16px] font-semibold text-foreground leading-tight">
+            <section className="space-y-2">
+              <FieldLabel htmlFor="add-payment-amount" required className="text-base">
                 {t('addPayment.amount')}
-              </div>
+              </FieldLabel>
               <Input
+                id="add-payment-amount"
                 type="number"
                 inputMode="numeric"
                 min="0"
@@ -269,16 +283,21 @@ export function AddPaymentScreen({
                 placeholder="4000"
                 value={amountInput}
                 onChange={(e) => setAmountInput(e.target.value)}
-                className="min-h-[56px] text-[22px] font-bold tabular-nums"
+                onBlur={() => setAmountTouched(true)}
+                aria-invalid={Boolean(amountError)}
+                className="min-h-[56px] text-[1.375rem] font-bold tabular-nums"
               />
+              <FieldHint>{t('hint.amountExample')}</FieldHint>
+              <FieldError message={amountError} />
               {currentLedger && currentLedger.balanceOwed > 0 && (
                 <Button
                   type="button"
                   variant="secondary"
                   size="sm"
-                  onClick={() =>
-                    setAmountInput(String(currentLedger.balanceOwed / 100))
-                  }
+                  onClick={() => {
+                    setAmountInput(String(currentLedger.balanceOwed / 100));
+                    setAmountTouched(true);
+                  }}
                 >
                   {t('addPayment.fillFullBalance', {
                     amount: formatBirr(currentLedger.balanceOwed),
@@ -289,9 +308,9 @@ export function AddPaymentScreen({
 
             {/* 3. Date (today) */}
             <section className="space-y-2.5">
-              <div className="text-[16px] font-semibold text-foreground leading-tight">
+              <FieldLabel required className="text-base">
                 {t('addPayment.date')}
-              </div>
+              </FieldLabel>
               <EthiopianDatePicker
                 value={date}
                 onChange={setDate}
@@ -303,10 +322,11 @@ export function AddPaymentScreen({
           {/* Optional note under More (closed by default) */}
           <MoreExpander data-testid="add-payment-more">
             <div className="space-y-2 pt-2">
-              <label className="block text-[15px] font-semibold text-foreground leading-tight">
+              <FieldLabel htmlFor="add-payment-note" optional>
                 {t('addPayment.note')}
-              </label>
+              </FieldLabel>
               <Input
+                id="add-payment-note"
                 type="text"
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
@@ -318,11 +338,7 @@ export function AddPaymentScreen({
           {/* Live settlement preview — appears only after an amount is typed */}
           {renderPreviewText()}
 
-          {error && (
-            <div className="rounded-[20px] bg-due-bg text-due-fg px-4 py-3.5 text-sm font-medium">
-              {error}
-            </div>
-          )}
+          <SaveErrorBanner message={error} />
 
           {/* Sticky Save button — stays visible above the keyboard */}
           <div
@@ -335,7 +351,7 @@ export function AddPaymentScreen({
               data-testid="add-payment-save-button"
               onClick={handleSave}
               disabled={!canSave}
-              className="w-full min-h-[56px] text-[17px]"
+              className="w-full min-h-[56px] text-[1.0625rem]"
             >
               {saving
                 ? t('common.saving')

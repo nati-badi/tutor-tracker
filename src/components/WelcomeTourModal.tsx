@@ -70,8 +70,8 @@ export function WelcomeTourModal({ onClose }: WelcomeTourModalProps) {
             <div className="w-14 h-14 rounded-[20px] bg-secondary flex items-center justify-center text-primary dark:text-foreground">
               <Icon className="w-7 h-7" />
             </div>
-            <SheetTitle className="text-[20px]">{t(card.titleKey)}</SheetTitle>
-            <SheetDescription className="text-[15px] leading-relaxed text-foreground">
+            <SheetTitle className="text-xl">{t(card.titleKey)}</SheetTitle>
+            <SheetDescription className="text-[0.9375rem] leading-relaxed text-foreground">
               {t(card.bodyKey)}
             </SheetDescription>
           </div>

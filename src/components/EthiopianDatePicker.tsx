@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Calendar, ChevronDown, ChevronUp } from 'lucide-react';
+import { AlertCircle, Calendar, ChevronDown, ChevronUp } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '../i18n';
 import {
@@ -57,17 +57,17 @@ export function EthiopianDatePicker({
       <button
         type="button"
         onClick={() => setOpen((prev) => !prev)}
-        className="w-full min-h-[54px] rounded-[20px] border border-input bg-white/80 dark:bg-black/25 px-4 py-3 text-left flex items-center justify-between gap-3 active:opacity-85 cursor-pointer transition-colors"
+        className="w-full min-h-[54px] rounded-[20px] border border-input bg-white/80 dark:bg-black/25 px-4 py-3 text-left flex flex-wrap items-center justify-between gap-2 active:opacity-85 cursor-pointer transition-colors"
       >
-        <div className="flex items-center gap-3 min-w-0">
-          <Calendar className="w-5 h-5 text-primary dark:text-foreground shrink-0" />
+        <div className="flex items-center gap-3 min-w-0 flex-1">
+          <Calendar className="w-5 h-5 text-primary dark:text-foreground shrink-0" aria-hidden="true" />
           <div className="min-w-0">
-            <div className="text-[17px] font-semibold text-foreground leading-tight truncate">
+            <div className="text-[1.0625rem] font-semibold text-foreground leading-tight break-words">
               {getEthiopianWeekday(value, lang)}
               {weekdaySeparator}
               {formatEthiopianDate(value, lang)}
             </div>
-            <div className="text-[12px] text-muted-foreground mt-0.5">
+            <div className="text-xs text-muted-foreground mt-0.5 break-words">
               {value === today ? t('datePicker.today') : value} ·{' '}
               {t('datePicker.tapToChange')}
             </div>
@@ -76,9 +76,9 @@ export function EthiopianDatePicker({
         <span className="text-sm font-semibold text-muted-foreground shrink-0 inline-flex items-center gap-1">
           <span>{open ? t('common.close') : t('datePicker.change')}</span>
           {open ? (
-            <ChevronUp className="w-4 h-4" />
+            <ChevronUp className="w-4 h-4" aria-hidden="true" />
           ) : (
-            <ChevronDown className="w-4 h-4" />
+            <ChevronDown className="w-4 h-4" aria-hidden="true" />
           )}
         </span>
       </button>
@@ -87,7 +87,7 @@ export function EthiopianDatePicker({
         <div className="rounded-[20px] bg-secondary/75 p-4 space-y-3.5">
           <div className="grid grid-cols-3 gap-2">
             <label className="block">
-              <span className="block text-[13px] font-semibold text-foreground mb-1.5">
+              <span className="block text-[0.8125rem] font-semibold text-foreground mb-1.5">
                 {t('datePicker.day')}
               </span>
               <select
@@ -95,7 +95,7 @@ export function EthiopianDatePicker({
                 onChange={(e) =>
                   updateParts(eth.year, eth.month, Number(e.target.value))
                 }
-                className="w-full min-h-[48px] rounded-[16px] border border-input bg-white/90 dark:bg-card px-2.5 text-[16px] text-foreground"
+                className="w-full min-h-[48px] rounded-[16px] border border-input bg-white/90 dark:bg-card px-2 text-base text-foreground"
               >
                 {days.map((d) => (
                   <option key={d} value={d}>
@@ -106,7 +106,7 @@ export function EthiopianDatePicker({
             </label>
 
             <label className="block">
-              <span className="block text-[13px] font-semibold text-foreground mb-1.5">
+              <span className="block text-[0.8125rem] font-semibold text-foreground mb-1.5">
                 {t('datePicker.month')}
               </span>
               <select
@@ -114,7 +114,7 @@ export function EthiopianDatePicker({
                 onChange={(e) =>
                   updateParts(eth.year, Number(e.target.value), eth.day)
                 }
-                className="w-full min-h-[48px] rounded-[16px] border border-input bg-white/90 dark:bg-card px-2.5 text-[16px] text-foreground"
+                className="w-full min-h-[48px] rounded-[16px] border border-input bg-white/90 dark:bg-card px-2 text-base text-foreground"
               >
                 {months.map((name, idx) => (
                   <option key={idx + 1} value={idx + 1}>
@@ -125,7 +125,7 @@ export function EthiopianDatePicker({
             </label>
 
             <label className="block">
-              <span className="block text-[13px] font-semibold text-foreground mb-1.5">
+              <span className="block text-[0.8125rem] font-semibold text-foreground mb-1.5">
                 {t('datePicker.year')}
               </span>
               <select
@@ -133,7 +133,7 @@ export function EthiopianDatePicker({
                 onChange={(e) =>
                   updateParts(Number(e.target.value), eth.month, eth.day)
                 }
-                className="w-full min-h-[48px] rounded-[16px] border border-input bg-white/90 dark:bg-card px-2.5 text-[16px] text-foreground"
+                className="w-full min-h-[48px] rounded-[16px] border border-input bg-white/90 dark:bg-card px-2 text-base text-foreground"
               >
                 {years.map((y) => (
                   <option key={y} value={y}>
@@ -167,8 +167,12 @@ export function EthiopianDatePicker({
       )}
 
       {isFuture && (
-        <div className="rounded-[18px] bg-due-bg text-due-fg px-4 py-2.5 text-sm font-semibold">
-          {t('datePicker.futureNotAllowed')}
+        <div
+          role="alert"
+          className="rounded-[18px] bg-due-bg text-due-fg px-4 py-2.5 text-sm font-semibold flex items-start gap-2"
+        >
+          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+          <span>{t('datePicker.futureNotAllowed')}</span>
         </div>
       )}
     </div>

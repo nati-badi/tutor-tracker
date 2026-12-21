@@ -2,6 +2,13 @@ import { useRef, useState } from 'react';
 import { ArrowLeft, ChevronDown, Minus, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import {
+  FieldError,
+  FieldHint,
+  FieldLabel,
+  SaveErrorBanner,
+  getSaveErrorMessage,
+} from '@/components/ui/field-label';
 import { Input } from '@/components/ui/input';
 import { MoreExpander } from '@/components/ui/more-expander';
 import { Textarea } from '@/components/ui/textarea';
@@ -175,8 +182,8 @@ export function LogSessionScreen({
         createdAt: initialSession?.createdAt ?? new Date().toISOString(),
       };
       await onSave(savedSession);
-    } catch {
-      setError(t('logSession.saveError'));
+    } catch (err) {
+      setError(getSaveErrorMessage(err, t, 'logSession.saveError'));
     } finally {
       savingRef.current = false;
       setSaving(false);
@@ -185,9 +192,9 @@ export function LogSessionScreen({
 
   return (
     <div className="space-y-5 pb-4">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2 min-w-0">
-          <h2 className="text-[20px] font-bold text-foreground leading-tight">
+          <h2 className="text-xl font-bold text-foreground leading-tight break-words">
             {isEditing ? t('logSession.editTitle') : t('logSession.title')}
           </h2>
           <HelpButton
@@ -196,17 +203,17 @@ export function LogSessionScreen({
           />
         </div>
         <Button type="button" variant="outline" size="sm" onClick={onCancel}>
-          <ArrowLeft className="w-4 h-4" />
+          <ArrowLeft className="w-4 h-4 shrink-0" aria-hidden="true" />
           <span>{t('common.back')}</span>
         </Button>
       </div>
 
       {selectableStudents.length === 0 ? (
         <Card className="p-6 text-center space-y-1.5">
-          <p className="text-[18px] font-semibold text-foreground">
+          <p className="text-lg font-semibold text-foreground">
             {t('logSession.noStudentsTitle')}
           </p>
-          <p className="text-[14px] text-muted-foreground">
+          <p className="text-sm text-muted-foreground">
             {t('logSession.noStudentsBody')}
           </p>
         </Card>
@@ -215,9 +222,9 @@ export function LogSessionScreen({
           <Card className="p-4 space-y-4">
             {/* 1. Student */}
             <section className="space-y-2">
-              <div className="text-[16px] font-semibold text-foreground leading-tight">
+              <FieldLabel required className="text-base">
                 {t('logSession.pickStudent')}
-              </div>
+              </FieldLabel>
               <div className="grid grid-cols-2 gap-2.5">
                 {selectableStudents.map((student) => {
                   const selected = student.id === studentId;
@@ -229,7 +236,7 @@ export function LogSessionScreen({
                         setStudentId(student.id);
                         setLastTimeExpanded(false);
                       }}
-                      className={`min-h-[52px] rounded-[20px] px-4 py-2.5 text-[16px] font-semibold transition-colors cursor-pointer ${
+                      className={`min-h-[52px] rounded-[20px] px-3.5 py-2.5 text-base font-semibold leading-snug break-words transition-colors cursor-pointer ${
                         selected
                           ? 'bg-primary text-primary-foreground shadow-sm'
                           : 'bg-secondary/75 text-foreground hover:bg-secondary'
@@ -240,6 +247,9 @@ export function LogSessionScreen({
                   );
                 })}
               </div>
+              {selectedStudent == null && (
+                <FieldError message={t('validation.pickStudent')} />
+              )}
 
               {/* One-line "Last time" card that expands when tapped */}
               {lastTime && (
@@ -252,9 +262,9 @@ export function LogSessionScreen({
                     type="button"
                     aria-expanded={lastTimeExpanded}
                     onClick={() => setLastTimeExpanded((prev) => !prev)}
-                    className="w-full px-3 py-2.5 flex items-center justify-between gap-2 text-left text-[12px] leading-snug text-foreground cursor-pointer hover:bg-secondary/80 transition-colors"
+                    className="w-full px-3 py-2.5 flex items-center justify-between gap-2 text-left text-xs leading-snug text-foreground cursor-pointer hover:bg-secondary/80 transition-colors"
                   >
-                    <div className="flex items-center gap-1.5 min-w-0 truncate">
+                    <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 min-w-0">
                       <span className="font-bold text-primary dark:text-foreground shrink-0">
                         {t('logSession.lastTime')}:
                       </span>
@@ -262,7 +272,7 @@ export function LogSessionScreen({
                         {formatEthiopianDate(lastTime.date, lang)}
                       </span>
                       {lastTimeSubject && (
-                        <span className="font-semibold truncate">
+                        <span className="font-semibold break-words">
                           · {getLocalizedName(lastTimeSubject, lang)}
                         </span>
                       )}
@@ -275,7 +285,7 @@ export function LogSessionScreen({
                   </button>
 
                   {lastTimeExpanded && (
-                    <div className="px-3 pb-2.5 pt-1.5 border-t border-border/60 text-[12px] leading-snug text-foreground space-y-1">
+                    <div className="px-3 pb-2.5 pt-1.5 border-t border-border/60 text-xs leading-snug text-foreground space-y-1">
                       {lastTime.topic && (
                         <div>
                           <span className="font-semibold text-muted-foreground">
@@ -316,9 +326,9 @@ export function LogSessionScreen({
 
             {/* 2. Subject */}
             <section className="space-y-2.5">
-              <div className="text-[16px] font-semibold text-foreground leading-tight">
+              <FieldLabel required className="text-base">
                 {t('logSession.subject')}
-              </div>
+              </FieldLabel>
               <div className="flex flex-wrap gap-2">
                 {selectableSubjects.map((subject) => {
                   const selected = subject.id === subjectId;
@@ -327,7 +337,7 @@ export function LogSessionScreen({
                       key={subject.id}
                       type="button"
                       onClick={() => setSubjectId(subject.id)}
-                      className={`min-h-[48px] rounded-[18px] px-4 py-2 text-[15px] font-semibold transition-colors cursor-pointer ${
+                      className={`min-h-[48px] rounded-[18px] px-4 py-2 text-[0.9375rem] font-semibold leading-snug break-words transition-colors cursor-pointer ${
                         selected
                           ? 'bg-accent text-accent-foreground shadow-xs'
                           : 'bg-secondary/75 text-foreground hover:bg-secondary'
@@ -338,14 +348,17 @@ export function LogSessionScreen({
                   );
                 })}
               </div>
+              {subjectId === '' && (
+                <FieldError message={t('validation.pickSubject')} />
+              )}
             </section>
 
             {/* 3. Hours */}
-            <section className="space-y-2.5">
-              <div className="text-[16px] font-semibold text-foreground leading-tight">
+            <section className="space-y-2">
+              <FieldLabel required className="text-base">
                 {t('logSession.hours')}
-              </div>
-              <div className="rounded-[20px] bg-secondary/65 p-2.5 flex items-center justify-between gap-4">
+              </FieldLabel>
+              <div className="rounded-[20px] bg-secondary/65 p-2.5 flex items-center justify-between gap-3">
                 <Button
                   type="button"
                   variant="outline"
@@ -353,13 +366,14 @@ export function LogSessionScreen({
                   onClick={() => adjustHours(-HOUR_STEP)}
                   disabled={hours <= MIN_HOURS}
                   aria-label={t('logSession.decreaseHours')}
+                  title={t('logSession.decreaseHours')}
                   className="min-w-[54px] min-h-[54px] rounded-[16px]"
                 >
-                  <Minus className="w-5 h-5" />
+                  <Minus className="w-5 h-5" aria-hidden="true" />
                 </Button>
-                <div className="text-center text-[26px] font-bold text-foreground tabular-nums">
+                <div className="text-center text-[1.625rem] font-bold text-foreground tabular-nums">
                   {hours}{' '}
-                  <span className="text-[16px] font-semibold text-muted-foreground">
+                  <span className="text-base font-semibold text-muted-foreground">
                     {t('common.hoursShort')}
                   </span>
                 </div>
@@ -370,18 +384,20 @@ export function LogSessionScreen({
                   onClick={() => adjustHours(HOUR_STEP)}
                   disabled={hours >= MAX_HOURS}
                   aria-label={t('logSession.increaseHours')}
+                  title={t('logSession.increaseHours')}
                   className="min-w-[54px] min-h-[54px] rounded-[16px]"
                 >
-                  <Plus className="w-5 h-5" />
+                  <Plus className="w-5 h-5" aria-hidden="true" />
                 </Button>
               </div>
+              <FieldHint>{t('hint.sessionHoursExample')}</FieldHint>
             </section>
 
             {/* 4. Ethiopian Date */}
             <section className="space-y-2.5">
-              <div className="text-[16px] font-semibold text-foreground leading-tight">
+              <FieldLabel required className="text-base">
                 {t('logSession.date')}
-              </div>
+              </FieldLabel>
               <EthiopianDatePicker
                 value={date}
                 onChange={setDate}
@@ -398,10 +414,11 @@ export function LogSessionScreen({
             <div className="space-y-5 pt-2">
               {/* Topic */}
               <div className="space-y-1.5">
-                <label className="block text-[15px] font-semibold text-foreground">
+                <FieldLabel htmlFor="log-session-topic" optional>
                   {t('logSession.topic')}
-                </label>
+                </FieldLabel>
                 <Input
+                  id="log-session-topic"
                   type="text"
                   value={topic}
                   onChange={(e) => setTopic(e.target.value)}
@@ -411,9 +428,9 @@ export function LogSessionScreen({
 
               {/* Understanding 1..5 */}
               <div className="space-y-2">
-                <div className="text-[15px] font-semibold text-foreground">
+                <FieldLabel optional>
                   {t('logSession.understanding')}
-                </div>
+                </FieldLabel>
                 <div className="grid grid-cols-5 gap-2">
                   {([1, 2, 3, 4, 5] as const).map((level) => {
                     const selected = understanding === level;
@@ -424,7 +441,7 @@ export function LogSessionScreen({
                         onClick={() =>
                           setUnderstanding(selected ? undefined : level)
                         }
-                        className={`min-h-[48px] rounded-[16px] font-bold text-[17px] transition-colors cursor-pointer ${
+                        className={`min-h-[48px] rounded-[16px] font-bold text-[1.0625rem] transition-colors cursor-pointer ${
                           selected
                             ? 'bg-accent text-accent-foreground shadow-xs'
                             : 'bg-secondary/75 text-foreground hover:bg-secondary'
@@ -439,9 +456,7 @@ export function LogSessionScreen({
 
               {/* Homework */}
               <div className="space-y-2">
-                <div className="text-[15px] font-semibold text-foreground">
-                  {t('logSession.homework')}
-                </div>
+                <FieldLabel optional>{t('logSession.homework')}</FieldLabel>
                 <div className="grid grid-cols-3 gap-2">
                   {HOMEWORK_OPTIONS.map((opt) => {
                     const selected = homework === opt.value;
@@ -452,7 +467,7 @@ export function LogSessionScreen({
                         onClick={() =>
                           setHomework(selected ? undefined : opt.value)
                         }
-                        className={`min-h-[48px] rounded-[16px] px-2 py-2 text-center text-[14px] font-semibold transition-colors cursor-pointer ${
+                        className={`min-h-[48px] rounded-[16px] px-2 py-2 text-center text-sm font-semibold leading-snug break-words transition-colors cursor-pointer ${
                           selected
                             ? 'bg-accent text-accent-foreground shadow-xs'
                             : 'bg-secondary/75 text-foreground hover:bg-secondary'
@@ -467,10 +482,11 @@ export function LogSessionScreen({
 
               {/* Next lesson plan */}
               <div className="space-y-1.5">
-                <label className="block text-[15px] font-semibold text-foreground">
+                <FieldLabel htmlFor="log-session-next-plan" optional>
                   {t('logSession.nextPlan')}
-                </label>
+                </FieldLabel>
                 <Textarea
+                  id="log-session-next-plan"
                   rows={2}
                   value={nextPlan}
                   onChange={(e) => setNextPlan(e.target.value)}
@@ -482,35 +498,29 @@ export function LogSessionScreen({
 
           {/* Price preview */}
           {resolvedPrice != null && earnedPreview != null ? (
-            <div className="rounded-[22px] bg-money-bg text-money-fg px-5 py-4 flex items-center justify-between gap-3">
+            <div className="rounded-[22px] bg-money-bg text-money-fg px-5 py-4 flex flex-wrap items-center justify-between gap-3">
               <div>
-                <div className="text-[15px] font-semibold">
+                <div className="text-[0.9375rem] font-semibold">
                   {t('logSession.sessionPrice')}
                 </div>
-                <div className="text-[12px] opacity-85 mt-0.5">
+                <div className="text-xs opacity-85 mt-0.5">
                   {formatBirr(resolvedPrice)} {t('common.birrPerHour')}
                 </div>
               </div>
               <div className="text-right">
-                <div className="text-[22px] font-bold tabular-nums leading-tight">
+                <div className="text-[1.375rem] font-bold tabular-nums leading-tight">
                   {formatBirr(earnedPreview)} {t('common.birr')}
                 </div>
-                <div className="text-[12px] opacity-85">
+                <div className="text-xs opacity-85">
                   {t('logSession.total')}
                 </div>
               </div>
             </div>
           ) : (
-            <div className="rounded-[20px] bg-due-bg text-due-fg px-4 py-3.5 text-sm font-semibold">
-              {t('logSession.noGradePrice')}
-            </div>
+            <SaveErrorBanner message={t('logSession.noGradePrice')} />
           )}
 
-          {error && (
-            <div className="rounded-[20px] bg-due-bg text-due-fg px-4 py-3.5 text-sm font-medium">
-              {error}
-            </div>
-          )}
+          <SaveErrorBanner message={error} />
 
           {/* Sticky Save button — stays visible above the keyboard */}
           <div
@@ -523,7 +533,7 @@ export function LogSessionScreen({
               data-testid="log-session-save-button"
               onClick={handleSave}
               disabled={!canSave}
-              className="w-full min-h-[56px] text-[17px]"
+              className="w-full min-h-[56px] text-[1.0625rem]"
             >
               {saving
                 ? t('common.saving')

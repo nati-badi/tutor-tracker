@@ -77,14 +77,14 @@ export function MoreExpander({
               {icon}
             </span>
           )}
-          <span className="text-[15px] font-bold text-foreground leading-snug truncate">
+          <span className="text-[0.9375rem] font-bold text-foreground leading-snug break-words">
             {resolvedTitle}
           </span>
           {badge}
         </div>
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-2 shrink-0 max-w-[50%]">
           {value != null && value !== '' && (
-            <span className="text-[15px] font-bold text-foreground tabular-nums text-right">
+            <span className="text-[0.9375rem] font-bold text-foreground tabular-nums text-right break-words">
               {value}
             </span>
           )}

@@ -36,6 +36,61 @@ export const en: Record<keyof typeof am, string> = {
   'common.saved': 'Saved ✓',
   'common.more': 'More',
   'common.stepOf': 'Step {current} of {total}',
+  'common.required': 'Required',
+  'common.optional': 'Optional',
+  'common.up': 'Up',
+  'common.down': 'Down',
+
+  // Status labels (paired with colour & icon)
+  'status.due': 'Due',
+  'status.late': 'Late',
+  'status.early': 'Early',
+  'status.onTrack': 'On track',
+
+  // Success toasts
+  'toast.sessionSaved': 'Lesson saved.',
+  'toast.sessionUpdated': 'Lesson updated.',
+  'toast.sessionDeleted': 'Lesson deleted.',
+  'toast.paymentSaved': 'Payment saved.',
+  'toast.paymentUpdated': 'Payment updated.',
+  'toast.paymentDeleted': 'Payment deleted.',
+  'toast.studentSaved': 'Student saved.',
+  'toast.familySaved': 'Parent details saved.',
+  'toast.gradeSaved': 'Grade saved.',
+  'toast.subjectSaved': 'Subject saved.',
+  'toast.settingsSaved': 'Settings saved.',
+  'toast.restored': 'Item restored.',
+  'toast.backupRestored': 'Backup restored.',
+
+  // Plain-language save errors (what went wrong + how to fix)
+  'error.storageFull':
+    'Phone storage is full. Free up some space on this phone and tap Save again.',
+  'error.permissionDenied':
+    'This browser blocked saving on the phone. Open the app in a normal (non-private) tab and try again.',
+  'error.saveFailed':
+    'Could not save to this phone. Check that your phone has free space and tap Save again.',
+
+  // Field validation & format examples
+  'validation.requiredField': 'This field is required.',
+  'validation.enterStudentName': 'Enter the student name.',
+  'validation.enterFamilyName': 'Enter the family name.',
+  'validation.enterPhone': 'Enter a phone number (e.g. 0911000001).',
+  'validation.invalidPhone':
+    'Enter a valid Ethiopian phone number (e.g. 0911000001 or +251911000001).',
+  'validation.invalidHours': 'Enter 0.5 or more hours (e.g. 3 or 2.5).',
+  'validation.enterAmount': 'Enter an amount greater than 0 (e.g. 4000).',
+  'validation.invalidPrice': 'Enter a price greater than 0 (e.g. 450).',
+  'validation.invalidBackupDays': 'Enter a whole number 0 or greater (e.g. 7).',
+  'validation.enterName': 'Enter a name.',
+  'validation.pickStudent': 'Please pick a student.',
+  'validation.pickSubject': 'Please pick a subject.',
+  'hint.phoneExample': 'Example: 0911000001 or +251911000001',
+  'hint.hoursExample': 'Example: 3 or 2.5 (steps of 0.5)',
+  'hint.sessionHoursExample': 'Example: 1, 1.5, 2 (steps of 0.5)',
+  'hint.amountExample': 'Example: 4000',
+  'hint.priceExample': 'Example: 450',
+  'hint.backupDaysExample': 'Example: 7 (0 = off)',
+  'hint.pinExample': '4 digits (e.g. 1234)',
 
   // Home
   'home.paymentShort': 'Payment',
@@ -46,9 +101,13 @@ export const en: Record<keyof typeof am, string> = {
   'home.backupDaysAgo': 'The last backup was {days} days ago. Back up now?',
   'home.backupNow': 'Back up now',
   'home.later': 'Later',
-  'home.emptyTitle': 'No families yet',
-  'home.emptySubtitle': 'Tap below to load sample demo data.',
-  'home.emptySubtitleNoDemo': 'Add a family and student in My students to get started.',
+  'home.emptyTitle': 'No lessons or students yet',
+  'home.emptySubtitle': 'Add your first student in My students, or load demo data below.',
+  'home.emptySubtitleNoDemo': 'Add your first student in My students to get started.',
+  'home.emptyGoToStudents': 'Add your first student',
+  'home.noLessonsTitle': 'No lessons yet',
+  'home.noLessonsBody': 'No lessons yet. Tap + to log your first one.',
+  'home.repeatShort': 'Repeat',
   'home.demoBanner': 'You are looking at demo data',
   'home.removeDemoData': 'Remove demo data',
   'home.confirmRemoveDemo': 'Remove all demo data? Your real records will stay.',
@@ -116,7 +175,8 @@ export const en: Record<keyof typeof am, string> = {
   'logSession.sessionPrice': 'Session price',
   'logSession.total': 'Total',
   'logSession.noGradePrice': 'No grade price found for this student on this date.',
-  'logSession.saveError': 'Could not save session.',
+  'logSession.saveError':
+    'Could not save the lesson to this phone. Check that your phone has free space and tap Save again.',
   'logSession.saveSession': 'Save session',
   'logSession.lastTime': 'Last time',
   'logSession.lastTimeTopic': 'Topic:',
@@ -136,7 +196,8 @@ export const en: Record<keyof typeof am, string> = {
   'addPayment.note': 'Note (optional)',
   'addPayment.notePlaceholder': 'e.g. Bank transfer',
   'addPayment.savePayment': 'Save payment',
-  'addPayment.saveError': 'Could not save payment.',
+  'addPayment.saveError':
+    'Could not save the payment to this phone. Check that your phone has free space and tap Save again.',
   'addPayment.previewFullAndPart':
     'Pays {count} sessions in full and part of the {part}',
   'addPayment.previewFull': 'Pays {count} sessions in full',
@@ -149,8 +210,10 @@ export const en: Record<keyof typeof am, string> = {
   // History
   'history.title': 'History',
   'history.all': 'All',
-  'history.emptyTitle': 'No history yet',
-  'history.emptyBody': 'No sessions or payments recorded yet.',
+  'history.emptyTitle': 'No lessons yet',
+  'history.emptyBody': 'No lessons yet. Tap + to log your first one.',
+  'history.emptyFilteredBody':
+    'No lessons for this student yet. Tap Filter to see all students.',
   'history.statusPaid': 'Paid',
   'history.statusPartlyPaid': 'Partly paid',
   'history.statusUnpaid': 'Unpaid',
@@ -197,8 +260,8 @@ export const en: Record<keyof typeof am, string> = {
   'people.saveAndFinish': 'Save & finish',
   'people.editParent': 'Edit parent or guardian',
   'people.editFamily': 'Edit family',
-  'people.emptyTitle': 'No people yet',
-  'people.emptyBody': 'Tap "+ Add" above to get started.',
+  'people.emptyTitle': 'No students yet',
+  'people.emptyBody': 'No students yet. Tap + Add to add your first student or family.',
   'people.familyName': 'Family name',
   'people.parentName': 'Parent or guardian name (optional)',
   'people.parentPhone': 'Parent or guardian phone',
@@ -303,7 +366,9 @@ export const en: Record<keyof typeof am, string> = {
     'Back up often. The phone may delete app data when space runs low.',
   'settings.recentlyDeleted': 'Recently deleted',
   'settings.recentlyDeletedCount': '{count} items',
-  'settings.recentlyDeletedEmpty': 'No recently deleted items',
+  'settings.recentlyDeletedEmpty': 'Nothing deleted recently',
+  'settings.recentlyDeletedEmptyNext':
+    'When you delete a lesson or payment, it stays here for 30 days so you can restore it.',
   'settings.recentlyDeletedHint':
     'Deleted sessions and payments are kept for 30 days, then removed for good.',
   'settings.deletedOn': 'Deleted: {date}',
@@ -340,6 +405,9 @@ export const en: Record<keyof typeof am, string> = {
   'settings.yourNameHint': 'Also used at the end of the parent message.',
   'settings.saveProfile': 'Save profile',
   'settings.showTourAgain': 'Show the tour again',
+  'settings.privacyTitle': 'Privacy',
+  'settings.privacyLine':
+    'Your data stays on this phone. Nothing is sent anywhere unless you share a backup.',
   'settings.demoAndErase': 'Demo data & erase',
   'settings.eraseAllData': 'Erase all data',
   'settings.confirmEraseWarning':
@@ -386,6 +454,7 @@ export const en: Record<keyof typeof am, string> = {
 
   // PIN Lock Screen
   'pinLock.enterPin': 'Enter your 4-digit PIN',
+  'pinLock.backspace': 'Backspace',
   'pinLock.wrongPin': 'Wrong PIN',
   'pinLock.tooManyTries': 'Too many tries. Wait {seconds}s.',
   'pinLock.pleaseWait': 'Please wait {seconds} seconds',
@@ -468,8 +537,10 @@ export const en: Record<keyof typeof am, string> = {
   'restore.replaceWarning':
     'This replaces all current data on this phone. Your PIN stays the same.',
   'restore.invalidFile': 'Invalid backup file',
-  'restore.readError': 'Could not read the selected file',
-  'restore.restoreFailed': 'Restore failed. Your existing data was not changed.',
+  'restore.readError':
+    'Could not read the selected file. Pick a .txt or .json backup file made by Tutor Tracker and try again.',
+  'restore.restoreFailed':
+    'Could not restore the backup. Your existing data was not changed. Check that your phone has free space and try again.',
   'restore.restoring': 'Restoring...',
   'restore.confirmButton': 'Restore',
   'restore.pinTitle': 'Enter your PIN',

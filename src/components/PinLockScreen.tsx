@@ -2,6 +2,13 @@ import { useEffect, useState } from 'react';
 import { Delete, Lock } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import {
+  FieldError,
+  FieldHint,
+  FieldLabel,
+  SaveErrorBanner,
+  getSaveErrorMessage,
+} from '@/components/ui/field-label';
 import { Input } from '@/components/ui/input';
 import { Separator } from '@/components/ui/separator';
 import type { Settings } from '../db/types';
@@ -148,6 +155,8 @@ export function PinLockScreen({
       const salt = generateSalt();
       const hash = await hashSecret(newPin, salt);
       await onResetPin(hash, salt);
+    } catch (err) {
+      setError(getSaveErrorMessage(err, t));
     } finally {
       setChecking(false);
     }
@@ -158,9 +167,9 @@ export function PinLockScreen({
       <Card className="max-w-sm w-full mx-auto p-6 space-y-6">
         <div className="text-center space-y-2">
           <div className="mx-auto w-12 h-12 rounded-[18px] bg-secondary flex items-center justify-center text-primary dark:text-foreground">
-            <Lock className="w-5 h-5" />
+            <Lock className="w-5 h-5" aria-hidden="true" />
           </div>
-          <h1 className="text-[20px] font-bold text-foreground">
+          <h1 className="text-xl font-bold text-foreground">
             {t('app.name')}
           </h1>
         </div>
@@ -168,7 +177,7 @@ export function PinLockScreen({
         {mode === 'pin' && (
           <div className="space-y-5">
             <div className="text-center">
-              <h2 className="text-[16px] font-semibold text-muted-foreground">
+              <h2 className="text-base font-semibold text-muted-foreground">
                 {t('pinLock.enterPin')}
               </h2>
             </div>
@@ -194,9 +203,7 @@ export function PinLockScreen({
             )}
 
             {error && remainingSeconds === 0 && (
-              <div className="rounded-[18px] bg-due-bg text-due-fg px-4 py-3 text-center text-sm font-medium">
-                {error}
-              </div>
+              <SaveErrorBanner message={error} />
             )}
 
             {/* Numeric keypad */}
@@ -225,10 +232,11 @@ export function PinLockScreen({
                 type="button"
                 disabled={checking || pin.length === 0}
                 onClick={handleBackspace}
-                aria-label="Backspace"
+                aria-label={t('pinLock.backspace')}
+                title={t('pinLock.backspace')}
                 className="min-h-[60px] rounded-[20px] bg-white/55 dark:bg-white/[0.06] text-foreground flex items-center justify-center disabled:opacity-35 cursor-pointer active:scale-95 transition-transform"
               >
-                <Delete className="w-6 h-6" />
+                <Delete className="w-6 h-6" aria-hidden="true" />
               </button>
             </div>
 
@@ -248,31 +256,30 @@ export function PinLockScreen({
 
         {mode === 'forgot' && (
           <form onSubmit={handleVerifyAnswer} className="space-y-4">
-            <h2 className="text-[18px] font-bold text-foreground">
+            <h2 className="text-lg font-bold text-foreground">
               {t('pinLock.securityQuestionTitle')}
             </h2>
 
-            <div className="rounded-[18px] bg-secondary/80 p-3.5 text-base font-semibold text-foreground">
+            <div className="rounded-[18px] bg-secondary/80 p-3.5 text-base font-semibold text-foreground break-words">
               {settings.securityQuestion ?? t('pinLock.noQuestionSaved')}
             </div>
 
-            <label className="block space-y-1.5">
-              <span className="block text-[15px] font-semibold text-foreground">
+            <div className="space-y-1.5">
+              <FieldLabel htmlFor="pin-forgot-answer" required>
                 {t('pinLock.yourAnswer')}
-              </span>
+              </FieldLabel>
               <Input
+                id="pin-forgot-answer"
                 type="text"
                 value={answer}
-                onChange={(e) => setAnswer(e.target.value)}
+                onChange={(e) => {
+                  setAnswer(e.target.value);
+                  setError(null);
+                }}
                 autoFocus
               />
-            </label>
-
-            {error && (
-              <p className="text-sm text-due-fg bg-due-bg rounded-[18px] px-4 py-3 font-medium">
-                {error}
-              </p>
-            )}
+              <FieldError message={error} />
+            </div>
 
             <div className="flex gap-2.5">
               <Button
@@ -310,40 +317,51 @@ export function PinLockScreen({
 
         {mode === 'new_pin' && (
           <form onSubmit={handleSaveNewPin} className="space-y-4">
-            <h2 className="text-[18px] font-bold text-foreground">
+            <h2 className="text-lg font-bold text-foreground">
               {t('pinLock.setNewPinTitle')}
             </h2>
 
-            <Input
-              type="password"
-              inputMode="numeric"
-              maxLength={4}
-              value={newPin}
-              onChange={(e) =>
-                setNewPin(e.target.value.replace(/\D/g, '').slice(0, 4))
-              }
-              placeholder={t('pinLock.newPinPlaceholder')}
-              className="text-center text-lg tracking-[0.3em]"
-              autoFocus
-            />
+            <div className="space-y-1.5">
+              <FieldLabel htmlFor="pin-reset-new" required>
+                {t('firstStart.newPinLabel')}
+              </FieldLabel>
+              <Input
+                id="pin-reset-new"
+                type="password"
+                inputMode="numeric"
+                maxLength={4}
+                value={newPin}
+                onChange={(e) => {
+                  setNewPin(e.target.value.replace(/\D/g, '').slice(0, 4));
+                  setError(null);
+                }}
+                placeholder="••••"
+                className="text-center text-lg tracking-[0.3em]"
+                autoFocus
+              />
+              <FieldHint>{t('hint.pinExample')}</FieldHint>
+            </div>
 
-            <Input
-              type="password"
-              inputMode="numeric"
-              maxLength={4}
-              value={confirmNewPin}
-              onChange={(e) =>
-                setConfirmNewPin(e.target.value.replace(/\D/g, '').slice(0, 4))
-              }
-              placeholder={t('pinLock.confirmPinPlaceholder')}
-              className="text-center text-lg tracking-[0.3em]"
-            />
+            <div className="space-y-1.5">
+              <FieldLabel htmlFor="pin-reset-confirm" required>
+                {t('firstStart.confirmPinLabel')}
+              </FieldLabel>
+              <Input
+                id="pin-reset-confirm"
+                type="password"
+                inputMode="numeric"
+                maxLength={4}
+                value={confirmNewPin}
+                onChange={(e) => {
+                  setConfirmNewPin(e.target.value.replace(/\D/g, '').slice(0, 4));
+                  setError(null);
+                }}
+                placeholder="••••"
+                className="text-center text-lg tracking-[0.3em]"
+              />
+            </div>
 
-            {error && (
-              <p className="text-sm text-due-fg bg-due-bg rounded-[18px] px-4 py-3 font-medium">
-                {error}
-              </p>
-            )}
+            {error && <SaveErrorBanner message={error} />}
 
             <Button type="submit" size="lg" disabled={checking} className="w-full">
               {t('pinLock.saveNewPin')}
@@ -354,10 +372,10 @@ export function PinLockScreen({
         {mode === 'erase' && (
           <div className="space-y-4">
             <div className="space-y-1.5">
-              <h2 className="text-[18px] font-bold text-due-fg">
+              <h2 className="text-lg font-bold text-due-fg">
                 {t('pinLock.eraseTitle')}
               </h2>
-              <p className="text-[14px] text-muted-foreground leading-relaxed">
+              <p className="text-sm text-muted-foreground leading-relaxed">
                 {t('pinLock.eraseBody')}
               </p>
             </div>

@@ -14,6 +14,13 @@ import { Badge } from '@/components/ui/badge';
 import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import {
+  FieldError,
+  FieldHint,
+  FieldLabel,
+  SaveErrorBanner,
+  getSaveErrorMessage,
+} from '@/components/ui/field-label';
 import { Input } from '@/components/ui/input';
 import { ListRow } from '@/components/ui/list-row';
 import { MoreExpander } from '@/components/ui/more-expander';
@@ -37,6 +44,12 @@ import {
   getGradeOnDate,
   santimToBirr,
 } from '../logic/money';
+import {
+  validateHoursPerWeekInput,
+  validatePhoneInput,
+  validatePositiveBirr,
+  validateRequiredText,
+} from '../logic/formValidation';
 import {
   getCallUrl,
   getTelegramUrl,
@@ -108,9 +121,9 @@ function ContactButtons({
       {callUrl && (
         <a
           href={callUrl}
-          className="min-h-[44px] px-3 rounded-[16px] bg-secondary/80 hover:bg-secondary text-secondary-foreground text-[13px] font-semibold inline-flex items-center gap-1.5 transition-colors motion-reduce:transition-none"
+          className="min-h-[44px] px-3 rounded-[16px] bg-secondary/80 hover:bg-secondary text-secondary-foreground text-[0.8125rem] font-semibold inline-flex items-center gap-1.5 transition-colors motion-reduce:transition-none"
         >
-          <Phone className="w-4 h-4" />
+          <Phone className="w-4 h-4 shrink-0" aria-hidden="true" />
           <span>{t('people.call')}</span>
         </a>
       )}
@@ -119,9 +132,9 @@ function ContactButtons({
           href={waUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="min-h-[44px] px-3 rounded-[16px] bg-secondary/80 hover:bg-secondary text-secondary-foreground text-[13px] font-semibold inline-flex items-center gap-1.5 transition-colors motion-reduce:transition-none"
+          className="min-h-[44px] px-3 rounded-[16px] bg-secondary/80 hover:bg-secondary text-secondary-foreground text-[0.8125rem] font-semibold inline-flex items-center gap-1.5 transition-colors motion-reduce:transition-none"
         >
-          <MessageCircle className="w-4 h-4" />
+          <MessageCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
           <span>{t('people.whatsapp')}</span>
         </a>
       )}
@@ -130,9 +143,9 @@ function ContactButtons({
           href={tgUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="min-h-[44px] px-3 rounded-[16px] bg-secondary/80 hover:bg-secondary text-secondary-foreground text-[13px] font-semibold inline-flex items-center gap-1.5 transition-colors motion-reduce:transition-none"
+          className="min-h-[44px] px-3 rounded-[16px] bg-secondary/80 hover:bg-secondary text-secondary-foreground text-[0.8125rem] font-semibold inline-flex items-center gap-1.5 transition-colors motion-reduce:transition-none"
         >
-          <Send className="w-4 h-4" />
+          <Send className="w-4 h-4 shrink-0" aria-hidden="true" />
           <span>{t('people.telegram')}</span>
         </a>
       )}
@@ -220,12 +233,17 @@ export function PeopleScreen({
 
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [studentFormTouched, setStudentFormTouched] = useState(false);
+  const [parentFormTouched, setParentFormTouched] = useState(false);
 
   function resetParentFields() {
     setFamName('');
     setFamParentName('');
     setFamParentPhone('');
     setFamTelegram('');
+    setParentFormTouched(false);
+    setSaveError(null);
   }
 
   function resetStudentFields() {
@@ -239,6 +257,8 @@ export function PeopleScreen({
       String(settings.defaultHoursPerWeek ?? DEFAULT_HOURS_PER_WEEK),
     );
     setStuPriceOverride('');
+    setStudentFormTouched(false);
+    setSaveError(null);
   }
 
   function openParentDetail(familyId: string) {
@@ -258,6 +278,8 @@ export function PeopleScreen({
     setFamParentName(family.parentName ?? '');
     setFamParentPhone(family.parentPhone);
     setFamTelegram(family.parentTelegramUsername ?? '');
+    setParentFormTouched(false);
+    setSaveError(null);
     setView({ type: 'edit_family', family, returnFamilyId });
   }
 
@@ -282,6 +304,8 @@ export function PeopleScreen({
         ? String(santimToBirr(student.priceOverride))
         : '',
     );
+    setStudentFormTouched(false);
+    setSaveError(null);
     setView({ type: 'edit_student', student, returnFamilyId });
   }
 
@@ -308,8 +332,49 @@ export function PeopleScreen({
     };
   }
 
+  const stuNameErr =
+    studentFormTouched && validateRequiredText(stuName)
+      ? t('validation.enterStudentName')
+      : null;
+  const stuHoursErrCode = validateHoursPerWeekInput(stuHoursPerWeek);
+  const stuHoursErr =
+    (studentFormTouched || stuHoursPerWeek.trim() !== '') && stuHoursErrCode
+      ? t('validation.invalidHours')
+      : null;
+  const stuPriceErr =
+    stuPriceOverride.trim() !== '' &&
+    validatePositiveBirr(stuPriceOverride, false)
+      ? t('validation.invalidPrice')
+      : null;
+  const stuPhoneErr =
+    stuPhone.trim() !== '' && validatePhoneInput(stuPhone, false)
+      ? t('validation.invalidPhone')
+      : null;
+
+  const famPhoneErrCode = validatePhoneInput(famParentPhone, true);
+  const famPhoneErr =
+    famPhoneErrCode === 'required'
+      ? parentFormTouched
+        ? t('validation.enterPhone')
+        : null
+      : famPhoneErrCode === 'invalid_phone'
+        ? t('validation.invalidPhone')
+        : null;
+
+  function isStudentFormValid(): boolean {
+    return (
+      validateRequiredText(stuName) === null &&
+      validateHoursPerWeekInput(stuHoursPerWeek) === null &&
+      validatePositiveBirr(stuPriceOverride, false) === null &&
+      validatePhoneInput(stuPhone, false) === null
+    );
+  }
+
   async function handleWizardStep1Next() {
-    if (savingRef.current || view.type !== 'wizard' || !stuName.trim()) return;
+    if (savingRef.current || view.type !== 'wizard') return;
+    setStudentFormTouched(true);
+    setSaveError(null);
+    if (!isStudentFormValid()) return;
 
     // If family already created (user tapped "Add another student" from Step 3), save directly to it
     if (view.createdFamilyId) {
@@ -334,6 +399,8 @@ export function PeopleScreen({
             },
           ],
         });
+      } catch (err) {
+        setSaveError(getSaveErrorMessage(err, t));
       } finally {
         savingRef.current = false;
         setSaving(false);
@@ -345,11 +412,12 @@ export function PeopleScreen({
   }
 
   async function handleWizardStep2Next() {
+    if (savingRef.current || view.type !== 'wizard') return;
+    setParentFormTouched(true);
+    setSaveError(null);
     if (
-      savingRef.current ||
-      view.type !== 'wizard' ||
-      !stuName.trim() ||
-      !famParentPhone.trim()
+      !isStudentFormValid() ||
+      validatePhoneInput(famParentPhone, true) !== null
     ) {
       return;
     }
@@ -392,6 +460,8 @@ export function PeopleScreen({
           },
         ],
       });
+    } catch (err) {
+      setSaveError(getSaveErrorMessage(err, t));
     } finally {
       savingRef.current = false;
       setSaving(false);
@@ -400,10 +470,17 @@ export function PeopleScreen({
 
   async function handleSubmitEditFamily(e: React.FormEvent) {
     e.preventDefault();
-    if (savingRef.current || view.type !== 'edit_family' || !famParentPhone.trim())
-      return;
+    if (savingRef.current || view.type !== 'edit_family') return;
+    setParentFormTouched(true);
+    setSaveError(null);
     const allFamStudents = students.filter((s) => s.familyId === view.family.id);
     const isSingleStudentFamily = allFamStudents.length <= 1;
+    if (
+      validatePhoneInput(famParentPhone, true) !== null ||
+      (!isSingleStudentFamily && validateRequiredText(famName) !== null)
+    ) {
+      return;
+    }
     const nextName = isSingleStudentFamily
       ? view.family.name
       : famName.trim() || view.family.name;
@@ -426,6 +503,8 @@ export function PeopleScreen({
       } else {
         setView({ type: 'list' });
       }
+    } catch (err) {
+      setSaveError(getSaveErrorMessage(err, t));
     } finally {
       savingRef.current = false;
       setSaving(false);
@@ -436,9 +515,13 @@ export function PeopleScreen({
     e.preventDefault();
     if (
       savingRef.current ||
-      (view.type !== 'add_student' && view.type !== 'edit_student') ||
-      !stuName.trim()
+      (view.type !== 'add_student' && view.type !== 'edit_student')
     ) {
+      return;
+    }
+    setStudentFormTouched(true);
+    setSaveError(null);
+    if (!isStudentFormValid()) {
       return;
     }
     savingRef.current = true;
@@ -465,6 +548,8 @@ export function PeopleScreen({
       } else {
         setView({ type: 'list' });
       }
+    } catch (err) {
+      setSaveError(getSaveErrorMessage(err, t));
     } finally {
       savingRef.current = false;
       setSaving(false);
@@ -480,26 +565,31 @@ export function PeopleScreen({
       <div className="space-y-4">
         <Card className="p-5 space-y-5">
           <div className="space-y-1.5">
-            <label className="block text-[15px] font-semibold text-foreground">
+            <FieldLabel htmlFor="people-student-name" required>
               {t('people.studentName')}
-            </label>
+            </FieldLabel>
             <Input
+              id="people-student-name"
               type="text"
               required
               value={stuName}
               onChange={(e) => setStuName(e.target.value)}
+              onBlur={() => setStudentFormTouched(true)}
+              aria-invalid={Boolean(stuNameErr)}
               placeholder="Student A"
             />
+            <FieldError message={stuNameErr} />
           </div>
 
           <div className="space-y-1.5">
-            <label className="block text-[15px] font-semibold text-foreground">
+            <FieldLabel htmlFor="people-student-grade" required>
               {t('people.grade')}
-            </label>
+            </FieldLabel>
             <select
+              id="people-student-grade"
               value={stuGradeId}
               onChange={(e) => setStuGradeId(e.target.value)}
-              className="w-full min-h-[48px] rounded-[18px] border border-input bg-white/80 dark:bg-card px-3.5 text-[16px] text-foreground"
+              className="w-full min-h-[48px] rounded-[18px] border border-input bg-white/80 dark:bg-card px-3.5 text-base text-foreground"
             >
               {selectableGrades.map((g) => (
                 <option key={g.id} value={g.id}>
@@ -510,18 +600,23 @@ export function PeopleScreen({
           </div>
 
           <div className="space-y-1.5">
-            <label className="block text-[15px] font-semibold text-foreground">
+            <FieldLabel htmlFor="people-student-hours" required>
               {t('people.hoursPerWeek')}
-            </label>
+            </FieldLabel>
             <Input
+              id="people-student-hours"
               type="number"
               inputMode="decimal"
               min="0.5"
               step="0.5"
               value={stuHoursPerWeek}
               onChange={(e) => setStuHoursPerWeek(e.target.value)}
+              onBlur={() => setStudentFormTouched(true)}
+              aria-invalid={Boolean(stuHoursErr)}
               className="px-3.5"
             />
+            <FieldHint>{t('hint.hoursExample')}</FieldHint>
+            <FieldError message={stuHoursErr} />
             {(() => {
               const parsed = Number(stuHoursPerWeek);
               const effectivePerWeek =
@@ -532,7 +627,7 @@ export function PeopleScreen({
                 Math.round(getExpectedHoursForMonth(effectivePerWeek) * 10) /
                 10;
               return (
-                <p className="text-[13px] text-muted-foreground">
+                <p className="text-[0.8125rem] text-muted-foreground">
                   {t('people.hoursPerWeekLive', { hours: monthlyHours })}
                 </p>
               );
@@ -543,9 +638,9 @@ export function PeopleScreen({
         <MoreExpander data-testid="student-more-fields">
           <div className="space-y-4 pt-2">
             <div className="space-y-1.5">
-              <label className="block text-[14px] font-semibold text-foreground">
+              <FieldLabel optional className="text-sm">
                 {t('people.monthStart')}
-              </label>
+              </FieldLabel>
               <EthiopianDatePicker
                 value={stuMonthStart}
                 onChange={setStuMonthStart}
@@ -553,38 +648,47 @@ export function PeopleScreen({
             </div>
 
             <div className="space-y-1.5">
-              <label className="block text-[14px] font-semibold text-foreground">
+              <FieldLabel htmlFor="people-student-price" optional className="text-sm">
                 {t('people.priceOverride')}
-              </label>
+              </FieldLabel>
               <Input
+                id="people-student-price"
                 type="number"
                 inputMode="numeric"
                 min="0"
                 step="any"
                 value={stuPriceOverride}
                 onChange={(e) => setStuPriceOverride(e.target.value)}
+                aria-invalid={Boolean(stuPriceErr)}
                 placeholder={t('people.priceOverridePlaceholder')}
               />
+              <FieldHint>{t('hint.priceExample')}</FieldHint>
+              <FieldError message={stuPriceErr} />
             </div>
 
             <div className="space-y-1.5">
-              <label className="block text-[14px] font-semibold text-foreground">
+              <FieldLabel htmlFor="people-student-phone" optional className="text-sm">
                 {t('people.studentPhone')}
-              </label>
+              </FieldLabel>
               <Input
+                id="people-student-phone"
                 type="tel"
                 inputMode="numeric"
                 value={stuPhone}
                 onChange={(e) => setStuPhone(e.target.value)}
-                placeholder="0900000000"
+                aria-invalid={Boolean(stuPhoneErr)}
+                placeholder="0911000001"
               />
+              <FieldHint>{t('hint.phoneExample')}</FieldHint>
+              <FieldError message={stuPhoneErr} />
             </div>
 
             <div className="space-y-1.5">
-              <label className="block text-[14px] font-semibold text-foreground">
+              <FieldLabel htmlFor="people-student-telegram" optional className="text-sm">
                 {t('people.studentTelegram')}
-              </label>
+              </FieldLabel>
               <Input
+                id="people-student-telegram"
                 type="text"
                 value={stuTelegram}
                 onChange={(e) => setStuTelegram(e.target.value)}
@@ -593,6 +697,8 @@ export function PeopleScreen({
             </div>
           </div>
         </MoreExpander>
+
+        <SaveErrorBanner message={saveError} />
       </div>
     );
   }
@@ -642,16 +748,17 @@ export function PeopleScreen({
           onBack={() => setView({ ...view, step: 1 })}
           onNext={handleWizardStep2Next}
           nextLabel={t('common.next')}
-          nextDisabled={!famParentPhone.trim()}
+          nextDisabled={!famParentPhone.trim() || Boolean(famPhoneErr)}
           nextLoading={saving}
         >
           <div className="space-y-4">
             <Card className="p-5 space-y-5">
               <div className="space-y-1.5">
-                <label className="block text-[15px] font-semibold text-foreground">
+                <FieldLabel htmlFor="people-wizard-parent-name" optional>
                   {t('people.parentName')}
-                </label>
+                </FieldLabel>
                 <Input
+                  id="people-wizard-parent-name"
                   type="text"
                   value={famParentName}
                   onChange={(e) => setFamParentName(e.target.value)}
@@ -660,17 +767,22 @@ export function PeopleScreen({
               </div>
 
               <div className="space-y-1.5">
-                <label className="block text-[15px] font-semibold text-foreground">
+                <FieldLabel htmlFor="people-wizard-parent-phone" required>
                   {t('people.parentPhone')}
-                </label>
+                </FieldLabel>
                 <Input
+                  id="people-wizard-parent-phone"
                   type="tel"
                   inputMode="numeric"
                   required
                   value={famParentPhone}
                   onChange={(e) => setFamParentPhone(e.target.value)}
-                  placeholder="0900000000"
+                  onBlur={() => setParentFormTouched(true)}
+                  aria-invalid={Boolean(famPhoneErr)}
+                  placeholder="0911000001"
                 />
+                <FieldHint>{t('hint.phoneExample')}</FieldHint>
+                <FieldError message={famPhoneErr} />
               </div>
             </Card>
 
@@ -678,10 +790,11 @@ export function PeopleScreen({
               <div className="space-y-4 pt-2">
                 {view.mode === 'family' && (
                   <div className="space-y-1.5">
-                    <label className="block text-[14px] font-semibold text-foreground">
+                    <FieldLabel htmlFor="people-wizard-family-name" optional className="text-sm">
                       {t('people.familyName')}
-                    </label>
+                    </FieldLabel>
                     <Input
+                      id="people-wizard-family-name"
                       type="text"
                       value={famName}
                       onChange={(e) => setFamName(e.target.value)}
@@ -691,10 +804,11 @@ export function PeopleScreen({
                 )}
 
                 <div className="space-y-1.5">
-                  <label className="block text-[14px] font-semibold text-foreground">
+                  <FieldLabel htmlFor="people-wizard-parent-tg" optional className="text-sm">
                     {t('people.telegramOptional')}
-                  </label>
+                  </FieldLabel>
                   <Input
+                    id="people-wizard-parent-tg"
                     type="text"
                     value={famTelegram}
                     onChange={(e) => setFamTelegram(e.target.value)}
@@ -703,6 +817,8 @@ export function PeopleScreen({
                 </div>
               </div>
             </MoreExpander>
+
+            <SaveErrorBanner message={saveError} />
           </div>
         </Stepper>
       );
@@ -730,9 +846,9 @@ export function PeopleScreen({
                 resetStudentFields();
                 setView({ ...view, step: 1 });
               }}
-              className="w-full min-h-[54px] text-[16px]"
+              className="w-full min-h-[54px] text-base"
             >
-              <UserPlus className="w-4 h-4" />
+              <UserPlus className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>{t('people.addAnotherStudent')}</span>
             </Button>
             <Button
@@ -740,7 +856,7 @@ export function PeopleScreen({
               size="lg"
               data-testid="wizard-done"
               onClick={() => setView({ type: 'list' })}
-              className="w-full min-h-[54px] text-[16px]"
+              className="w-full min-h-[54px] text-base"
             >
               {t('common.done')}
             </Button>
@@ -749,8 +865,8 @@ export function PeopleScreen({
       >
         <Card className="p-5 space-y-3">
           <div className="flex items-center gap-2.5 text-paid-fg">
-            <CheckCircle2 className="w-5 h-5 shrink-0" />
-            <p className="text-[15px] font-semibold text-foreground">
+            <CheckCircle2 className="w-5 h-5 shrink-0" aria-hidden="true" />
+            <p className="text-[0.9375rem] font-semibold text-foreground break-words">
               {t('people.studentAddedMessage')}
             </p>
           </div>
@@ -760,7 +876,7 @@ export function PeopleScreen({
                 <Badge
                   key={item.id}
                   variant="paid"
-                  className="px-3 py-1 text-[13px]"
+                  className="px-3 py-1 text-[0.8125rem]"
                 >
                   {item.name}
                   {item.gradeLabel ? ` · ${item.gradeLabel}` : ''}
@@ -779,11 +895,17 @@ export function PeopleScreen({
       (s) => s.familyId === view.family.id,
     );
     const isSingleStudentFamily = allFamStudents.length <= 1;
+    const famNameErr =
+      !isSingleStudentFamily &&
+      parentFormTouched &&
+      validateRequiredText(famName)
+        ? t('validation.enterFamilyName')
+        : null;
 
     return (
-      <form onSubmit={handleSubmitEditFamily} className="space-y-5 pb-12">
-        <div className="flex items-center justify-between gap-3">
-          <h2 className="text-[20px] font-bold text-foreground truncate">
+      <form onSubmit={handleSubmitEditFamily} className="space-y-5 pb-12" noValidate>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-xl font-bold text-foreground break-words">
             {isSingleStudentFamily
               ? t('people.editParent')
               : t('people.editFamily')}
@@ -802,7 +924,7 @@ export function PeopleScreen({
             }
             className="shrink-0"
           >
-            <ArrowLeft className="w-4 h-4" />
+            <ArrowLeft className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>{t('common.back')}</span>
           </Button>
         </div>
@@ -810,24 +932,29 @@ export function PeopleScreen({
         <Card className="p-5 space-y-5">
           {!isSingleStudentFamily && (
             <div className="space-y-1.5">
-              <label className="block text-[15px] font-semibold text-foreground">
+              <FieldLabel htmlFor="people-edit-family-name" required>
                 {t('people.familyName')}
-              </label>
+              </FieldLabel>
               <Input
+                id="people-edit-family-name"
                 type="text"
                 required
                 value={famName}
                 onChange={(e) => setFamName(e.target.value)}
+                onBlur={() => setParentFormTouched(true)}
+                aria-invalid={Boolean(famNameErr)}
                 placeholder="Demo Family"
               />
+              <FieldError message={famNameErr} />
             </div>
           )}
 
           <div className="space-y-1.5">
-            <label className="block text-[15px] font-semibold text-foreground">
+            <FieldLabel htmlFor="people-edit-parent-name" optional>
               {t('people.parentName')}
-            </label>
+            </FieldLabel>
             <Input
+              id="people-edit-parent-name"
               type="text"
               value={famParentName}
               onChange={(e) => setFamParentName(e.target.value)}
@@ -836,26 +963,32 @@ export function PeopleScreen({
           </div>
 
           <div className="space-y-1.5">
-            <label className="block text-[15px] font-semibold text-foreground">
+            <FieldLabel htmlFor="people-edit-parent-phone" required>
               {t('people.parentPhone')}
-            </label>
+            </FieldLabel>
             <Input
+              id="people-edit-parent-phone"
               type="tel"
               inputMode="numeric"
               required
               value={famParentPhone}
               onChange={(e) => setFamParentPhone(e.target.value)}
-              placeholder="0900000000"
+              onBlur={() => setParentFormTouched(true)}
+              aria-invalid={Boolean(famPhoneErr)}
+              placeholder="0911000001"
             />
+            <FieldHint>{t('hint.phoneExample')}</FieldHint>
+            <FieldError message={famPhoneErr} />
           </div>
         </Card>
 
         <MoreExpander>
           <div className="space-y-1.5 pt-2">
-            <label className="block text-[14px] font-semibold text-foreground">
+            <FieldLabel htmlFor="people-edit-parent-tg" optional className="text-sm">
               {t('people.telegramOptional')}
-            </label>
+            </FieldLabel>
             <Input
+              id="people-edit-parent-tg"
               type="text"
               value={famTelegram}
               onChange={(e) => setFamTelegram(e.target.value)}
@@ -864,11 +997,13 @@ export function PeopleScreen({
           </div>
         </MoreExpander>
 
+        <SaveErrorBanner message={saveError} />
+
         <Button
           type="submit"
           size="lg"
           disabled={saving}
-          className="w-full min-h-[56px] text-[17px]"
+          className="w-full min-h-[56px] text-[1.0625rem]"
         >
           {saving ? t('common.saving') : t('common.save')}
         </Button>
@@ -880,9 +1015,9 @@ export function PeopleScreen({
           onClick={() =>
             openAddStudentToFamily(view.family.id, view.returnFamilyId)
           }
-          className="w-full min-h-[52px] text-[16px]"
+          className="w-full min-h-[52px] text-base"
         >
-          <UserPlus className="w-4 h-4" />
+          <UserPlus className="w-4 h-4 shrink-0" aria-hidden="true" />
           <span>{t('people.addAnotherStudent')}</span>
         </Button>
       </form>
@@ -895,9 +1030,10 @@ export function PeopleScreen({
       <form
         onSubmit={handleSubmitStandaloneStudent}
         className="space-y-5 pb-12"
+        noValidate
       >
-        <div className="flex items-center justify-between gap-3">
-          <h2 className="text-[20px] font-bold text-foreground truncate">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-xl font-bold text-foreground break-words">
             {view.type === 'add_student'
               ? t('people.newStudentTitle')
               : t('people.editStudentTitle')}
@@ -916,7 +1052,7 @@ export function PeopleScreen({
             }
             className="shrink-0"
           >
-            <ArrowLeft className="w-4 h-4" />
+            <ArrowLeft className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>{t('common.back')}</span>
           </Button>
         </div>
@@ -927,7 +1063,7 @@ export function PeopleScreen({
           type="submit"
           size="lg"
           disabled={saving}
-          className="w-full min-h-[56px] text-[17px]"
+          className="w-full min-h-[56px] text-[1.0625rem]"
         >
           {saving ? t('common.saving') : t('common.save')}
         </Button>
@@ -972,8 +1108,8 @@ export function PeopleScreen({
 
     return (
       <div className="space-y-5 pb-12">
-        <div className="flex items-center justify-between gap-3">
-          <h2 className="text-[20px] font-bold text-foreground truncate">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-xl font-bold text-foreground break-words">
             {parentDisplayName}
           </h2>
           <Button
@@ -983,27 +1119,27 @@ export function PeopleScreen({
             onClick={() => setView({ type: 'list' })}
             className="shrink-0"
           >
-            <ArrowLeft className="w-4 h-4" />
+            <ArrowLeft className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>{t('common.back')}</span>
           </Button>
         </div>
 
         {/* Parent or guardian contact card */}
         <Card className={`p-4 space-y-3.5 ${!family.active ? 'opacity-70' : ''}`}>
-          <div className="flex items-start justify-between gap-2">
+          <div className="flex flex-wrap items-start justify-between gap-2">
             <div className="min-w-0">
-              <div className="text-[12px] font-semibold text-muted-foreground">
+              <div className="text-xs font-semibold text-muted-foreground">
                 {t('people.parentLabel')}
               </div>
               <div className="flex items-center gap-2 flex-wrap mt-0.5">
-                <span className="text-[16px] font-bold text-foreground truncate">
+                <span className="text-base font-bold text-foreground break-words">
                   {parentDisplayName}
                 </span>
                 {!family.active && (
                   <Badge variant="muted">{t('common.hidden')}</Badge>
                 )}
               </div>
-              <p className="text-[14px] text-muted-foreground mt-0.5">
+              <p className="text-sm text-muted-foreground mt-0.5 break-all">
                 {family.parentPhone}
               </p>
             </div>
@@ -1016,7 +1152,7 @@ export function PeopleScreen({
                 onClick={() => openEditFamily(family, family.id)}
                 className="px-3"
               >
-                <Pencil className="w-3.5 h-3.5" />
+                <Pencil className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>{t('common.edit')}</span>
               </Button>
               {!family.active && (
@@ -1041,8 +1177,8 @@ export function PeopleScreen({
 
         {/* Students accordion list */}
         <div className="space-y-3">
-          <div className="flex items-center justify-between gap-2 px-0.5">
-            <span className="text-[13px] font-semibold text-muted-foreground">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
+            <span className="text-[0.8125rem] font-semibold text-muted-foreground">
               {t('people.studentsCount', { count: famStudents.length })}
             </span>
             <Button
@@ -1051,7 +1187,7 @@ export function PeopleScreen({
               size="sm"
               onClick={() => openAddStudentToFamily(family.id, family.id)}
             >
-              <Plus className="w-4 h-4" />
+              <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>{t('people.addAnotherStudent')}</span>
             </Button>
           </div>
@@ -1089,7 +1225,7 @@ export function PeopleScreen({
                   className={!student.active ? 'opacity-70' : undefined}
                 >
                   <div className="space-y-3 pt-1">
-                    <div className="space-y-1 text-[13px] text-muted-foreground">
+                    <div className="space-y-1 text-[0.8125rem] text-muted-foreground">
                       <p>
                         {t('people.hoursPerWeekValue', {
                           perWeek: student.hoursPerWeek,
@@ -1196,8 +1332,8 @@ export function PeopleScreen({
 
   return (
     <div className="space-y-5 pb-12">
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="text-[20px] font-bold text-foreground truncate">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-xl font-bold text-foreground break-words">
           {t('people.title')}
         </h2>
         <Button
@@ -1236,13 +1372,27 @@ export function PeopleScreen({
       </BottomSheet>
 
       {parentRows.length === 0 ? (
-        <Card className="p-7 text-center space-y-2">
-          <p className="text-[17px] font-semibold text-foreground">
-            {t('people.emptyTitle')}
-          </p>
-          <p className="text-[14px] text-muted-foreground">
-            {t('people.emptyBody')}
-          </p>
+        <Card data-testid="people-empty-state" className="p-6 text-center space-y-3.5">
+          <div className="mx-auto w-12 h-12 rounded-[16px] bg-secondary flex items-center justify-center text-primary dark:text-foreground">
+            <Users className="w-6 h-6" aria-hidden="true" />
+          </div>
+          <div className="space-y-1.5">
+            <p className="text-[1.0625rem] font-semibold text-foreground break-words">
+              {t('people.emptyTitle')}
+            </p>
+            <p className="text-sm text-muted-foreground leading-relaxed break-words">
+              {t('people.emptyBody')}
+            </p>
+          </div>
+          <Button
+            type="button"
+            size="default"
+            onClick={() => setAddMenuOpen(true)}
+            className="w-full"
+          >
+            <UserPlus className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>{t('people.add')}</span>
+          </Button>
         </Card>
       ) : (
         <Card className="overflow-hidden">
@@ -1268,7 +1418,7 @@ export function PeopleScreen({
             data-testid="hidden-students-chip"
             aria-pressed={effectiveShowHidden}
             onClick={() => setShowHidden((prev) => !prev)}
-            className={`inline-flex items-center rounded-full px-3.5 py-1.5 min-h-[36px] text-[13px] font-semibold transition-colors motion-reduce:transition-none cursor-pointer ${
+            className={`inline-flex items-center rounded-full px-3.5 py-1.5 min-h-[36px] text-[0.8125rem] font-semibold transition-colors motion-reduce:transition-none cursor-pointer ${
               effectiveShowHidden
                 ? 'bg-primary text-primary-foreground shadow-xs'
                 : 'bg-white/65 dark:bg-white/[0.07] text-muted-foreground hover:bg-white/85 dark:hover:bg-white/[0.12] border border-border'

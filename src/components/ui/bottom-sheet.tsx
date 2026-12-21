@@ -71,8 +71,8 @@ export function BottomSheet({
     <div className="space-y-4">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <SheetTitle className="truncate">{title}</SheetTitle>
+          <div className="flex items-center gap-2 flex-wrap">
+            <SheetTitle>{title}</SheetTitle>
             {headerExtra}
           </div>
           {description ? (
@@ -89,6 +89,7 @@ export function BottomSheet({
           size="icon"
           onClick={() => onOpenChange(false)}
           aria-label={t('common.close')}
+          title={t('common.close')}
           className="rounded-full -mr-1 -mt-1 shrink-0"
         >
           <X className="w-5 h-5" />

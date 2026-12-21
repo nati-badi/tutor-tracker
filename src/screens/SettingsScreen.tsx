@@ -25,6 +25,13 @@ import {
 import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import {
+  FieldError,
+  FieldHint,
+  FieldLabel,
+  SaveErrorBanner,
+  getSaveErrorMessage,
+} from '@/components/ui/field-label';
 import { Input } from '@/components/ui/input';
 import { ListRow } from '@/components/ui/list-row';
 import { MoreExpander } from '@/components/ui/more-expander';
@@ -54,6 +61,11 @@ import {
   getTodayGregorian,
   gregorianToUnixDays,
 } from '../logic/dates';
+import {
+  validateBackupDaysInput,
+  validateHoursPerWeekInput,
+  validatePositiveBirr,
+} from '../logic/formValidation';
 import { birrToSantim, formatBirr, santimToBirr } from '../logic/money';
 import {
   DEFAULT_LOCK_AFTER_MINUTES,
@@ -148,9 +160,9 @@ function SubScreenHeader({
   extra?: React.ReactNode;
 }) {
   return (
-    <div className="flex items-center justify-between gap-3">
+    <div className="flex flex-wrap items-center justify-between gap-3">
       <div className="flex items-center gap-2 min-w-0">
-        <h2 className="text-[20px] font-bold text-foreground leading-tight truncate">
+        <h2 className="text-xl font-bold text-foreground leading-tight break-words">
           {title}
         </h2>
         {extra}
@@ -162,7 +174,7 @@ function SubScreenHeader({
         onClick={onBack}
         className="shrink-0"
       >
-        <ArrowLeft className="w-4 h-4" />
+        <ArrowLeft className="w-4 h-4 shrink-0" aria-hidden="true" />
         <span>{backLabel}</span>
       </Button>
     </div>
@@ -309,12 +321,17 @@ export function SettingsScreen({
   const [qCustom, setQCustom] = useState('');
   const [qAnswer, setQAnswer] = useState('');
   const [qMsg, setQMsg] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [sheetError, setSheetError] = useState<string | null>(null);
+  const [gradesStatus, setGradesStatus] = useState<string | null>(null);
+  const [subjectsStatus, setSubjectsStatus] = useState<string | null>(null);
 
   async function handleBackupClick() {
     if (backingUpRef.current) return;
     backingUpRef.current = true;
     setBackingUp(true);
     setBackupStatus(null);
+    setFormError(null);
     try {
       const result = await onBackupNow();
       if (result === 'shared') {
@@ -324,6 +341,8 @@ export function SettingsScreen({
       } else {
         setBackupStatus(t('settings.backupCancelled'));
       }
+    } catch (err) {
+      setFormError(getSaveErrorMessage(err, t));
     } finally {
       backingUpRef.current = false;
       setBackingUp(false);
@@ -335,11 +354,13 @@ export function SettingsScreen({
     setNewPin('');
     setConfirmNewPin('');
     setPinMsg(null);
+    setSheetError(null);
     setSecuritySheet('pin');
   }
 
   function openSecurityLockSheet() {
     setDraftLockAfter(settings.lockAfterMinutes ?? DEFAULT_LOCK_AFTER_MINUTES);
+    setSheetError(null);
     setSecuritySheet('lock');
   }
 
@@ -349,11 +370,13 @@ export function SettingsScreen({
     setQCustom('');
     setQAnswer('');
     setQMsg(null);
+    setSheetError(null);
     setSecuritySheet('question');
   }
 
   async function handleChangePinSave() {
     setPinMsg(null);
+    setSheetError(null);
     if (!settings.pinHash || !settings.pinSalt) return;
     const validCurrent = await verifySecret(
       currentPin,
@@ -372,23 +395,34 @@ export function SettingsScreen({
       setPinMsg(t('settings.pinsDoNotMatch'));
       return;
     }
-    const salt = generateSalt();
-    const hash = await hashSecret(newPin, salt);
-    await onUpdateSettings({ pinHash: hash, pinSalt: salt });
-    setCurrentPin('');
-    setNewPin('');
-    setConfirmNewPin('');
-    setSecuritySheet(null);
-    setSecurityStatus(t('settings.pinUpdated'));
+    try {
+      const salt = generateSalt();
+      const hash = await hashSecret(newPin, salt);
+      await onUpdateSettings({ pinHash: hash, pinSalt: salt });
+      setCurrentPin('');
+      setNewPin('');
+      setConfirmNewPin('');
+      setSecuritySheet(null);
+      setSecurityStatus(t('settings.pinUpdated'));
+    } catch (err) {
+      setSheetError(getSaveErrorMessage(err, t));
+    }
   }
 
   async function handleLockAfterSave() {
-    await onUpdateSettings({ lockAfterMinutes: draftLockAfter });
-    setSecuritySheet(null);
+    setSheetError(null);
+    try {
+      await onUpdateSettings({ lockAfterMinutes: draftLockAfter });
+      setSecuritySheet(null);
+      setSecurityStatus(t('toast.settingsSaved'));
+    } catch (err) {
+      setSheetError(getSaveErrorMessage(err, t));
+    }
   }
 
   async function handleChangeQuestionSave() {
     setQMsg(null);
+    setSheetError(null);
     if (!settings.pinHash || !settings.pinSalt) return;
     const validCurrent = await verifySecret(
       qCurrentPin,
@@ -413,31 +447,43 @@ export function SettingsScreen({
       setQMsg(t('settings.enterQuestionAndAnswer'));
       return;
     }
-    const salt = generateSalt();
-    const hash = await hashSecret(normalized, salt);
-    await onUpdateSettings({
-      securityQuestion: questionText,
-      securityAnswerHash: hash,
-      securityAnswerSalt: salt,
-    });
-    setQCurrentPin('');
-    setQAnswer('');
-    setQCustom('');
-    setSecuritySheet(null);
-    setSecurityStatus(t('settings.questionUpdated'));
+    try {
+      const salt = generateSalt();
+      const hash = await hashSecret(normalized, salt);
+      await onUpdateSettings({
+        securityQuestion: questionText,
+        securityAnswerHash: hash,
+        securityAnswerSalt: salt,
+      });
+      setQCurrentPin('');
+      setQAnswer('');
+      setQCustom('');
+      setSecuritySheet(null);
+      setSecurityStatus(t('settings.questionUpdated'));
+    } catch (err) {
+      setSheetError(getSaveErrorMessage(err, t));
+    }
   }
 
   function openAddGradeSheet() {
     setNewGradePrimary('');
     setNewGradeOther('');
     setNewGradePriceBirr('');
+    setSheetError(null);
     setAddGradeOpen(true);
   }
 
   async function handleAddGradeSave() {
+    setSheetError(null);
     const primary = newGradePrimary.trim();
     const other = newGradeOther.trim();
     if (!primary) return;
+    if (
+      newGradePriceBirr.trim() !== '' &&
+      validatePositiveBirr(newGradePriceBirr, false) !== null
+    ) {
+      return;
+    }
 
     const nameAm = lang === 'en' ? other || primary : primary;
     const nameEn = lang === 'en' ? primary : other || undefined;
@@ -449,8 +495,13 @@ export function SettingsScreen({
         ? birrToSantim(priceBirr)
         : undefined;
 
-    await onAddGrade({ nameAm, nameEn, initialPriceSantim });
-    setAddGradeOpen(false);
+    try {
+      await onAddGrade({ nameAm, nameEn, initialPriceSantim });
+      setAddGradeOpen(false);
+      setGradesStatus(t('toast.gradeSaved'));
+    } catch (err) {
+      setSheetError(getSaveErrorMessage(err, t));
+    }
   }
 
   function openEditGradeSheet(grade: Grade) {
@@ -464,50 +515,70 @@ export function SettingsScreen({
     );
     setEditGradeOther(lang === 'en' ? grade.nameAm : grade.nameEn ?? '');
     setConfirmDeleteGrade(false);
+    setSheetError(null);
   }
 
   async function handleEditGradeSave() {
+    setSheetError(null);
     if (!editingGradeId) return;
     const grade = grades.find((g) => g.id === editingGradeId);
     if (!grade) return;
-
-    const currentPrice = getCurrentGradePrice(gradePrices, grade.id, today);
-    const parsedBirr = editPriceBirr.trim() ? Number(editPriceBirr) : NaN;
-    if (Number.isFinite(parsedBirr) && parsedBirr > 0) {
-      const nextSantim = birrToSantim(parsedBirr);
-      if (!currentPrice || currentPrice.pricePerHour !== nextSantim) {
-        await onSetGradePrice(grade.id, nextSantim);
-      }
+    if (
+      editPriceBirr.trim() !== '' &&
+      validatePositiveBirr(editPriceBirr, false) !== null
+    ) {
+      return;
     }
 
-    const primary = editGradePrimary.trim();
-    const other = editGradeOther.trim();
-    if (primary) {
-      const nextAm = lang === 'en' ? other || primary : primary;
-      const nextEn = lang === 'en' ? primary : other || undefined;
-      if (nextAm !== grade.nameAm || (nextEn ?? '') !== (grade.nameEn ?? '')) {
-        await onRenameGrade(grade.id, nextAm, nextEn);
+    try {
+      const currentPrice = getCurrentGradePrice(gradePrices, grade.id, today);
+      const parsedBirr = editPriceBirr.trim() ? Number(editPriceBirr) : NaN;
+      if (Number.isFinite(parsedBirr) && parsedBirr > 0) {
+        const nextSantim = birrToSantim(parsedBirr);
+        if (!currentPrice || currentPrice.pricePerHour !== nextSantim) {
+          await onSetGradePrice(grade.id, nextSantim);
+        }
       }
-    }
 
-    setEditingGradeId(null);
+      const primary = editGradePrimary.trim();
+      const other = editGradeOther.trim();
+      if (primary) {
+        const nextAm = lang === 'en' ? other || primary : primary;
+        const nextEn = lang === 'en' ? primary : other || undefined;
+        if (nextAm !== grade.nameAm || (nextEn ?? '') !== (grade.nameEn ?? '')) {
+          await onRenameGrade(grade.id, nextAm, nextEn);
+        }
+      }
+
+      setEditingGradeId(null);
+      setGradesStatus(t('toast.gradeSaved'));
+    } catch (err) {
+      setSheetError(getSaveErrorMessage(err, t));
+    }
   }
 
   function openAddSubjectSheet() {
     setNewSubjectPrimary('');
     setNewSubjectOther('');
+    setSheetError(null);
     setAddSubjectOpen(true);
   }
 
   async function handleAddSubjectSave() {
+    setSheetError(null);
     const primary = newSubjectPrimary.trim();
     const other = newSubjectOther.trim();
     if (!primary) return;
 
     const nameAm = lang === 'en' ? other || primary : primary;
     const nameEn = lang === 'en' ? primary : other || undefined;
-    await onAddSubject(nameAm, nameEn);
-    setAddSubjectOpen(false);
+    try {
+      await onAddSubject(nameAm, nameEn);
+      setAddSubjectOpen(false);
+      setSubjectsStatus(t('toast.subjectSaved'));
+    } catch (err) {
+      setSheetError(getSaveErrorMessage(err, t));
+    }
   }
 
   function openEditSubjectSheet(subject: Subject) {
@@ -518,9 +589,11 @@ export function SettingsScreen({
         : subject.nameAm,
     );
     setEditSubjectOther(lang === 'en' ? subject.nameAm : subject.nameEn ?? '');
+    setSheetError(null);
   }
 
   async function handleEditSubjectSave() {
+    setSheetError(null);
     if (!editingSubjectId) return;
     const primary = editSubjectPrimary.trim();
     const other = editSubjectOther.trim();
@@ -528,15 +601,22 @@ export function SettingsScreen({
 
     const nameAm = lang === 'en' ? other || primary : primary;
     const nameEn = lang === 'en' ? primary : other || undefined;
-    await onRenameSubject(editingSubjectId, nameAm, nameEn);
-    setEditingSubjectId(null);
+    try {
+      await onRenameSubject(editingSubjectId, nameAm, nameEn);
+      setEditingSubjectId(null);
+      setSubjectsStatus(t('toast.subjectSaved'));
+    } catch (err) {
+      setSheetError(getSaveErrorMessage(err, t));
+    }
   }
 
   async function handleSaveDefaultHours(e: React.FormEvent) {
     e.preventDefault();
     if (savingDefaultHoursRef.current) return;
+    if (validateHoursPerWeekInput(defaultHoursPerWeek) !== null) return;
     savingDefaultHoursRef.current = true;
     setSavingDefaultHours(true);
+    setFormError(null);
     try {
       await onUpdateSettings({
         defaultHoursPerWeek: normalizeHoursPerWeek(
@@ -547,6 +627,8 @@ export function SettingsScreen({
       });
       setDefaultHoursSaved(true);
       window.setTimeout(() => setDefaultHoursSaved(false), 2500);
+    } catch (err) {
+      setFormError(getSaveErrorMessage(err, t));
     } finally {
       savingDefaultHoursRef.current = false;
       setSavingDefaultHours(false);
@@ -556,14 +638,18 @@ export function SettingsScreen({
   async function handleSaveBackupDays(e: React.FormEvent) {
     e.preventDefault();
     if (savingBackupDaysRef.current) return;
+    if (validateBackupDaysInput(backupEveryDays) !== null) return;
     savingBackupDaysRef.current = true;
     setSavingBackupDays(true);
+    setFormError(null);
     try {
       await onUpdateSettings({
         backupEveryDays: Math.max(0, Number(backupEveryDays) || 0),
       });
       setBackupDaysSaved(true);
       window.setTimeout(() => setBackupDaysSaved(false), 2500);
+    } catch (err) {
+      setFormError(getSaveErrorMessage(err, t));
     } finally {
       savingBackupDaysRef.current = false;
       setSavingBackupDays(false);
@@ -575,6 +661,7 @@ export function SettingsScreen({
     if (savingProfileRef.current) return;
     savingProfileRef.current = true;
     setSavingProfile(true);
+    setFormError(null);
     try {
       await onUpdateSettings({
         teacherName: profileName.trim() || undefined,
@@ -582,6 +669,8 @@ export function SettingsScreen({
       });
       setProfileSaved(true);
       window.setTimeout(() => setProfileSaved(false), 2500);
+    } catch (err) {
+      setFormError(getSaveErrorMessage(err, t));
     } finally {
       savingProfileRef.current = false;
       setSavingProfile(false);
@@ -593,12 +682,15 @@ export function SettingsScreen({
     if (savingPaymentNoteRef.current) return;
     savingPaymentNoteRef.current = true;
     setSavingPaymentNote(true);
+    setFormError(null);
     try {
       await onUpdateSettings({
         paymentNote: paymentNote.trim() || undefined,
       });
       setPaymentNoteSaved(true);
       window.setTimeout(() => setPaymentNoteSaved(false), 2500);
+    } catch (err) {
+      setFormError(getSaveErrorMessage(err, t));
     } finally {
       savingPaymentNoteRef.current = false;
       setSavingPaymentNote(false);
@@ -689,31 +781,33 @@ export function SettingsScreen({
         <div className="space-y-5 pb-12">
           <SubScreenHeader
             title={t('settings.profile')}
-            onBack={() => setSubScreen('main')}
+            onBack={() => {
+              setFormError(null);
+              setSubScreen('main');
+            }}
             backLabel={t('common.back')}
           />
 
           <Card className="p-5">
             <form onSubmit={handleSaveProfile} className="space-y-5">
               <div className="space-y-1.5">
-                <label className="block text-sm font-semibold text-foreground">
+                <FieldLabel htmlFor="settings-profile-name" optional className="text-sm">
                   {t('settings.yourName')}
-                </label>
+                </FieldLabel>
                 <Input
+                  id="settings-profile-name"
                   type="text"
                   value={profileName}
                   onChange={(e) => setProfileName(e.target.value)}
                   placeholder={t('settings.teacherNamePlaceholder')}
                 />
-                <p className="text-xs text-muted-foreground">
-                  {t('settings.yourNameHint')}
-                </p>
+                <FieldHint>{t('settings.yourNameHint')}</FieldHint>
               </div>
 
               <div className="space-y-2.5">
-                <div className="text-sm font-semibold text-foreground">
+                <FieldLabel required className="text-sm">
                   {t('settings.language')}
-                </div>
+                </FieldLabel>
                 <div className="grid grid-cols-2 gap-2.5">
                   {(
                     [
@@ -730,7 +824,7 @@ export function SettingsScreen({
                         key={opt.id}
                         type="button"
                         onClick={() => setProfileLanguage(opt.id)}
-                        className={`min-h-[48px] rounded-[18px] px-3 py-2 text-center text-[15px] font-semibold transition-colors motion-reduce:transition-none cursor-pointer ${
+                        className={`min-h-[48px] rounded-[18px] px-3 py-2 text-center text-[0.9375rem] font-semibold transition-colors motion-reduce:transition-none cursor-pointer ${
                           selected
                             ? 'bg-primary text-primary-foreground shadow-xs'
                             : 'bg-secondary/75 text-foreground hover:bg-secondary'
@@ -742,6 +836,8 @@ export function SettingsScreen({
                   })}
                 </div>
               </div>
+
+              <SaveErrorBanner message={formError} />
 
               <Button
                 type="submit"
@@ -761,10 +857,11 @@ export function SettingsScreen({
           <MoreExpander title={t('settings.moreOptions')}>
             <form onSubmit={handleSavePaymentNote} className="space-y-3.5 pt-2">
               <div className="space-y-1.5">
-                <label className="block text-sm font-semibold text-foreground">
+                <FieldLabel htmlFor="settings-payment-note" optional className="text-sm">
                   {t('settings.paymentNote')}
-                </label>
+                </FieldLabel>
                 <Textarea
+                  id="settings-payment-note"
                   value={paymentNote}
                   onChange={(e) => setPaymentNote(e.target.value)}
                   rows={3}
@@ -827,7 +924,10 @@ export function SettingsScreen({
           </Card>
 
           {securityStatus && (
-            <p className="text-xs font-semibold text-paid-fg bg-paid-bg rounded-[16px] px-3.5 py-2.5">
+            <p
+              role="status"
+              className="text-xs font-semibold text-paid-fg bg-paid-bg rounded-[16px] px-3.5 py-2.5"
+            >
               {securityStatus}
             </p>
           )}
@@ -839,7 +939,7 @@ export function SettingsScreen({
             onClick={onLockNow}
             className="w-full"
           >
-            <Lock className="w-4 h-4" />
+            <Lock className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>{t('settings.lockNow')}</span>
           </Button>
 
@@ -853,47 +953,63 @@ export function SettingsScreen({
             onSave={handleChangePinSave}
             data-testid="security-pin-sheet"
           >
-            <div className="space-y-3">
-              <Input
-                type="password"
-                inputMode="numeric"
-                maxLength={4}
-                value={currentPin}
-                onChange={(e) =>
-                  setCurrentPin(e.target.value.replace(/\D/g, '').slice(0, 4))
-                }
-                placeholder={t('settings.currentPin')}
-                aria-label={t('settings.currentPin')}
-              />
-              <Input
-                type="password"
-                inputMode="numeric"
-                maxLength={4}
-                value={newPin}
-                onChange={(e) =>
-                  setNewPin(e.target.value.replace(/\D/g, '').slice(0, 4))
-                }
-                placeholder={t('settings.newPin')}
-                aria-label={t('settings.newPin')}
-              />
-              <Input
-                type="password"
-                inputMode="numeric"
-                maxLength={4}
-                value={confirmNewPin}
-                onChange={(e) =>
-                  setConfirmNewPin(
-                    e.target.value.replace(/\D/g, '').slice(0, 4),
-                  )
-                }
-                placeholder={t('settings.confirmNewPin')}
-                aria-label={t('settings.confirmNewPin')}
-              />
-              {pinMsg && (
-                <p className="text-xs font-semibold text-due-fg bg-due-bg rounded-[14px] px-3.5 py-2">
-                  {pinMsg}
-                </p>
-              )}
+            <div className="space-y-3.5">
+              <div className="space-y-1.5">
+                <FieldLabel htmlFor="settings-current-pin" required className="text-sm">
+                  {t('settings.currentPin')}
+                </FieldLabel>
+                <Input
+                  id="settings-current-pin"
+                  type="password"
+                  inputMode="numeric"
+                  maxLength={4}
+                  value={currentPin}
+                  onChange={(e) =>
+                    setCurrentPin(e.target.value.replace(/\D/g, '').slice(0, 4))
+                  }
+                  placeholder="••••"
+                  aria-label={t('settings.currentPin')}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <FieldLabel htmlFor="settings-new-pin" required className="text-sm">
+                  {t('settings.newPin')}
+                </FieldLabel>
+                <Input
+                  id="settings-new-pin"
+                  type="password"
+                  inputMode="numeric"
+                  maxLength={4}
+                  value={newPin}
+                  onChange={(e) =>
+                    setNewPin(e.target.value.replace(/\D/g, '').slice(0, 4))
+                  }
+                  placeholder="••••"
+                  aria-label={t('settings.newPin')}
+                />
+                <FieldHint>{t('hint.pinExample')}</FieldHint>
+              </div>
+              <div className="space-y-1.5">
+                <FieldLabel htmlFor="settings-confirm-new-pin" required className="text-sm">
+                  {t('settings.confirmNewPin')}
+                </FieldLabel>
+                <Input
+                  id="settings-confirm-new-pin"
+                  type="password"
+                  inputMode="numeric"
+                  maxLength={4}
+                  value={confirmNewPin}
+                  onChange={(e) =>
+                    setConfirmNewPin(
+                      e.target.value.replace(/\D/g, '').slice(0, 4),
+                    )
+                  }
+                  placeholder="••••"
+                  aria-label={t('settings.confirmNewPin')}
+                />
+              </div>
+              <FieldError message={pinMsg} />
+              <SaveErrorBanner message={sheetError} />
             </div>
           </BottomSheet>
 
@@ -907,38 +1023,41 @@ export function SettingsScreen({
             onSave={handleLockAfterSave}
             data-testid="security-lock-sheet"
           >
-            <div className="grid grid-cols-2 gap-2">
-              {(
-                [
-                  { value: 1, labelKey: 'settings.lockAfter1Min' },
-                  { value: 5, labelKey: 'settings.lockAfter5Min' },
-                  { value: 15, labelKey: 'settings.lockAfter15Min' },
-                  { value: 0, labelKey: 'settings.lockAfterNever' },
-                ] as const satisfies ReadonlyArray<{
-                  value: LockAfterMinutes;
-                  labelKey:
-                    | 'settings.lockAfter1Min'
-                    | 'settings.lockAfter5Min'
-                    | 'settings.lockAfter15Min'
-                    | 'settings.lockAfterNever';
-                }>
-              ).map((opt) => {
-                const selected = draftLockAfter === opt.value;
-                return (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    onClick={() => setDraftLockAfter(opt.value)}
-                    className={`min-h-[48px] rounded-[18px] px-3 py-2 text-center text-[14px] font-semibold transition-colors motion-reduce:transition-none cursor-pointer ${
-                      selected
-                        ? 'bg-primary text-primary-foreground shadow-xs'
-                        : 'bg-secondary/75 text-foreground hover:bg-secondary'
-                    }`}
-                  >
-                    {t(opt.labelKey)}
-                  </button>
-                );
-              })}
+            <div className="space-y-3">
+              <div className="grid grid-cols-2 gap-2">
+                {(
+                  [
+                    { value: 1, labelKey: 'settings.lockAfter1Min' },
+                    { value: 5, labelKey: 'settings.lockAfter5Min' },
+                    { value: 15, labelKey: 'settings.lockAfter15Min' },
+                    { value: 0, labelKey: 'settings.lockAfterNever' },
+                  ] as const satisfies ReadonlyArray<{
+                    value: LockAfterMinutes;
+                    labelKey:
+                      | 'settings.lockAfter1Min'
+                      | 'settings.lockAfter5Min'
+                      | 'settings.lockAfter15Min'
+                      | 'settings.lockAfterNever';
+                  }>
+                ).map((opt) => {
+                  const selected = draftLockAfter === opt.value;
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => setDraftLockAfter(opt.value)}
+                      className={`min-h-[48px] rounded-[18px] px-3 py-2 text-center text-sm font-semibold leading-snug break-words transition-colors motion-reduce:transition-none cursor-pointer ${
+                        selected
+                          ? 'bg-primary text-primary-foreground shadow-xs'
+                          : 'bg-secondary/75 text-foreground hover:bg-secondary'
+                      }`}
+                    >
+                      {t(opt.labelKey)}
+                    </button>
+                  );
+                })}
+              </div>
+              <SaveErrorBanner message={sheetError} />
             </div>
           </BottomSheet>
 
@@ -952,50 +1071,71 @@ export function SettingsScreen({
             onSave={handleChangeQuestionSave}
             data-testid="security-question-sheet"
           >
-            <div className="space-y-3">
-              <Input
-                type="password"
-                inputMode="numeric"
-                maxLength={4}
-                value={qCurrentPin}
-                onChange={(e) =>
-                  setQCurrentPin(e.target.value.replace(/\D/g, '').slice(0, 4))
-                }
-                placeholder={t('settings.currentPin')}
-                aria-label={t('settings.currentPin')}
-              />
-              <select
-                value={qSelectedId}
-                onChange={(e) => setQSelectedId(e.target.value)}
-                className="w-full min-h-[48px] rounded-[18px] border border-input bg-white/80 dark:bg-card px-3.5 text-sm text-foreground"
-              >
-                {SECURITY_QUESTIONS.map((q) => (
-                  <option key={q.id} value={q.id}>
-                    {lang === 'en' ? q.en : q.am}
-                  </option>
-                ))}
-                <option value="custom">{t('settings.writeOwnQuestion')}</option>
-              </select>
-              {qSelectedId === 'custom' && (
+            <div className="space-y-3.5">
+              <div className="space-y-1.5">
+                <FieldLabel htmlFor="settings-q-pin" required className="text-sm">
+                  {t('settings.currentPin')}
+                </FieldLabel>
                 <Input
-                  type="text"
-                  value={qCustom}
-                  onChange={(e) => setQCustom(e.target.value)}
-                  placeholder={t('settings.customQuestion')}
+                  id="settings-q-pin"
+                  type="password"
+                  inputMode="numeric"
+                  maxLength={4}
+                  value={qCurrentPin}
+                  onChange={(e) =>
+                    setQCurrentPin(e.target.value.replace(/\D/g, '').slice(0, 4))
+                  }
+                  placeholder="••••"
+                  aria-label={t('settings.currentPin')}
                 />
+              </div>
+              <div className="space-y-1.5">
+                <FieldLabel htmlFor="settings-q-select" required className="text-sm">
+                  {t('firstStart.pickQuestion')}
+                </FieldLabel>
+                <select
+                  id="settings-q-select"
+                  value={qSelectedId}
+                  onChange={(e) => setQSelectedId(e.target.value)}
+                  className="w-full min-h-[48px] rounded-[18px] border border-input bg-white/80 dark:bg-card px-3.5 text-sm text-foreground"
+                >
+                  {SECURITY_QUESTIONS.map((q) => (
+                    <option key={q.id} value={q.id}>
+                      {lang === 'en' ? q.en : q.am}
+                    </option>
+                  ))}
+                  <option value="custom">{t('settings.writeOwnQuestion')}</option>
+                </select>
+              </div>
+              {qSelectedId === 'custom' && (
+                <div className="space-y-1.5">
+                  <FieldLabel htmlFor="settings-q-custom" required className="text-sm">
+                    {t('settings.customQuestion')}
+                  </FieldLabel>
+                  <Input
+                    id="settings-q-custom"
+                    type="text"
+                    value={qCustom}
+                    onChange={(e) => setQCustom(e.target.value)}
+                    placeholder={t('settings.customQuestion')}
+                  />
+                </div>
               )}
-              <Input
-                type="password"
-                value={qAnswer}
-                onChange={(e) => setQAnswer(e.target.value)}
-                placeholder={t('settings.answer')}
-                aria-label={t('settings.answer')}
-              />
-              {qMsg && (
-                <p className="text-xs font-semibold text-due-fg bg-due-bg rounded-[14px] px-3.5 py-2">
-                  {qMsg}
-                </p>
-              )}
+              <div className="space-y-1.5">
+                <FieldLabel htmlFor="settings-q-answer" required className="text-sm">
+                  {t('settings.answer')}
+                </FieldLabel>
+                <Input
+                  id="settings-q-answer"
+                  type="password"
+                  value={qAnswer}
+                  onChange={(e) => setQAnswer(e.target.value)}
+                  placeholder={t('settings.answer')}
+                  aria-label={t('settings.answer')}
+                />
+              </div>
+              <FieldError message={qMsg} />
+              <SaveErrorBanner message={sheetError} />
             </div>
           </BottomSheet>
         </div>
@@ -1004,13 +1144,41 @@ export function SettingsScreen({
 
     // 3. Prices and grades — one row per grade + "+ Add grade", sheet on tap
     if (subScreen === 'prices_and_grades') {
+      const defaultHoursErr =
+        validateHoursPerWeekInput(defaultHoursPerWeek) !== null
+          ? t('validation.invalidHours')
+          : null;
+      const editPriceErr =
+        editPriceBirr.trim() !== '' &&
+        validatePositiveBirr(editPriceBirr, false) !== null
+          ? t('validation.invalidPrice')
+          : null;
+      const newGradePriceErr =
+        newGradePriceBirr.trim() !== '' &&
+        validatePositiveBirr(newGradePriceBirr, false) !== null
+          ? t('validation.invalidPrice')
+          : null;
+
       return (
         <div className="space-y-5 pb-12">
           <SubScreenHeader
             title={t('settings.pricesAndGrades')}
-            onBack={() => setSubScreen('main')}
+            onBack={() => {
+              setFormError(null);
+              setGradesStatus(null);
+              setSubScreen('main');
+            }}
             backLabel={t('common.back')}
           />
+
+          {gradesStatus && (
+            <p
+              role="status"
+              className="text-xs font-semibold text-paid-fg bg-paid-bg rounded-[16px] px-3.5 py-2.5"
+            >
+              {gradesStatus}
+            </p>
+          )}
 
           {visibleGrades.length === 0 ? (
             <Card className="p-6 text-center">
@@ -1059,7 +1227,7 @@ export function SettingsScreen({
               onClick={openAddGradeSheet}
               className="flex-1"
             >
-              <Plus className="w-4 h-4" />
+              <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>{t('settings.addGradeAction')}</span>
             </Button>
 
@@ -1069,7 +1237,7 @@ export function SettingsScreen({
                 data-testid="hidden-grades-chip"
                 aria-pressed={effectiveShowHiddenGrades}
                 onClick={() => setShowHiddenGrades((prev) => !prev)}
-                className={`inline-flex items-center rounded-full px-3.5 py-2 min-h-[44px] text-[13px] font-semibold transition-colors motion-reduce:transition-none cursor-pointer ${
+                className={`inline-flex items-center rounded-full px-3.5 py-2 min-h-[44px] text-[0.8125rem] font-semibold transition-colors motion-reduce:transition-none cursor-pointer ${
                   effectiveShowHiddenGrades
                     ? 'bg-primary text-primary-foreground shadow-xs'
                     : 'bg-secondary/75 text-muted-foreground hover:bg-secondary'
@@ -1081,20 +1249,24 @@ export function SettingsScreen({
           </div>
 
           <MoreExpander title={t('settings.moreOptions')}>
-            <form onSubmit={handleSaveDefaultHours} className="space-y-3.5 pt-2">
+            <form onSubmit={handleSaveDefaultHours} className="space-y-3.5 pt-2" noValidate>
               <div className="space-y-1.5">
-                <label className="block text-sm font-semibold text-foreground">
+                <FieldLabel htmlFor="settings-default-hours" required className="text-sm">
                   {t('people.hoursPerWeek')}
-                </label>
+                </FieldLabel>
                 <Input
+                  id="settings-default-hours"
                   type="number"
                   inputMode="decimal"
                   min="0.5"
                   step="0.5"
                   value={defaultHoursPerWeek}
                   onChange={(e) => setDefaultHoursPerWeek(e.target.value)}
+                  aria-invalid={Boolean(defaultHoursErr)}
                   className="px-3 text-sm"
                 />
+                <FieldHint>{t('hint.hoursExample')}</FieldHint>
+                <FieldError message={defaultHoursErr} />
                 {(() => {
                   const parsed = Number(defaultHoursPerWeek);
                   const effectivePerWeek =
@@ -1113,10 +1285,12 @@ export function SettingsScreen({
                 })()}
               </div>
 
+              <SaveErrorBanner message={formError} />
+
               <Button
                 type="submit"
                 variant="accent"
-                disabled={savingDefaultHours}
+                disabled={savingDefaultHours || Boolean(defaultHoursErr)}
                 className="w-full"
               >
                 {savingDefaultHours
@@ -1136,23 +1310,28 @@ export function SettingsScreen({
             }}
             title={editingGrade ? getLocalizedName(editingGrade, lang) : ''}
             onSave={handleEditGradeSave}
+            saveDisabled={Boolean(editPriceErr)}
             data-testid="edit-grade-sheet"
           >
             {editingGrade && (
               <div className="space-y-4">
                 <div className="space-y-1.5">
-                  <label className="block text-sm font-semibold text-foreground">
+                  <FieldLabel htmlFor="settings-edit-grade-price" required className="text-sm">
                     {t('settings.priceLabel')}
-                  </label>
+                  </FieldLabel>
                   <Input
+                    id="settings-edit-grade-price"
                     type="number"
                     inputMode="numeric"
                     min="1"
                     step="any"
                     value={editPriceBirr}
                     onChange={(e) => setEditPriceBirr(e.target.value)}
+                    aria-invalid={Boolean(editPriceErr)}
                     placeholder="450"
                   />
+                  <FieldHint>{t('hint.priceExample')}</FieldHint>
+                  <FieldError message={editPriceErr} />
                   <p className="text-xs text-muted-foreground leading-relaxed">
                     {t('settings.priceChangeNote')}
                   </p>
@@ -1161,10 +1340,11 @@ export function SettingsScreen({
                 <MoreExpander variant="subtle" data-testid="edit-grade-more">
                   <div className="space-y-3 pt-1">
                     <div className="space-y-1.5">
-                      <label className="block text-xs font-semibold text-foreground">
+                      <FieldLabel htmlFor="settings-edit-grade-name" required className="text-xs">
                         {t('common.rename')}
-                      </label>
+                      </FieldLabel>
                       <Input
+                        id="settings-edit-grade-name"
                         type="text"
                         value={editGradePrimary}
                         onChange={(e) => setEditGradePrimary(e.target.value)}
@@ -1174,14 +1354,22 @@ export function SettingsScreen({
                             : t('settings.gradeAmPlaceholder')
                         }
                       />
+                    </div>
+                    <div className="space-y-1.5">
+                      <FieldLabel htmlFor="settings-edit-grade-other" optional className="text-xs">
+                        {lang === 'en'
+                          ? t('settings.amharicNameOptional')
+                          : t('settings.englishNameOptional')}
+                      </FieldLabel>
                       <Input
+                        id="settings-edit-grade-other"
                         type="text"
                         value={editGradeOther}
                         onChange={(e) => setEditGradeOther(e.target.value)}
                         placeholder={
                           lang === 'en'
-                            ? t('settings.amharicNameOptional')
-                            : t('settings.englishNameOptional')
+                            ? t('settings.gradeAmPlaceholder')
+                            : t('settings.gradeEnPlaceholder')
                         }
                       />
                     </div>
@@ -1190,19 +1378,21 @@ export function SettingsScreen({
                       <Button
                         type="button"
                         variant="outline"
-                        size="icon"
+                        size="sm"
                         disabled={editingGradeIndex <= 0}
                         onClick={() =>
                           void onReorderGrade(editingGrade.id, 'up')
                         }
                         aria-label={t('settings.moveGradeUp')}
+                        title={t('settings.moveGradeUp')}
                       >
-                        <ArrowUp className="w-4 h-4" />
+                        <ArrowUp className="w-4 h-4 shrink-0" aria-hidden="true" />
+                        <span>{t('common.up')}</span>
                       </Button>
                       <Button
                         type="button"
                         variant="outline"
-                        size="icon"
+                        size="sm"
                         disabled={
                           editingGradeIndex < 0 ||
                           editingGradeIndex >= orderedGrades.length - 1
@@ -1211,8 +1401,10 @@ export function SettingsScreen({
                           void onReorderGrade(editingGrade.id, 'down')
                         }
                         aria-label={t('settings.moveGradeDown')}
+                        title={t('settings.moveGradeDown')}
                       >
-                        <ArrowDown className="w-4 h-4" />
+                        <ArrowDown className="w-4 h-4 shrink-0" aria-hidden="true" />
+                        <span>{t('common.down')}</span>
                       </Button>
                       <Button
                         type="button"
@@ -1243,7 +1435,7 @@ export function SettingsScreen({
                     </div>
 
                     {confirmDeleteGrade && (
-                      <div className="rounded-[14px] bg-due-bg p-3 flex items-center justify-between gap-2">
+                      <div className="rounded-[14px] bg-due-bg p-3 flex flex-wrap items-center justify-between gap-2">
                         <span className="text-xs font-semibold text-due-fg">
                           {t('settings.confirmDeleteGrade')}
                         </span>
@@ -1273,6 +1465,8 @@ export function SettingsScreen({
                     )}
                   </div>
                 </MoreExpander>
+
+                <SaveErrorBanner message={sheetError} />
               </div>
             )}
           </BottomSheet>
@@ -1283,15 +1477,16 @@ export function SettingsScreen({
             onOpenChange={setAddGradeOpen}
             title={t('settings.addNewGrade')}
             onSave={handleAddGradeSave}
-            saveDisabled={!newGradePrimary.trim()}
+            saveDisabled={!newGradePrimary.trim() || Boolean(newGradePriceErr)}
             data-testid="add-grade-sheet"
           >
             <div className="space-y-3.5">
               <div className="space-y-1.5">
-                <label className="block text-sm font-semibold text-foreground">
+                <FieldLabel htmlFor="settings-add-grade-name" required className="text-sm">
                   {t('settings.nameLabel')}
-                </label>
+                </FieldLabel>
                 <Input
+                  id="settings-add-grade-name"
                   type="text"
                   required
                   value={newGradePrimary}
@@ -1304,27 +1499,32 @@ export function SettingsScreen({
                 />
               </div>
               <div className="space-y-1.5">
-                <label className="block text-sm font-semibold text-foreground">
+                <FieldLabel htmlFor="settings-add-grade-price" optional className="text-sm">
                   {t('settings.pricePerHourOptional')}
-                </label>
+                </FieldLabel>
                 <Input
+                  id="settings-add-grade-price"
                   type="number"
                   inputMode="numeric"
                   min="1"
                   step="any"
                   value={newGradePriceBirr}
                   onChange={(e) => setNewGradePriceBirr(e.target.value)}
+                  aria-invalid={Boolean(newGradePriceErr)}
                   placeholder="450"
                 />
+                <FieldHint>{t('hint.priceExample')}</FieldHint>
+                <FieldError message={newGradePriceErr} />
               </div>
               <MoreExpander variant="subtle" data-testid="add-grade-more">
                 <div className="space-y-1.5 pt-1">
-                  <label className="block text-xs font-semibold text-foreground">
+                  <FieldLabel htmlFor="settings-add-grade-other" optional className="text-xs">
                     {lang === 'en'
                       ? t('settings.amharicNameOptional')
                       : t('settings.englishNameOptional')}
-                  </label>
+                  </FieldLabel>
                   <Input
+                    id="settings-add-grade-other"
                     type="text"
                     value={newGradeOther}
                     onChange={(e) => setNewGradeOther(e.target.value)}
@@ -1336,6 +1536,7 @@ export function SettingsScreen({
                   />
                 </div>
               </MoreExpander>
+              <SaveErrorBanner message={sheetError} />
             </div>
           </BottomSheet>
         </div>
@@ -1348,9 +1549,21 @@ export function SettingsScreen({
         <div className="space-y-5 pb-12">
           <SubScreenHeader
             title={t('settings.subjects')}
-            onBack={() => setSubScreen('main')}
+            onBack={() => {
+              setSubjectsStatus(null);
+              setSubScreen('main');
+            }}
             backLabel={t('common.back')}
           />
+
+          {subjectsStatus && (
+            <p
+              role="status"
+              className="text-xs font-semibold text-paid-fg bg-paid-bg rounded-[16px] px-3.5 py-2.5"
+            >
+              {subjectsStatus}
+            </p>
+          )}
 
           <Card className="overflow-hidden">
             {visibleSubjects.map((subject, idx) => (
@@ -1385,7 +1598,7 @@ export function SettingsScreen({
                 data-testid="hidden-subjects-chip"
                 aria-pressed={effectiveShowHiddenSubjects}
                 onClick={() => setShowHiddenSubjects((prev) => !prev)}
-                className={`inline-flex items-center rounded-full px-3.5 py-2 min-h-[44px] text-[13px] font-semibold transition-colors motion-reduce:transition-none cursor-pointer ${
+                className={`inline-flex items-center rounded-full px-3.5 py-2 min-h-[44px] text-[0.8125rem] font-semibold transition-colors motion-reduce:transition-none cursor-pointer ${
                   effectiveShowHiddenSubjects
                     ? 'bg-primary text-primary-foreground shadow-xs'
                     : 'bg-secondary/75 text-muted-foreground hover:bg-secondary'
@@ -1410,10 +1623,11 @@ export function SettingsScreen({
             {editingSubject && (
               <div className="space-y-4">
                 <div className="space-y-1.5">
-                  <label className="block text-sm font-semibold text-foreground">
+                  <FieldLabel htmlFor="settings-edit-subject-name" required className="text-sm">
                     {t('settings.nameLabel')}
-                  </label>
+                  </FieldLabel>
                   <Input
+                    id="settings-edit-subject-name"
                     type="text"
                     required
                     value={editSubjectPrimary}
@@ -1429,12 +1643,13 @@ export function SettingsScreen({
                 <MoreExpander variant="subtle" data-testid="edit-subject-more">
                   <div className="space-y-3 pt-1">
                     <div className="space-y-1.5">
-                      <label className="block text-xs font-semibold text-foreground">
+                      <FieldLabel htmlFor="settings-edit-subject-other" optional className="text-xs">
                         {lang === 'en'
                           ? t('settings.amharicNameOptional')
                           : t('settings.englishNameOptional')}
-                      </label>
+                      </FieldLabel>
                       <Input
+                        id="settings-edit-subject-other"
                         type="text"
                         value={editSubjectOther}
                         onChange={(e) => setEditSubjectOther(e.target.value)}
@@ -1463,6 +1678,8 @@ export function SettingsScreen({
                     </Button>
                   </div>
                 </MoreExpander>
+
+                <SaveErrorBanner message={sheetError} />
               </div>
             )}
           </BottomSheet>
@@ -1478,10 +1695,11 @@ export function SettingsScreen({
           >
             <div className="space-y-3.5">
               <div className="space-y-1.5">
-                <label className="block text-sm font-semibold text-foreground">
+                <FieldLabel htmlFor="settings-add-subject-name" required className="text-sm">
                   {t('settings.nameLabel')}
-                </label>
+                </FieldLabel>
                 <Input
+                  id="settings-add-subject-name"
                   type="text"
                   required
                   value={newSubjectPrimary}
@@ -1495,12 +1713,13 @@ export function SettingsScreen({
               </div>
               <MoreExpander variant="subtle" data-testid="add-subject-more">
                 <div className="space-y-1.5 pt-1">
-                  <label className="block text-xs font-semibold text-foreground">
+                  <FieldLabel htmlFor="settings-add-subject-other" optional className="text-xs">
                     {lang === 'en'
                       ? t('settings.amharicNameOptional')
                       : t('settings.englishNameOptional')}
-                  </label>
+                  </FieldLabel>
                   <Input
+                    id="settings-add-subject-other"
                     type="text"
                     value={newSubjectOther}
                     onChange={(e) => setNewSubjectOther(e.target.value)}
@@ -1512,6 +1731,7 @@ export function SettingsScreen({
                   />
                 </div>
               </MoreExpander>
+              <SaveErrorBanner message={sheetError} />
             </div>
           </BottomSheet>
         </div>
@@ -1520,11 +1740,19 @@ export function SettingsScreen({
 
     // 5. Backup and data — big "Back up now" + "Last backup: N days ago", rows below
     if (subScreen === 'backup_and_data') {
+      const backupDaysErr =
+        validateBackupDaysInput(backupEveryDays) !== null
+          ? t('validation.invalidBackupDays')
+          : null;
+
       return (
         <div className="space-y-5 pb-12">
           <SubScreenHeader
             title={t('settings.backupAndData')}
-            onBack={() => setSubScreen('main')}
+            onBack={() => {
+              setFormError(null);
+              setSubScreen('main');
+            }}
             backLabel={t('common.back')}
             extra={
               <HelpButton
@@ -1540,24 +1768,28 @@ export function SettingsScreen({
               size="lg"
               disabled={backingUp}
               onClick={() => void handleBackupClick()}
-              className="w-full min-h-[56px] text-[17px]"
+              className="w-full min-h-[56px] text-[1.0625rem]"
             >
-              <Download className="w-5 h-5" />
+              <Download className="w-5 h-5 shrink-0" aria-hidden="true" />
               <span>{backingUp ? t('common.loading') : t('home.backupNow')}</span>
             </Button>
 
             <p
               data-testid="last-backup-subtitle"
-              className="text-[13px] font-medium text-muted-foreground"
+              className="text-[0.8125rem] font-medium text-muted-foreground"
             >
               {lastBackupSubtitle}
             </p>
 
             {backupStatus && (
-              <p className="text-xs font-semibold text-paid-fg bg-paid-bg rounded-[16px] px-3.5 py-2.5 text-left">
+              <p
+                role="status"
+                className="text-xs font-semibold text-paid-fg bg-paid-bg rounded-[16px] px-3.5 py-2.5 text-left"
+              >
                 {backupStatus}
               </p>
             )}
+            <SaveErrorBanner message={formError} className="text-left" />
           </Card>
 
           <Card className="overflow-hidden">
@@ -1593,24 +1825,26 @@ export function SettingsScreen({
 
           <MoreExpander title={t('settings.moreOptions')}>
             <div className="space-y-4 pt-2">
-              <form onSubmit={handleSaveBackupDays} className="space-y-2.5">
-                <label className="block text-sm font-semibold text-foreground">
+              <form onSubmit={handleSaveBackupDays} className="space-y-2" noValidate>
+                <FieldLabel htmlFor="settings-backup-days" required className="text-sm">
                   {t('settings.backupDaysLabel')}
-                </label>
+                </FieldLabel>
                 <div className="flex gap-2">
                   <Input
+                    id="settings-backup-days"
                     type="number"
                     inputMode="numeric"
                     min="0"
                     value={backupEveryDays}
                     onChange={(e) => setBackupEveryDays(e.target.value)}
+                    aria-invalid={Boolean(backupDaysErr)}
                     className="flex-1 px-3 text-sm"
                   />
                   <Button
                     type="submit"
                     variant="accent"
                     size="sm"
-                    disabled={savingBackupDays}
+                    disabled={savingBackupDays || Boolean(backupDaysErr)}
                   >
                     {savingBackupDays
                       ? t('common.saving')
@@ -1619,6 +1853,8 @@ export function SettingsScreen({
                         : t('common.save')}
                   </Button>
                 </div>
+                <FieldHint>{t('hint.backupDaysExample')}</FieldHint>
+                <FieldError message={backupDaysErr} />
               </form>
 
               {import.meta.env.DEV && onLoadDemoData && (
@@ -1686,10 +1922,18 @@ export function SettingsScreen({
           />
 
           {recentlyDeleted.length === 0 ? (
-            <Card className="p-7 text-center">
-              <p className="text-[15px] font-semibold text-muted-foreground">
-                {t('settings.recentlyDeletedEmpty')}
-              </p>
+            <Card data-testid="recently-deleted-empty-state" className="p-6 text-center space-y-3">
+              <div className="mx-auto w-12 h-12 rounded-[16px] bg-secondary flex items-center justify-center text-muted-foreground">
+                <Trash2 className="w-6 h-6" aria-hidden="true" />
+              </div>
+              <div className="space-y-1.5">
+                <p className="text-base font-bold text-foreground break-words">
+                  {t('settings.recentlyDeletedEmpty')}
+                </p>
+                <p className="text-sm text-muted-foreground leading-relaxed break-words">
+                  {t('settings.recentlyDeletedEmptyNext')}
+                </p>
+              </div>
             </Card>
           ) : (
             <div className="space-y-4">
@@ -1704,7 +1948,7 @@ export function SettingsScreen({
                     data-testid={`deleted-group-${group.day}`}
                     className="space-y-2"
                   >
-                    <h3 className="text-[13px] font-bold text-muted-foreground px-1">
+                    <h3 className="text-[0.8125rem] font-bold text-muted-foreground px-1">
                       {dayHeader}
                     </h3>
                     <Card className="overflow-hidden">
@@ -1722,8 +1966,8 @@ export function SettingsScreen({
                           return (
                             <div key={`session:${entry.id}`}>
                               {idx > 0 && <Separator />}
-                              <div className="px-4 py-3 flex items-center justify-between gap-3">
-                                <span className="text-[15px] font-semibold text-foreground truncate min-w-0">
+                              <div className="px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+                                <span className="text-[0.9375rem] font-semibold text-foreground break-words min-w-0 flex-1">
                                   {label}
                                 </span>
                                 <Button
@@ -1735,7 +1979,7 @@ export function SettingsScreen({
                                   }
                                   className="shrink-0"
                                 >
-                                  <RotateCcw className="w-4 h-4" />
+                                  <RotateCcw className="w-4 h-4 shrink-0" aria-hidden="true" />
                                   <span>{t('settings.restoreItem')}</span>
                                 </Button>
                               </div>
@@ -1752,8 +1996,8 @@ export function SettingsScreen({
                         return (
                           <div key={`payment:${entry.id}`}>
                             {idx > 0 && <Separator />}
-                            <div className="px-4 py-3 flex items-center justify-between gap-3">
-                              <span className="text-[15px] font-semibold text-foreground truncate min-w-0">
+                            <div className="px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+                              <span className="text-[0.9375rem] font-semibold text-foreground break-words min-w-0 flex-1">
                                 {label}
                               </span>
                               <Button
@@ -1765,7 +2009,7 @@ export function SettingsScreen({
                                 }
                                 className="shrink-0"
                               >
-                                <RotateCcw className="w-4 h-4" />
+                                <RotateCcw className="w-4 h-4 shrink-0" aria-hidden="true" />
                                 <span>{t('settings.restoreItem')}</span>
                               </Button>
                             </div>
@@ -1816,7 +2060,7 @@ export function SettingsScreen({
                     key={opt.id}
                     type="button"
                     onClick={() => void onUpdateSettings({ theme: opt.id })}
-                    className={`min-h-[48px] rounded-[18px] px-2 py-2 text-center text-[14px] font-semibold transition-colors motion-reduce:transition-none cursor-pointer ${
+                    className={`min-h-[48px] rounded-[18px] px-2 py-2 text-center text-sm font-semibold leading-snug break-words transition-colors motion-reduce:transition-none cursor-pointer ${
                       selected
                         ? 'bg-primary text-primary-foreground shadow-xs'
                         : 'bg-secondary/75 text-foreground hover:bg-secondary'
@@ -1852,9 +2096,21 @@ export function SettingsScreen({
               onClick={onShowTour}
               className="w-full"
             >
-              <Compass className="w-4 h-4" />
+              <Compass className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>{t('settings.showTourAgain')}</span>
             </Button>
+          </Card>
+
+          <Card data-testid="settings-privacy-card" className="p-5 space-y-2">
+            <div className="flex items-center gap-2 text-primary dark:text-foreground">
+              <ShieldCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <h3 className="text-[0.9375rem] font-bold text-foreground">
+                {t('settings.privacyTitle')}
+              </h3>
+            </div>
+            <p className="text-sm text-muted-foreground leading-relaxed break-words">
+              {t('settings.privacyLine')}
+            </p>
           </Card>
         </div>
       );
@@ -1913,7 +2169,7 @@ export function SettingsScreen({
 
     return (
       <div className="space-y-5 pb-12">
-        <h2 className="text-[20px] font-bold text-foreground leading-tight">
+        <h2 className="text-xl font-bold text-foreground leading-tight">
           {t('settings.title')}
         </h2>
 
@@ -1934,7 +2190,7 @@ export function SettingsScreen({
 
         {/* Danger zone */}
         <div className="space-y-2 pt-2">
-          <div className="text-[12px] font-bold uppercase tracking-wide text-due-fg px-1">
+          <div className="text-xs font-bold uppercase tracking-wide text-due-fg px-1">
             {t('settings.dangerZone')}
           </div>
           <Card className="overflow-hidden border-due-fg/25">

@@ -1,5 +1,17 @@
 import { useMemo, useRef, useState } from 'react';
-import { Check, Filter, Pencil, Trash2 } from 'lucide-react';
+import {
+  AlertCircle,
+  AlertTriangle,
+  BookOpen,
+  Check,
+  CheckCircle2,
+  Clock,
+  Filter,
+  Pencil,
+  Plus,
+  Trash2,
+  TrendingUp,
+} from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { Button } from '@/components/ui/button';
@@ -34,6 +46,7 @@ export interface HistoryScreenProps {
   sessions: Session[];
   payments: Payment[];
   monthResults: MonthResult[];
+  onOpenLogSession?: () => void;
   onEditSession: (session: Session) => void;
   onDeleteSession: (sessionId: string) => Promise<void>;
   onEditPayment: (payment: Payment) => void;
@@ -84,6 +97,7 @@ export function HistoryScreen({
   sessions,
   payments,
   monthResults,
+  onOpenLogSession,
   onEditSession,
   onDeleteSession,
   onEditPayment,
@@ -225,8 +239,8 @@ export function HistoryScreen({
 
   return (
     <div className="space-y-4 pb-12">
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="text-[20px] font-bold text-foreground leading-tight truncate">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-xl font-bold text-foreground leading-tight break-words">
           {t('history.title')}
         </h2>
 
@@ -236,14 +250,14 @@ export function HistoryScreen({
             type="button"
             data-testid="history-filter-chip"
             onClick={() => setFilterSheetOpen(true)}
-            className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 min-h-[38px] text-[13px] font-semibold transition-colors motion-reduce:transition-none cursor-pointer shrink-0 ${
+            className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 min-h-[38px] text-[0.8125rem] font-semibold transition-colors motion-reduce:transition-none cursor-pointer shrink-0 max-w-full ${
               selectedStudentId !== 'all'
                 ? 'bg-primary text-primary-foreground shadow-xs'
                 : 'bg-white/70 dark:bg-white/[0.08] text-foreground hover:bg-white/90 dark:hover:bg-white/[0.14] border border-border'
             }`}
           >
-            <Filter className="w-3.5 h-3.5" />
-            <span className="truncate max-w-[140px]">
+            <Filter className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span className="truncate max-w-[11rem]">
               {selectedStudentName
                 ? `${t('history.filter')} · ${selectedStudentName}`
                 : t('history.filter')}
@@ -262,16 +276,16 @@ export function HistoryScreen({
             amount: formatBirr(monthTotals.totalEarned),
           })}
         >
-          <div className="space-y-2 pt-1">
+          <div className="space-y-3 pt-1">
             {monthSummaries.map((item) => (
               <div
                 key={item.studentId}
-                className="flex items-center justify-between gap-2 text-[13px] leading-tight"
+                className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 text-[0.8125rem] leading-snug"
               >
-                <span className="font-bold text-foreground truncate min-w-0">
+                <span className="font-bold text-foreground break-words min-w-0">
                   {item.studentName}
                 </span>
-                <div className="flex items-center gap-2 shrink-0 tabular-nums">
+                <div className="flex flex-wrap items-center gap-2 tabular-nums">
                   <span className="text-muted-foreground">
                     {formatCompactHours(item.doneHours)}/{item.expectedHours}{' '}
                     {t('common.hoursShort')}
@@ -280,23 +294,30 @@ export function HistoryScreen({
                     {formatBirr(item.earnedSantim)} {t('common.birr')}
                   </span>
                   {item.status === 'late' && (
-                    <span className="font-semibold text-due-fg">
-                      {t('history.monthLate', {
-                        hours: formatCompactHours(item.lateHours),
-                      })}
-                    </span>
+                    <Badge variant="due">
+                      <AlertTriangle className="w-3 h-3 shrink-0" aria-hidden="true" />
+                      <span>
+                        {t('history.monthLate', {
+                          hours: formatCompactHours(item.lateHours),
+                        })}
+                      </span>
+                    </Badge>
                   )}
                   {item.status === 'early' && (
-                    <span className="font-semibold text-paid-fg">
-                      {t('history.monthEarly', {
-                        hours: formatCompactHours(item.earlyHours),
-                      })}
-                    </span>
+                    <Badge variant="paid">
+                      <TrendingUp className="w-3 h-3 shrink-0" aria-hidden="true" />
+                      <span>
+                        {t('history.monthEarly', {
+                          hours: formatCompactHours(item.earlyHours),
+                        })}
+                      </span>
+                    </Badge>
                   )}
                   {item.status === 'on_track' && (
-                    <span className="font-semibold text-paid-fg">
-                      {t('history.monthOnTrack')}
-                    </span>
+                    <Badge variant="paid">
+                      <CheckCircle2 className="w-3 h-3 shrink-0" aria-hidden="true" />
+                      <span>{t('history.monthOnTrack')}</span>
+                    </Badge>
                   )}
                 </div>
               </div>
@@ -343,13 +364,31 @@ export function HistoryScreen({
 
       {/* Compact history list */}
       {entries.length === 0 ? (
-        <Card className="p-7 text-center space-y-1.5">
-          <p className="text-[18px] font-bold text-foreground">
-            {t('history.emptyTitle')}
-          </p>
-          <p className="text-[14px] text-muted-foreground">
-            {t('history.emptyBody')}
-          </p>
+        <Card data-testid="history-empty-state" className="p-6 text-center space-y-3">
+          <div className="mx-auto w-12 h-12 rounded-[16px] bg-secondary flex items-center justify-center text-primary dark:text-foreground">
+            <BookOpen className="w-6 h-6" aria-hidden="true" />
+          </div>
+          <div className="space-y-1.5">
+            <p className="text-lg font-bold text-foreground break-words">
+              {t('history.emptyTitle')}
+            </p>
+            <p className="text-sm text-muted-foreground leading-relaxed break-words">
+              {selectedStudentId !== 'all'
+                ? t('history.emptyFilteredBody')
+                : t('history.emptyBody')}
+            </p>
+          </div>
+          {selectedStudentId === 'all' && onOpenLogSession && students.length > 0 && (
+            <Button
+              type="button"
+              size="default"
+              onClick={onOpenLogSession}
+              className="w-full"
+            >
+              <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>{t('logSession.title')}</span>
+            </Button>
+          )}
         </Card>
       ) : (
         <div className="space-y-3">
@@ -369,6 +408,12 @@ export function HistoryScreen({
               );
               const status = sessionStatusById.get(session.id) ?? 'unpaid';
               const badge = getStatusBadge(status);
+              const StatusIcon =
+                status === 'paid'
+                  ? CheckCircle2
+                  : status === 'partly_paid'
+                    ? Clock
+                    : AlertCircle;
               const hasNotes = Boolean(
                 session.topic ||
                   session.understanding ||
@@ -386,17 +431,17 @@ export function HistoryScreen({
                     className="w-full px-4 py-3.5 text-left flex items-center justify-between gap-3 cursor-pointer hover:bg-secondary/35 transition-colors"
                   >
                     <div className="min-w-0">
-                      <div className="text-[15px] font-bold text-foreground leading-snug truncate">
+                      <div className="text-[0.9375rem] font-bold text-foreground leading-snug break-words">
                         {student?.name ?? t('history.studentFallback')}
                       </div>
-                      <div className="text-[12px] text-muted-foreground mt-0.5 truncate">
+                      <div className="text-xs text-muted-foreground mt-0.5 break-words">
                         {formatEthiopianDate(session.date, lang)} ·{' '}
                         {formatCompactHours(session.hours)}{' '}
                         {t('common.hoursShort')}
                       </div>
                     </div>
                     <div className="text-right shrink-0">
-                      <div className="text-[15px] font-bold text-money-fg tabular-nums">
+                      <div className="text-[0.9375rem] font-bold text-money-fg tabular-nums">
                         {formatBirr(earned)} {t('common.birr')}
                       </div>
                     </div>
@@ -404,19 +449,20 @@ export function HistoryScreen({
 
                   {isExpanded && (
                     <div className="px-4 pb-4 pt-1 space-y-3 border-t border-border/60">
-                      <div className="flex items-center justify-between gap-2 pt-1 text-[13px]">
-                        <span className="font-semibold text-foreground">
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[0.8125rem]">
+                        <span className="font-semibold text-foreground break-words">
                           {subject
                             ? getLocalizedName(subject, lang)
                             : t('history.subjectFallback')}
                         </span>
                         <Badge variant={badge.variant}>
-                          {t(badge.labelKey)}
+                          <StatusIcon className="w-3 h-3 shrink-0" aria-hidden="true" />
+                          <span>{t(badge.labelKey)}</span>
                         </Badge>
                       </div>
 
                       {hasNotes && (
-                        <div className="rounded-[14px] bg-secondary/65 px-3.5 py-2.5 text-[13px] text-foreground space-y-1">
+                        <div className="rounded-[14px] bg-secondary/65 px-3.5 py-2.5 text-[0.8125rem] text-foreground space-y-1">
                           {session.topic && (
                             <div>
                               <span className="font-semibold text-primary dark:text-foreground">
@@ -522,16 +568,16 @@ export function HistoryScreen({
                   className="w-full px-4 py-3.5 text-left flex items-center justify-between gap-3 cursor-pointer hover:bg-secondary/35 transition-colors"
                 >
                   <div className="min-w-0">
-                    <div className="text-[15px] font-bold text-paid-fg leading-snug truncate">
+                    <div className="text-[0.9375rem] font-bold text-paid-fg leading-snug break-words">
                       {t('history.paymentLabel')} ·{' '}
                       {family?.name ?? t('history.familyFallback')}
                     </div>
-                    <div className="text-[12px] text-muted-foreground mt-0.5 truncate">
+                    <div className="text-xs text-muted-foreground mt-0.5 break-words">
                       {formatEthiopianDate(payment.date, lang)}
                     </div>
                   </div>
                   <div className="text-right shrink-0">
-                    <div className="text-[15px] font-bold text-paid-fg tabular-nums">
+                    <div className="text-[0.9375rem] font-bold text-paid-fg tabular-nums">
                       +{formatBirr(payment.amount)} {t('common.birr')}
                     </div>
                   </div>
@@ -540,7 +586,7 @@ export function HistoryScreen({
                 {isExpanded && (
                   <div className="px-4 pb-4 pt-2 space-y-3 border-t border-border/60">
                     {payment.note && (
-                      <div className="rounded-[14px] bg-secondary/65 px-3.5 py-2 text-[13px] text-foreground">
+                      <div className="rounded-[14px] bg-secondary/65 px-3.5 py-2 text-[0.8125rem] text-foreground break-words">
                         {payment.note}
                       </div>
                     )}

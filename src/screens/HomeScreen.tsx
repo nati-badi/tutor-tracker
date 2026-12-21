@@ -1,8 +1,11 @@
 import { useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
+  AlertTriangle,
   BarChart3,
+  BookOpen,
   CalendarClock,
+  CheckCircle2,
   Clock,
   CloudUpload,
   FlaskConical,
@@ -10,6 +13,7 @@ import {
   MessageSquare,
   Plus,
   RotateCcw,
+  UserPlus,
   Wallet,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
@@ -58,6 +62,7 @@ export interface HomeScreenProps {
   onLoadDemoData?: () => Promise<void>;
   onRemoveDemoData: () => Promise<void>;
   onOpenLogSession: () => void;
+  onGoToPeople?: () => void;
   onOpenAddPayment: (familyId: string) => void;
   onOpenParentMessage: (family: Family) => void;
   onRepeatLastSession: (student: Student) => Promise<void>;
@@ -119,7 +124,7 @@ function WeeklyTrendChart({
                 x={centerX}
                 y={barY - 6}
                 textAnchor="middle"
-                className="fill-foreground text-[11px] font-bold"
+                className="fill-foreground text-[0.6875rem] font-bold"
               >
                 {formatDashboardHours(week.hours)}
               </text>
@@ -138,8 +143,8 @@ function WeeklyTrendChart({
               textAnchor="middle"
               className={
                 week.isCurrentWeek
-                  ? 'fill-foreground text-[11px] font-bold'
-                  : 'fill-muted-foreground text-[10px] font-medium'
+                  ? 'fill-foreground text-[0.6875rem] font-bold'
+                  : 'fill-muted-foreground text-[0.625rem] font-medium'
               }
             >
               {week.isCurrentWeek ? nowLabel : String(ethStart.day)}
@@ -167,6 +172,7 @@ export function HomeScreen({
   onLoadDemoData,
   onRemoveDemoData,
   onOpenLogSession,
+  onGoToPeople,
   onOpenAddPayment,
   onOpenParentMessage,
   onRepeatLastSession,
@@ -249,10 +255,10 @@ export function HomeScreen({
       {/* Demo data banner */}
       {showDemoBanner && (
         <div className="rounded-[20px] bg-money-bg text-money-fg px-4 py-3 space-y-2.5">
-          <div className="flex items-center justify-between gap-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
             <div className="flex items-center gap-2 min-w-0">
-              <FlaskConical className="w-4 h-4 shrink-0" />
-              <span className="text-[13px] font-semibold leading-snug">
+              <FlaskConical className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span className="text-[0.8125rem] font-semibold leading-snug break-words">
                 {t('home.demoBanner')}
               </span>
             </div>
@@ -270,10 +276,10 @@ export function HomeScreen({
           </div>
           {confirmRemoveDemo && (
             <div className="pt-2 border-t border-current/15 space-y-2">
-              <p className="text-[13px] font-medium leading-snug">
+              <p className="text-[0.8125rem] font-medium leading-snug">
                 {t('home.confirmRemoveDemo')}
               </p>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <Button
                   type="button"
                   variant="outline"
@@ -314,31 +320,74 @@ export function HomeScreen({
 
       {/* Empty state */}
       {activeFamiliesCount === 0 ? (
-        <Card className="p-7 text-center space-y-5">
+        <Card data-testid="home-empty-state" className="p-6 text-center space-y-4">
+          <div className="mx-auto w-12 h-12 rounded-[16px] bg-secondary flex items-center justify-center text-primary dark:text-foreground">
+            <UserPlus className="w-6 h-6" aria-hidden="true" />
+          </div>
           <div className="space-y-1.5">
-            <h2 className="text-[19px] font-bold text-foreground">
+            <h2 className="text-[1.1875rem] font-bold text-foreground break-words">
               {t('home.emptyTitle')}
             </h2>
-            <p className="text-[14px] text-muted-foreground">
+            <p className="text-sm text-muted-foreground leading-relaxed break-words">
               {import.meta.env.DEV
                 ? t('home.emptySubtitle')
                 : t('home.emptySubtitleNoDemo')}
             </p>
           </div>
-          {import.meta.env.DEV && onLoadDemoData && (
-            <Button
-              type="button"
-              size="lg"
-              onClick={onLoadDemoData}
-              disabled={seeding}
-              className="w-full"
-            >
-              {seeding ? t('common.loading') : t('common.loadDemoData')}
-            </Button>
-          )}
+          <div className="space-y-2.5">
+            {onGoToPeople && (
+              <Button
+                type="button"
+                size="lg"
+                onClick={onGoToPeople}
+                className="w-full"
+              >
+                <UserPlus className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>{t('home.emptyGoToStudents')}</span>
+              </Button>
+            )}
+            {import.meta.env.DEV && onLoadDemoData && (
+              <Button
+                type="button"
+                variant={onGoToPeople ? 'secondary' : 'default'}
+                size="lg"
+                onClick={onLoadDemoData}
+                disabled={seeding}
+                className="w-full"
+              >
+                {seeding ? t('common.loading') : t('common.loadDemoData')}
+              </Button>
+            )}
+          </div>
         </Card>
       ) : (
         <>
+          {/* Friendly prompt when students exist but no lessons logged yet */}
+          {sessions.length === 0 && (
+            <Card data-testid="home-no-lessons-state" className="p-5 text-center space-y-3">
+              <div className="mx-auto w-11 h-11 rounded-[16px] bg-secondary flex items-center justify-center text-primary dark:text-foreground">
+                <BookOpen className="w-5 h-5" aria-hidden="true" />
+              </div>
+              <div className="space-y-1">
+                <h2 className="text-base font-bold text-foreground break-words">
+                  {t('home.noLessonsTitle')}
+                </h2>
+                <p className="text-sm text-muted-foreground leading-relaxed break-words">
+                  {t('home.noLessonsBody')}
+                </p>
+              </div>
+              <Button
+                type="button"
+                size="default"
+                onClick={onOpenLogSession}
+                className="w-full"
+              >
+                <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>{t('logSession.title')}</span>
+              </Button>
+            </Card>
+          )}
+
           {/* 1) Alerts first — show only what applies */}
           {dashboard.alerts.length > 0 && (
             <section
@@ -358,13 +407,18 @@ export function HomeScreen({
                       role="alert"
                       className="glass-due-banner rounded-[20px] text-due-fg px-4 py-3.5 flex items-start gap-3"
                     >
-                      <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
-                      <div className="text-[15px] font-bold leading-snug">
-                        {t('home.dueBanner', {
-                          family: alert.familyName,
-                          reason,
-                          amount: formatBirr(alert.balanceOwedSantim),
-                        })}
+                      <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" aria-hidden="true" />
+                      <div className="min-w-0 space-y-1">
+                        <Badge variant="due" className="border border-due-fg/25">
+                          {t('status.due')}
+                        </Badge>
+                        <div className="text-[0.9375rem] font-bold leading-snug break-words">
+                          {t('home.dueBanner', {
+                            family: alert.familyName,
+                            reason,
+                            amount: formatBirr(alert.balanceOwedSantim),
+                          })}
+                        </div>
                       </div>
                     </div>
                   );
@@ -375,14 +429,19 @@ export function HomeScreen({
                     <div
                       key={`late-${alert.studentId}`}
                       role="status"
-                      className="rounded-[20px] bg-money-bg text-money-fg px-4 py-3 flex items-center gap-3"
+                      className="rounded-[20px] bg-money-bg text-money-fg px-4 py-3 flex items-start gap-3"
                     >
-                      <Clock className="w-5 h-5 shrink-0" />
-                      <div className="text-[14px] font-semibold leading-snug">
-                        {t('home.alertStudentLate', {
-                          student: alert.studentName,
-                          hours: formatDashboardHours(alert.lateHours),
-                        })}
+                      <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5" aria-hidden="true" />
+                      <div className="min-w-0 space-y-1">
+                        <Badge variant="money" className="border border-money-fg/25">
+                          {t('status.late')}
+                        </Badge>
+                        <div className="text-sm font-semibold leading-snug break-words">
+                          {t('home.alertStudentLate', {
+                            student: alert.studentName,
+                            hours: formatDashboardHours(alert.lateHours),
+                          })}
+                        </div>
                       </div>
                     </div>
                   );
@@ -393,10 +452,10 @@ export function HomeScreen({
                     <div
                       key={`inactive-${alert.studentId}`}
                       role="status"
-                      className="rounded-[20px] bg-money-bg text-money-fg px-4 py-3 flex items-center gap-3"
+                      className="rounded-[20px] bg-money-bg text-money-fg px-4 py-3 flex items-start gap-3"
                     >
-                      <CalendarClock className="w-5 h-5 shrink-0" />
-                      <div className="text-[14px] font-semibold leading-snug">
+                      <CalendarClock className="w-5 h-5 shrink-0 mt-0.5" aria-hidden="true" />
+                      <div className="text-sm font-semibold leading-snug break-words">
                         {t('home.alertNoLesson', {
                           student: alert.studentName,
                           days: alert.days,
@@ -409,8 +468,8 @@ export function HomeScreen({
                 return (
                   <Card key="backup-overdue" className="p-4 space-y-3">
                     <div className="flex items-start gap-3">
-                      <CloudUpload className="w-5 h-5 text-accent dark:text-primary shrink-0 mt-0.5" />
-                      <div className="text-[14px] font-semibold text-foreground leading-snug">
+                      <CloudUpload className="w-5 h-5 text-accent dark:text-primary shrink-0 mt-0.5" aria-hidden="true" />
+                      <div className="text-sm font-semibold text-foreground leading-snug break-words">
                         {alert.neverBackedUp
                           ? t('home.backupNever')
                           : t('home.backupDaysAgo', {
@@ -418,7 +477,7 @@ export function HomeScreen({
                             })}
                       </div>
                     </div>
-                    <div className="flex gap-2.5">
+                    <div className="flex flex-wrap gap-2.5">
                       <Button
                         type="button"
                         onClick={() => void onBackupNow()}
@@ -452,7 +511,7 @@ export function HomeScreen({
             })}
           >
             <div className="space-y-4 pt-1">
-              <div className="text-[12px] font-medium text-muted-foreground">
+              <div className="text-xs font-medium text-muted-foreground">
                 {t('home.thisWeekRange', {
                   from: formatEthiopianMonthDay(
                     dashboard.weekRange.weekStart,
@@ -466,7 +525,7 @@ export function HomeScreen({
               </div>
 
               {dashboard.weeklyProgress.length === 0 ? (
-                <p className="text-[14px] text-muted-foreground">
+                <p className="text-sm text-muted-foreground">
                   {t('home.noStudentsYet')}
                 </p>
               ) : (
@@ -480,12 +539,20 @@ export function HomeScreen({
 
                     return (
                       <div key={item.studentId} className="space-y-2">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-[15px] font-bold text-foreground truncate min-w-0">
-                            {item.studentName}
-                          </span>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex items-center gap-2 min-w-0 flex-wrap">
+                            <span className="text-[0.9375rem] font-bold text-foreground break-words min-w-0">
+                              {item.studentName}
+                            </span>
+                            {item.isComplete && (
+                              <Badge variant="paid">
+                                <CheckCircle2 className="w-3 h-3 shrink-0" aria-hidden="true" />
+                                <span>{t('status.onTrack')}</span>
+                              </Badge>
+                            )}
+                          </div>
                           <div className="flex items-center gap-2 shrink-0">
-                            <span className="text-[15px] font-bold tabular-nums text-foreground">
+                            <span className="text-[0.9375rem] font-bold tabular-nums text-foreground">
                               {t('home.weeklyHoursProgress', {
                                 done: formatDashboardHours(item.doneHours),
                                 target: formatDashboardHours(item.targetHours),
@@ -498,9 +565,10 @@ export function HomeScreen({
                                 onClick={() => void onRepeatLastSession(student)}
                                 aria-label={`${t('home.repeatLast')}: ${item.studentName}${lastSubject ? ` · ${getLocalizedName(lastSubject, lang)}` : ''}`}
                                 title={t('home.repeatLast')}
-                                className="w-9 h-9 rounded-full bg-secondary/80 hover:bg-secondary text-primary dark:text-foreground flex items-center justify-center shrink-0 active:scale-95 disabled:opacity-45 cursor-pointer transition-colors"
+                                className="min-h-[36px] px-2.5 py-1 rounded-full bg-secondary/80 hover:bg-secondary text-primary dark:text-foreground inline-flex items-center justify-center gap-1 text-xs font-semibold shrink-0 active:scale-95 disabled:opacity-45 cursor-pointer transition-colors"
                               >
-                                <RotateCcw className="w-4 h-4" />
+                                <RotateCcw className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                                <span>{t('home.repeatShort')}</span>
                               </button>
                             )}
                           </div>
@@ -533,16 +601,16 @@ export function HomeScreen({
                 return (
                   <div key={parent.familyId} className="space-y-3">
                     {idx > 0 && <Separator />}
-                    <div className="flex items-start justify-between gap-2">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <div className="text-[14px] font-semibold text-muted-foreground truncate">
+                        <div className="text-sm font-semibold text-muted-foreground break-words">
                           {parent.parentLabel}
                         </div>
-                        <div className="mt-1 flex items-baseline gap-2">
-                          <span className="text-[28px] font-bold tracking-tight text-foreground tabular-nums leading-none">
+                        <div className="mt-1 flex items-baseline gap-2 flex-wrap">
+                          <span className="text-[1.75rem] font-bold tracking-tight text-foreground tabular-nums leading-none">
                             {formatBirr(parent.balanceOwedSantim)}
                           </span>
-                          <span className="text-[15px] font-semibold text-muted-foreground">
+                          <span className="text-[0.9375rem] font-semibold text-muted-foreground">
                             {t('common.birr')}
                           </span>
                         </div>
@@ -550,9 +618,12 @@ export function HomeScreen({
                       {parent.creditSantim > 0 && (
                         <Badge
                           variant="paid"
-                          className="px-2.5 py-1 text-[12px] shrink-0"
+                          className="px-2.5 py-1 text-xs shrink-0"
                         >
-                          {t('home.credit')}: {formatBirr(parent.creditSantim)}
+                          <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                          <span>
+                            {t('home.credit')}: {formatBirr(parent.creditSantim)}
+                          </span>
                         </Badge>
                       )}
                     </div>
@@ -563,18 +634,18 @@ export function HomeScreen({
                           type="button"
                           variant="secondary"
                           onClick={() => onOpenAddPayment(family.id)}
-                          className="w-full px-3 text-[13px] whitespace-normal text-center leading-tight gap-1.5"
+                          className="w-full px-3 text-[0.8125rem] whitespace-normal text-center leading-tight gap-1.5"
                         >
-                          <Wallet className="w-4 h-4 shrink-0" />
+                          <Wallet className="w-4 h-4 shrink-0" aria-hidden="true" />
                           <span>{t('home.addPayment')}</span>
                         </Button>
                         <Button
                           type="button"
                           variant="outline"
                           onClick={() => onOpenParentMessage(family)}
-                          className="w-full px-3 text-[13px] whitespace-normal text-center leading-tight gap-1.5"
+                          className="w-full px-3 text-[0.8125rem] whitespace-normal text-center leading-tight gap-1.5"
                         >
-                          <MessageSquare className="w-4 h-4 shrink-0" />
+                          <MessageSquare className="w-4 h-4 shrink-0" aria-hidden="true" />
                           <span>{t('home.messageParent')}</span>
                         </Button>
                       </div>
@@ -585,17 +656,17 @@ export function HomeScreen({
 
               <Separator />
 
-              <div className="flex items-baseline justify-between gap-3 pt-0.5">
-                <span className="text-[14px] font-semibold text-muted-foreground">
+              <div className="flex flex-wrap items-baseline justify-between gap-2 pt-0.5">
+                <span className="text-sm font-semibold text-muted-foreground break-words">
                   {t('home.collectedThisMonth', { month: ethMonthName })}
                 </span>
                 <div className="flex items-baseline gap-1.5 shrink-0">
-                  <span className="text-[22px] font-bold text-paid-fg tabular-nums leading-none">
+                  <span className="text-[1.375rem] font-bold text-paid-fg tabular-nums leading-none">
                     {formatBirr(
                       dashboard.money.collectedThisEthiopianMonthSantim,
                     )}
                   </span>
-                  <span className="text-[13px] font-semibold text-muted-foreground">
+                  <span className="text-[0.8125rem] font-semibold text-muted-foreground">
                     {t('common.birr')}
                   </span>
                 </div>
@@ -625,20 +696,40 @@ export function HomeScreen({
           {visibleInsights.length > 0 && (
             <Card data-testid="home-insights" className="p-4 space-y-2.5">
               <div className="flex items-center gap-2">
-                <Lightbulb className="w-4 h-4 text-money-fg shrink-0" />
-                <h2 className="text-[15px] font-bold text-foreground leading-tight">
+                <Lightbulb className="w-4 h-4 text-money-fg shrink-0" aria-hidden="true" />
+                <h2 className="text-[0.9375rem] font-bold text-foreground leading-tight">
                   {t('home.insightsTitle')}
                 </h2>
               </div>
               <ul className="space-y-2">
-                {visibleInsights.map((insight, index) => (
-                  <li
-                    key={`${insight.type}-${index}`}
-                    className="text-[14px] font-medium text-foreground leading-snug"
-                  >
-                    {renderInsightText(insight)}
-                  </li>
-                ))}
+                {visibleInsights.map((insight, index) => {
+                  const InsightIcon =
+                    insight.type === 'all_on_track'
+                      ? CheckCircle2
+                      : insight.type === 'student_behind_month'
+                        ? AlertTriangle
+                        : insight.type === 'parent_owes'
+                          ? AlertCircle
+                          : CalendarClock;
+                  const iconColor =
+                    insight.type === 'all_on_track'
+                      ? 'text-paid-fg'
+                      : insight.type === 'parent_owes'
+                        ? 'text-due-fg'
+                        : 'text-money-fg';
+                  return (
+                    <li
+                      key={`${insight.type}-${index}`}
+                      className="flex items-start gap-2 text-sm font-medium text-foreground leading-snug break-words"
+                    >
+                      <InsightIcon
+                        className={`w-4 h-4 shrink-0 mt-0.5 ${iconColor}`}
+                        aria-hidden="true"
+                      />
+                      <span>{renderInsightText(insight)}</span>
+                    </li>
+                  );
+                })}
               </ul>
             </Card>
           )}
@@ -650,9 +741,10 @@ export function HomeScreen({
         type="button"
         onClick={onOpenLogSession}
         aria-label={t('logSession.title')}
+        title={t('logSession.title')}
         className="fixed safe-bottom-fab right-4 w-14 h-14 rounded-full bg-primary text-primary-foreground shadow-lg flex items-center justify-center active:scale-95 transition-transform cursor-pointer z-20"
       >
-        <Plus className="w-7 h-7" strokeWidth={2.5} />
+        <Plus className="w-7 h-7" strokeWidth={2.5} aria-hidden="true" />
       </button>
     </div>
   );

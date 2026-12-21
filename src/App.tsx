@@ -61,8 +61,8 @@ import {
   sumHoursInPeriod,
 } from './logic/teachingMonth';
 import { shouldTriggerWelcomeTour } from './logic/tour';
-import { getLocalizedName, I18nProvider, translate } from './i18n';
-import { Clock, Home, Plus, Settings as SettingsIcon, Users } from 'lucide-react';
+import { getLocalizedName, I18nProvider, translate, type TranslationKey } from './i18n';
+import { CheckCircle2, Clock, Home, Plus, Settings as SettingsIcon, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useBackHandler } from '@/lib/useBackHandler';
 import { FirstStartScreen } from './components/FirstStartScreen';
@@ -222,6 +222,21 @@ export default function App() {
   const repeatingRef = useRef<Set<string>>(new Set());
   const [undoBanner, setUndoBanner] = useState<UndoBanner | null>(null);
   const undoTimerRef = useRef<number | null>(null);
+  const [successToastKey, setSuccessToastKey] = useState<TranslationKey | null>(
+    null,
+  );
+  const successToastTimerRef = useRef<number | null>(null);
+
+  function showSuccessToast(key: TranslationKey) {
+    if (successToastTimerRef.current != null) {
+      window.clearTimeout(successToastTimerRef.current);
+    }
+    setSuccessToastKey(key);
+    successToastTimerRef.current = window.setTimeout(() => {
+      setSuccessToastKey(null);
+      successToastTimerRef.current = null;
+    }, 3500);
+  }
 
   const loading =
     !initDone ||
@@ -274,6 +289,9 @@ export default function App() {
       active = false;
       if (undoTimerRef.current != null) {
         window.clearTimeout(undoTimerRef.current);
+      }
+      if (successToastTimerRef.current != null) {
+        window.clearTimeout(successToastTimerRef.current);
       }
     };
   }, []);
@@ -383,6 +401,7 @@ export default function App() {
     if (!isEdit) {
       setTab('home');
     }
+    showSuccessToast(isEdit ? 'toast.sessionUpdated' : 'toast.sessionSaved');
   }
 
   async function handleSavePayment(payment: Payment) {
@@ -392,15 +411,18 @@ export default function App() {
     if (!isEdit) {
       setTab('home');
     }
+    showSuccessToast(isEdit ? 'toast.paymentUpdated' : 'toast.paymentSaved');
   }
 
   async function handleDeleteSession(sessionId: string) {
     await db.sessions.update(sessionId, { deletedAt: new Date().toISOString() });
     await syncMonthResults();
+    showSuccessToast('toast.sessionDeleted');
   }
 
   async function handleDeletePayment(paymentId: string) {
     await db.payments.update(paymentId, { deletedAt: new Date().toISOString() });
+    showSuccessToast('toast.paymentDeleted');
   }
 
   async function handleRestoreSession(sessionId: string) {
@@ -408,6 +430,7 @@ export default function App() {
     if (existing) {
       await db.sessions.put(restoreDeletedRecord(existing));
       await syncMonthResults();
+      showSuccessToast('toast.restored');
     }
   }
 
@@ -415,6 +438,7 @@ export default function App() {
     const existing = await db.payments.get(paymentId);
     if (existing) {
       await db.payments.put(restoreDeletedRecord(existing));
+      showSuccessToast('toast.restored');
     }
   }
 
@@ -511,6 +535,7 @@ export default function App() {
 
   async function handleSaveFamily(family: Family) {
     await db.families.put(family);
+    showSuccessToast('toast.familySaved');
   }
 
   async function handleToggleFamilyActive(familyId: string, active: boolean) {
@@ -545,6 +570,7 @@ export default function App() {
       await db.studentGrades.put(row);
     }
     await syncMonthResults();
+    showSuccessToast('toast.studentSaved');
     if (
       isNewStudent &&
       shouldTriggerWelcomeTour({
@@ -742,6 +768,7 @@ export default function App() {
   async function handleRestoreBackup(payload: BackupPayload) {
     await restoreBackupInTransaction(payload);
     await syncMonthResults();
+    showSuccessToast('toast.backupRestored');
   }
 
   async function handleEraseAllData() {
@@ -909,6 +936,7 @@ export default function App() {
                 }
                 onRemoveDemoData={handleRemoveDemoData}
                 onOpenLogSession={() => setModal({ type: 'log_session' })}
+                onGoToPeople={() => setTab('people')}
                 onOpenAddPayment={(familyId) =>
                   setModal({ type: 'add_payment', familyId })
                 }
@@ -923,6 +951,7 @@ export default function App() {
                 sessions={activeSessions}
                 payments={activePayments}
                 monthResults={monthResults}
+                onOpenLogSession={() => setModal({ type: 'log_session' })}
                 onEditSession={(session) =>
                   setModal({ type: 'log_session', session })
                 }
@@ -999,6 +1028,21 @@ export default function App() {
             <WelcomeTourModal onClose={() => void handleCloseTour()} />
           )}
 
+          {/* Short success toast (e.g. "Lesson saved.") */}
+          {successToastKey && !undoBanner && (
+            <div
+              role="status"
+              aria-live="polite"
+              data-testid="success-toast"
+              className="fixed safe-bottom-fab left-4 right-20 max-w-lg mx-auto z-30 pointer-events-none"
+            >
+              <div className="inline-flex items-center gap-2 rounded-[20px] bg-paid-bg text-paid-fg border border-paid-fg/20 px-4 py-3 shadow-lg text-sm font-semibold leading-snug">
+                <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>{t(successToastKey)}</span>
+              </div>
+            </div>
+          )}
+
           {/* 5-second Undo toast for Repeat last session */}
           {undoBanner && (
             <div className="fixed safe-bottom-fab left-4 right-4 max-w-lg mx-auto z-30">
@@ -1040,12 +1084,18 @@ export default function App() {
                   ] as const
                 ).map(({ id, labelKey, badge, Icon }) => {
                   const active = tab === id;
+                  const tabLabel = t(labelKey);
                   return (
                     <button
                       key={id}
                       type="button"
                       onClick={() => setTab(id)}
-                      className={`min-h-[56px] min-w-0 rounded-[18px] py-1.5 px-0.5 flex flex-col items-center justify-center gap-0.5 relative cursor-pointer transition-colors motion-reduce:transition-none ${
+                      aria-label={
+                        badge > 0
+                          ? `${tabLabel} (${badge} ${t('status.due')})`
+                          : tabLabel
+                      }
+                      className={`min-h-[56px] min-w-0 rounded-[18px] py-1.5 px-1 flex flex-col items-center justify-center gap-0.5 relative cursor-pointer transition-colors motion-reduce:transition-none ${
                         active
                           ? 'bg-primary text-primary-foreground font-bold shadow-xs'
                           : 'text-muted-foreground hover:text-foreground'
@@ -1055,11 +1105,14 @@ export default function App() {
                         className="w-5 h-5 shrink-0"
                         strokeWidth={active ? 2.25 : 1.85}
                       />
-                      <span className="text-[10px] sm:text-[11px] leading-tight whitespace-nowrap max-w-full truncate">
-                        {t(labelKey)}
+                      <span className="text-[0.6875rem] leading-tight whitespace-normal text-center break-words max-w-full">
+                        {tabLabel}
                       </span>
                       {badge > 0 && (
-                        <span className="absolute top-1.5 right-2 min-w-[18px] h-[18px] rounded-full bg-destructive text-destructive-foreground text-[10px] font-bold flex items-center justify-center px-1 shadow-xs">
+                        <span
+                          aria-hidden="true"
+                          className="absolute top-1 right-1.5 min-w-[1.125rem] h-[1.125rem] rounded-full bg-destructive text-destructive-foreground text-[0.625rem] font-bold flex items-center justify-center px-1 shadow-xs"
+                        >
                           {badge}
                         </span>
                       )}

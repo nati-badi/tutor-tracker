@@ -53,8 +53,8 @@ export function PwaUpdateBanner() {
       aria-live="polite"
       className="sticky top-0 z-50 px-4 pt-3 pb-1"
     >
-      <div className="max-w-lg mx-auto rounded-[20px] bg-money-bg text-money-fg border border-current/20 shadow-md px-4 py-3 flex items-center justify-between gap-3">
-        <p className="text-[15px] font-bold leading-snug">
+      <div className="max-w-lg mx-auto rounded-[20px] bg-money-bg text-money-fg border border-current/20 shadow-md px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+        <p className="text-[0.9375rem] font-bold leading-snug break-words">
           {t('pwa.newVersionReady')}
         </p>
         <div className="flex items-center gap-2 shrink-0">
@@ -65,7 +65,7 @@ export function PwaUpdateBanner() {
             onClick={() => void handleReload()}
             className="px-4"
           >
-            <RefreshCw className={`w-4 h-4 ${reloading ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`w-4 h-4 ${reloading ? 'animate-spin' : ''}`} aria-hidden="true" />
             <span>{reloading ? t('pwa.reloading') : t('pwa.reload')}</span>
           </Button>
           <Button
@@ -75,9 +75,10 @@ export function PwaUpdateBanner() {
             disabled={reloading}
             onClick={() => setNeedRefresh(false)}
             aria-label={t('pwa.closeNotice')}
+            title={t('pwa.closeNotice')}
             className="text-money-fg hover:bg-black/5"
           >
-            <X className="w-4 h-4" />
+            <X className="w-4 h-4" aria-hidden="true" />
           </Button>
         </div>
       </div>

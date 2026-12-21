@@ -58,7 +58,7 @@ export function Expander({
         )}
       >
         <div className="flex items-center gap-2 min-w-0 flex-1 flex-wrap">
-          <span className="text-[15px] font-bold text-foreground leading-snug truncate">
+          <span className="text-[0.9375rem] font-bold text-foreground leading-snug break-words">
             {title}
           </span>
           {badge}

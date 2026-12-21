@@ -71,10 +71,10 @@ export function Stepper({
       <div className="space-y-2.5">
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <h2 className="text-[20px] font-bold text-foreground leading-tight truncate">
+            <h2 className="text-xl font-bold text-foreground leading-tight break-words">
               {title}
             </h2>
-            <p className="text-[13px] text-muted-foreground mt-0.5">
+            <p className="text-[0.8125rem] text-muted-foreground mt-0.5">
               {t('common.stepOf', {
                 current: stepIndex + 1,
                 total: totalSteps,
@@ -128,7 +128,7 @@ export function Stepper({
               size="lg"
               disabled={isLoading}
               onClick={onBack}
-              className="min-h-[54px] text-[16px]"
+              className="min-h-[54px] text-base"
             >
               {resolvedBackLabel}
             </Button>
@@ -138,7 +138,7 @@ export function Stepper({
               type={onNext ? 'submit' : 'button'}
               size="lg"
               disabled={nextDisabled || isLoading}
-              className="min-h-[54px] text-[16px]"
+              className="min-h-[54px] text-base"
             >
               {resolvedNextLabel}
             </Button>

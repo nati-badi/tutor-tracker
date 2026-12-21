@@ -52,7 +52,7 @@ export function ListRow({
         )}
         <span
           className={cn(
-            'text-[15px] font-semibold leading-snug truncate',
+            'text-[0.9375rem] font-semibold leading-snug break-words',
             isDanger ? 'text-due-fg' : 'text-foreground',
           )}
         >
@@ -60,11 +60,11 @@ export function ListRow({
         </span>
       </div>
 
-      <div className="flex items-center gap-1.5 shrink-0 max-w-[46%]">
+      <div className="flex items-center gap-1.5 shrink-0 max-w-[48%]">
         {value != null && value !== '' && (
           <span
             className={cn(
-              'text-[13px] leading-snug truncate text-right',
+              'text-[0.8125rem] leading-snug break-words text-right',
               isDanger ? 'text-due-fg/80' : 'text-muted-foreground',
             )}
           >

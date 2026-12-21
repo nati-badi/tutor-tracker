@@ -34,6 +34,61 @@ export const am = {
   'common.saved': 'ተቀምጧል ✓',
   'common.more': 'ተጨማሪ',
   'common.stepOf': 'ደረጃ {current} ከ {total}',
+  'common.required': 'አስፈላጊ',
+  'common.optional': 'አማራጭ',
+  'common.up': 'ላይ',
+  'common.down': 'ታች',
+
+  // Status labels (paired with colour & icon)
+  'status.due': 'ክፍያ ደርሷል',
+  'status.late': 'ዘግይቷል',
+  'status.early': 'ቀድሟል',
+  'status.onTrack': 'በሰዓቱ',
+
+  // Success toasts
+  'toast.sessionSaved': 'ክፍለ ጊዜ ተቀምጧል።',
+  'toast.sessionUpdated': 'ክፍለ ጊዜ ተስተካክሏል።',
+  'toast.sessionDeleted': 'ክፍለ ጊዜ ተሰርዟል።',
+  'toast.paymentSaved': 'ክፍያ ተቀምጧል።',
+  'toast.paymentUpdated': 'ክፍያ ተስተካክሏል።',
+  'toast.paymentDeleted': 'ክፍያ ተሰርዟል።',
+  'toast.studentSaved': 'ተማሪ ተቀምጧል።',
+  'toast.familySaved': 'የወላጅ መረጃ ተቀምጧል።',
+  'toast.gradeSaved': 'ክፍል ተቀምጧል።',
+  'toast.subjectSaved': 'ትምህርት ተቀምጧል።',
+  'toast.settingsSaved': 'ቅንብር ተቀምጧል።',
+  'toast.restored': 'መረጃ ተመልሷል።',
+  'toast.backupRestored': 'ምትኬ ተመልሷል።',
+
+  // Plain-language save errors (what went wrong + how to fix)
+  'error.storageFull':
+    'በስልኩ ላይ የማከማቻ ቦታ ሞልቷል። ትንሽ ቦታ ነጻ ያድርጉና እንደገና «አስቀምጥ» ይንኩ።',
+  'error.permissionDenied':
+    'አሳሹ በዚህ ስልክ ላይ ማስቀመጥን አግዷል። መደበኛ (ግል ያልሆነ) የአሳሽ ገጽ ይጠቀሙና እንደገና ይሞክሩ።',
+  'error.saveFailed':
+    'መረጃውን በዚህ ስልክ ላይ ማስቀመጥ አልተቻለም። የስልኩን ነጻ ቦታ ያረጋግጡና እንደገና «አስቀምጥ» ይንኩ።',
+
+  // Field validation & format examples
+  'validation.requiredField': 'ይህ ሳጥን ባዶ መሆን የለበትም።',
+  'validation.enterStudentName': 'የተማሪውን ስም ያስገቡ።',
+  'validation.enterFamilyName': 'የቤተሰቡን ስም ያስገቡ።',
+  'validation.enterPhone': 'ስልክ ቁጥር ያስገቡ (ለምሳሌ፡ 0911000001)።',
+  'validation.invalidPhone':
+    'ትክክለኛ የኢትዮጵያ ስልክ ቁጥር ያስገቡ (ለምሳሌ፡ 0911000001 ወይም +251911000001)።',
+  'validation.invalidHours': '0.5 ወይም ከዚያ በላይ ሰዓት ያስገቡ (ለምሳሌ፡ 3 ወይም 2.5)።',
+  'validation.enterAmount': 'ከ0 በላይ የሆነ መጠን ያስገቡ (ለምሳሌ፡ 4000)።',
+  'validation.invalidPrice': 'ከ0 በላይ የሆነ ዋጋ ያስገቡ (ለምሳሌ፡ 450)።',
+  'validation.invalidBackupDays': '0 ወይም ከዚያ በላይ ሙሉ ቁጥር ያስገቡ (ለምሳሌ፡ 7)።',
+  'validation.enterName': 'ስም ያስገቡ።',
+  'validation.pickStudent': 'እባክዎ ተማሪ ይምረጡ።',
+  'validation.pickSubject': 'እባክዎ ትምህርት ይምረጡ።',
+  'hint.phoneExample': 'ለምሳሌ፡ 0911000001 ወይም +251911000001',
+  'hint.hoursExample': 'ለምሳሌ፡ 3 ወይም 2.5 (በ0.5 እርምጃ)',
+  'hint.sessionHoursExample': 'ለምሳሌ፡ 1፣ 1.5፣ 2 (በ0.5 እርምጃ)',
+  'hint.amountExample': 'ለምሳሌ፡ 4000',
+  'hint.priceExample': 'ለምሳሌ፡ 450',
+  'hint.backupDaysExample': 'ለምሳሌ፡ 7 (0 = አጥፋ)',
+  'hint.pinExample': '4 አሃዝ ቁጥር (ለምሳሌ፡ 1234)',
 
   // Home
   'home.paymentShort': 'ክፍያ',
@@ -44,9 +99,13 @@ export const am = {
   'home.backupDaysAgo': 'የመጨረሻው ምትኬ ከ{days} ቀናት በፊት ነበር። አሁን ይያዙ?',
   'home.backupNow': 'አሁን ምትኬ ያዝ',
   'home.later': 'በኋላ',
-  'home.emptyTitle': 'ምንም መረጃ የለም',
-  'home.emptySubtitle': 'የሙከራ መረጃ ለመጫን ከታች ያለውን ቁልፍ ይንኩ።',
-  'home.emptySubtitleNoDemo': 'ለመጀመር በየእኔ ተማሪዎች ገጽ ላይ ቤተሰብ እና ተማሪ ያክሉ።',
+  'home.emptyTitle': 'እስካሁን ተማሪ ወይም ክፍለ ጊዜ የለም',
+  'home.emptySubtitle': 'የሙከራ መረጃ ለመጫን ከታች ያለውን ቁልፍ ይንኩ ወይም በየእኔ ተማሪዎች ገጽ ላይ ተማሪ ያክሉ።',
+  'home.emptySubtitleNoDemo': 'ለመጀመር በየእኔ ተማሪዎች ገጽ ላይ የመጀመሪያውን ተማሪ ያክሉ።',
+  'home.emptyGoToStudents': 'የመጀመሪያውን ተማሪ ጨምር',
+  'home.noLessonsTitle': 'እስካሁን ክፍለ ጊዜ የለም',
+  'home.noLessonsBody': 'የመጀመሪያውን ክፍለ ጊዜ ለመመዝገብ «+» ይንኩ።',
+  'home.repeatShort': 'ድገም',
   'home.demoBanner': 'የሙከራ መረጃ እያዩ ነው',
   'home.removeDemoData': 'የሙከራ መረጃ አስወግድ',
   'home.confirmRemoveDemo': 'የሙከራ መረጃውን ሁሉ ያስወግዱ? የእርስዎ እውነተኛ መረጃ አይነካም።',
@@ -114,7 +173,8 @@ export const am = {
   'logSession.sessionPrice': 'የክፍለ ጊዜ ዋጋ',
   'logSession.total': 'ጠቅላላ',
   'logSession.noGradePrice': 'ለዚህ ቀን የክፍል ዋጋ አልተገኘም',
-  'logSession.saveError': 'ክፍለ ጊዜውን ማስቀመጥ አልተቻለም።',
+  'logSession.saveError':
+    'ክፍለ ጊዜውን በስልኩ ላይ ማስቀመጥ አልተቻለም። የስልኩን ነጻ ቦታ ያረጋግጡና እንደገና «አስቀምጥ» ይንኩ።',
   'logSession.saveSession': 'አስቀምጥ',
   'logSession.lastTime': 'ባለፈው',
   'logSession.lastTimeTopic': 'ርዕስ፦',
@@ -134,7 +194,8 @@ export const am = {
   'addPayment.note': 'ማስታወሻ (አማራጭ)',
   'addPayment.notePlaceholder': 'ለምሳሌ፡ በባንክ',
   'addPayment.savePayment': 'ክፍያ አስቀምጥ',
-  'addPayment.saveError': 'ክፍያውን ማስቀመጥ አልተቻለም።',
+  'addPayment.saveError':
+    'ክፍያውን በስልኩ ላይ ማስቀመጥ አልተቻለም። የስልኩን ነጻ ቦታ ያረጋግጡና እንደገና «ክፍያ አስቀምጥ» ይንኩ።',
   'addPayment.previewFullAndPart':
     '{count} ክፍለ ጊዜያትን ሙሉ በሙሉ እና የ{part}ኛውን ክፍል ይከፍላል',
   'addPayment.previewFull': '{count} ክፍለ ጊዜያትን ሙሉ በሙሉ ይከፍላል',
@@ -147,8 +208,10 @@ export const am = {
   // History
   'history.title': 'ታሪክ',
   'history.all': 'ሁሉም',
-  'history.emptyTitle': 'ምንም ታሪክ የለም',
-  'history.emptyBody': 'እስካሁን የተመዘገበ ክፍለ ጊዜ ወይም ክፍያ የለም።',
+  'history.emptyTitle': 'እስካሁን ክፍለ ጊዜ የለም',
+  'history.emptyBody': 'የመጀመሪያውን ክፍለ ጊዜ ለመመዝገብ «+» ይንኩ።',
+  'history.emptyFilteredBody':
+    'ለዚህ ተማሪ የተመዘገበ ክፍለ ጊዜ የለም። ሁሉንም ለማየት «አጣራ» ይንኩ።',
   'history.statusPaid': 'ተከፍሏል',
   'history.statusPartlyPaid': 'በከፊል',
   'history.statusUnpaid': 'ያልተከፈለ',
@@ -195,8 +258,8 @@ export const am = {
   'people.saveAndFinish': 'አስቀምጥና ጨርስ',
   'people.editParent': 'ወላጅ ወይም አሳዳጊ አርትዕ',
   'people.editFamily': 'ቤተሰብ አርትዕ',
-  'people.emptyTitle': 'ምንም ሰው የለም',
-  'people.emptyBody': 'ለመጀመር ከላይ «+ ጨምር» የሚለውን ይንኩ።',
+  'people.emptyTitle': 'እስካሁን ተማሪ የለም',
+  'people.emptyBody': 'የመጀመሪያውን ተማሪ ወይም ቤተሰብ ለመጨመር «+ ጨምር» ይንኩ።',
   'people.familyName': 'የቤተሰብ ስም',
   'people.parentName': 'የወላጅ ወይም አሳዳጊ ስም (አማራጭ)',
   'people.parentPhone': 'የወላጅ ወይም አሳዳጊ ስልክ ቁጥር',
@@ -302,6 +365,8 @@ export const am = {
   'settings.recentlyDeleted': 'በቅርቡ የተሰረዙ',
   'settings.recentlyDeletedCount': '{count} የተሰረዙ',
   'settings.recentlyDeletedEmpty': 'በቅርቡ የተሰረዘ መረጃ የለም',
+  'settings.recentlyDeletedEmptyNext':
+    'ክፍለ ጊዜ ወይም ክፍያ ሲሰርዙ ለ30 ቀናት እዚህ ይቆያል፤ በፈለጉት ጊዜ መመለስ ይችላሉ።',
   'settings.recentlyDeletedHint':
     'የተሰረዙ ክፍለ ጊዜያት እና ክፍያዎች ለ30 ቀናት ይቀመጣሉ፣ ከዚያ በኋላ ለዘላለም ይጠፋሉ።',
   'settings.deletedOn': 'የተሰረዘበት፦ {date}',
@@ -338,6 +403,9 @@ export const am = {
   'settings.yourNameHint': 'በወላጅ መልእክት መጨረሻ ላይም ይታያል።',
   'settings.saveProfile': 'መገለጫ አስቀምጥ',
   'settings.showTourAgain': 'የመግቢያ መመሪያውን እንደገና አሳይ',
+  'settings.privacyTitle': 'ግላዊነት',
+  'settings.privacyLine':
+    'መረጃዎ በዚህ ስልክ ላይ ብቻ ይቀመጣል። እርስዎ ምትኬ ካላጋሩ በስተቀር ምንም ነገር ወደ የትኛውም ቦታ አይላክም።',
   'settings.demoAndErase': 'የሙከራ መረጃ እና ማጥፋት',
   'settings.eraseAllData': 'ሁሉንም መረጃ አጥፋ',
   'settings.confirmEraseWarning': 'እርግጠኛ ነዎት? ሁሉም መረጃ እና ፒን ይጠፋል።',
@@ -382,6 +450,7 @@ export const am = {
 
   // PIN Lock Screen
   'pinLock.enterPin': 'ፒንዎን ያስገቡ',
+  'pinLock.backspace': 'አንድ አሃዝ ሰርዝ',
   'pinLock.wrongPin': 'የተሳሳተ ፒን',
   'pinLock.tooManyTries': 'ብዙ የተሳሳቱ ሙከራዎች። {seconds} ሰከንድ ይጠብቁ።',
   'pinLock.pleaseWait': 'እባክዎ {seconds} ሰከንድ ይጠብቁ',
@@ -463,8 +532,10 @@ export const am = {
     '{families} ቤተሰቦች · {students} ተማሪዎች · {sessions} ክፍለ ጊዜያት · {payments} ክፍያዎች',
   'restore.replaceWarning': 'ይህ በስልኩ ላይ ያለውን መረጃ ሁሉ ይተካል። ፒንዎ አይቀየርም።',
   'restore.invalidFile': 'ፋይሉ ትክክል አይደለም',
-  'restore.readError': 'የተመረጠውን ፋይል ማንበብ አልተቻለም',
-  'restore.restoreFailed': 'መመለስ አልተቻለም። ያለው መረጃ አልተቀየረም።',
+  'restore.readError':
+    'የተመረጠውን ፋይል ማንበብ አልተቻለም። በTutor Tracker የተዘጋጀ የ.txt ወይም .json ምትኬ ፋይል ይምረጡና እንደገና ይሞክሩ።',
+  'restore.restoreFailed':
+    'ምትኬውን መመለስ አልተቻለም። ያለው መረጃዎ አልተቀየረም። በስልኩ ላይ ነጻ ቦታ መኖሩን ያረጋግጡና እንደገና ይሞክሩ።',
   'restore.restoring': 'በመመለስ ላይ...',
   'restore.confirmButton': 'መልስ',
   'restore.pinTitle': 'ፒንዎን ያስገቡ',

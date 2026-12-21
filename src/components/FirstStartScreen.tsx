@@ -2,6 +2,13 @@ import { useRef, useState } from 'react';
 import { ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import {
+  FieldError,
+  FieldHint,
+  FieldLabel,
+  SaveErrorBanner,
+  getSaveErrorMessage,
+} from '@/components/ui/field-label';
 import { Input } from '@/components/ui/input';
 import type { Language, Settings } from '../db/types';
 import { useI18n } from '../i18n';
@@ -164,6 +171,8 @@ export function FirstStartScreen({
       } else {
         onFinishToHome();
       }
+    } catch (err) {
+      setQuestionError(getSaveErrorMessage(err, t));
     } finally {
       savingRef.current = false;
       setSaving(false);
@@ -175,16 +184,16 @@ export function FirstStartScreen({
       <Card className="max-w-md w-full mx-auto p-6 space-y-6">
         <div className="text-center space-y-2">
           <div className="mx-auto w-12 h-12 rounded-[18px] bg-secondary flex items-center justify-center text-primary dark:text-foreground">
-            <ShieldCheck className="w-6 h-6" />
+            <ShieldCheck className="w-6 h-6" aria-hidden="true" />
           </div>
-          <h1 className="text-[22px] font-bold text-foreground">
+          <h1 className="text-[1.375rem] font-bold text-foreground">
             {t('app.name')}
           </h1>
         </div>
 
         {step === 'language' && (
           <div className="space-y-4">
-            <h2 className="text-[18px] font-bold text-foreground">
+            <h2 className="text-lg font-bold text-foreground">
               {t('firstStart.languageTitle')}
             </h2>
 
@@ -204,7 +213,7 @@ export function FirstStartScreen({
                       setSelectedLanguage(opt.id);
                       void onSelectLanguage(opt.id);
                     }}
-                    className={`min-h-[56px] rounded-[20px] px-4 py-3 text-center text-[16px] font-bold transition-colors cursor-pointer ${
+                    className={`min-h-[56px] rounded-[20px] px-4 py-3 text-center text-base font-bold transition-colors cursor-pointer ${
                       selected
                         ? 'bg-primary text-primary-foreground shadow-sm'
                         : 'bg-secondary/75 text-foreground hover:bg-secondary'
@@ -229,26 +238,24 @@ export function FirstStartScreen({
 
         {step === 'name' && (
           <form onSubmit={handleNameNext} className="space-y-4">
-            <h2 className="text-[18px] font-bold text-foreground">
+            <h2 className="text-lg font-bold text-foreground">
               {t('firstStart.nameTitle')}
             </h2>
 
-            <label className="block space-y-1.5">
-              <span className="block text-[15px] font-semibold text-foreground">
+            <div className="space-y-1.5">
+              <FieldLabel htmlFor="first-start-name" optional>
                 {t('firstStart.nameLabel')}
-              </span>
+              </FieldLabel>
               <Input
+                id="first-start-name"
                 type="text"
                 value={teacherName}
                 onChange={(e) => setTeacherName(e.target.value)}
                 placeholder={t('firstStart.namePlaceholder')}
                 autoFocus
               />
-            </label>
-
-            <p className="text-xs text-muted-foreground leading-relaxed">
-              {t('firstStart.nameHint')}
-            </p>
+              <FieldHint>{t('firstStart.nameHint')}</FieldHint>
+            </div>
 
             <div className="flex gap-2.5">
               <Button type="button" variant="outline" onClick={goBack}>
@@ -263,50 +270,50 @@ export function FirstStartScreen({
 
         {step === 'pin' && (
           <form onSubmit={handlePinNext} className="space-y-4">
-            <h2 className="text-[18px] font-bold text-foreground">
+            <h2 className="text-lg font-bold text-foreground">
               {t('firstStart.step1Title')}
             </h2>
 
-            <label className="block space-y-1.5">
-              <span className="block text-[15px] font-semibold text-foreground">
+            <div className="space-y-1.5">
+              <FieldLabel htmlFor="first-start-pin" required>
                 {t('firstStart.newPinLabel')}
-              </span>
+              </FieldLabel>
               <Input
+                id="first-start-pin"
                 type="password"
                 inputMode="numeric"
                 maxLength={4}
                 value={pin}
-                onChange={(e) =>
-                  setPin(e.target.value.replace(/\D/g, '').slice(0, 4))
-                }
+                onChange={(e) => {
+                  setPin(e.target.value.replace(/\D/g, '').slice(0, 4));
+                  setPinError(null);
+                }}
                 placeholder="••••"
                 className="text-xl tracking-[0.5em] text-center"
                 autoFocus
               />
-            </label>
+              <FieldHint>{t('hint.pinExample')}</FieldHint>
+            </div>
 
-            <label className="block space-y-1.5">
-              <span className="block text-[15px] font-semibold text-foreground">
+            <div className="space-y-1.5">
+              <FieldLabel htmlFor="first-start-pin-confirm" required>
                 {t('firstStart.confirmPinLabel')}
-              </span>
+              </FieldLabel>
               <Input
+                id="first-start-pin-confirm"
                 type="password"
                 inputMode="numeric"
                 maxLength={4}
                 value={confirmPin}
-                onChange={(e) =>
-                  setConfirmPin(e.target.value.replace(/\D/g, '').slice(0, 4))
-                }
+                onChange={(e) => {
+                  setConfirmPin(e.target.value.replace(/\D/g, '').slice(0, 4));
+                  setPinError(null);
+                }}
                 placeholder="••••"
                 className="text-xl tracking-[0.5em] text-center"
               />
-            </label>
-
-            {pinError && (
-              <p className="text-sm text-due-fg bg-due-bg rounded-[18px] px-4 py-3 font-medium">
-                {pinError}
-              </p>
-            )}
+              <FieldError message={pinError} />
+            </div>
 
             <div className="flex gap-2.5">
               <Button type="button" variant="outline" onClick={goBack}>
@@ -321,18 +328,19 @@ export function FirstStartScreen({
 
         {step === 'question' && (
           <form onSubmit={handleQuestionSave} className="space-y-4">
-            <h2 className="text-[18px] font-bold text-foreground">
+            <h2 className="text-lg font-bold text-foreground">
               {t('firstStart.step2Title')}
             </h2>
 
-            <label className="block space-y-1.5">
-              <span className="block text-[15px] font-semibold text-foreground">
+            <div className="space-y-1.5">
+              <FieldLabel htmlFor="first-start-question" required>
                 {t('firstStart.pickQuestion')}
-              </span>
+              </FieldLabel>
               <select
+                id="first-start-question"
                 value={selectedQuestionId}
                 onChange={(e) => setSelectedQuestionId(e.target.value)}
-                className="w-full min-h-[48px] px-3.5 rounded-[18px] border border-input bg-white/80 dark:bg-card text-[16px] text-foreground"
+                className="w-full min-h-[48px] px-3.5 rounded-[18px] border border-input bg-white/80 dark:bg-card text-base text-foreground"
               >
                 {SECURITY_QUESTIONS.map((q) => (
                   <option key={q.id} value={q.id}>
@@ -341,37 +349,41 @@ export function FirstStartScreen({
                 ))}
                 <option value="custom">{t('settings.writeOwnQuestion')}</option>
               </select>
-            </label>
+            </div>
 
             {selectedQuestionId === 'custom' && (
-              <label className="block space-y-1.5">
-                <span className="block text-[15px] font-semibold text-foreground">
+              <div className="space-y-1.5">
+                <FieldLabel htmlFor="first-start-custom-q" required>
                   {t('settings.customQuestion')}
-                </span>
+                </FieldLabel>
                 <Input
+                  id="first-start-custom-q"
                   type="text"
                   value={customQuestion}
-                  onChange={(e) => setCustomQuestion(e.target.value)}
+                  onChange={(e) => {
+                    setCustomQuestion(e.target.value);
+                    setQuestionError(null);
+                  }}
                 />
-              </label>
+              </div>
             )}
 
-            <label className="block space-y-1.5">
-              <span className="block text-[15px] font-semibold text-foreground">
+            <div className="space-y-1.5">
+              <FieldLabel htmlFor="first-start-answer" required>
                 {t('settings.answer')}
-              </span>
+              </FieldLabel>
               <Input
+                id="first-start-answer"
                 type="text"
                 value={answer}
-                onChange={(e) => setAnswer(e.target.value)}
+                onChange={(e) => {
+                  setAnswer(e.target.value);
+                  setQuestionError(null);
+                }}
               />
-            </label>
+            </div>
 
-            {questionError && (
-              <p className="text-sm text-due-fg bg-due-bg rounded-[18px] px-4 py-3 font-medium">
-                {questionError}
-              </p>
-            )}
+            {questionError && <SaveErrorBanner message={questionError} />}
 
             <div className="flex gap-2.5">
               <Button type="button" variant="outline" onClick={goBack}>
@@ -386,7 +398,7 @@ export function FirstStartScreen({
 
         {step === 'start_data' && (
           <div className="space-y-3.5">
-            <h2 className="text-[18px] font-bold text-foreground">
+            <h2 className="text-lg font-bold text-foreground">
               {t('firstStart.step3Title')}
             </h2>
 
