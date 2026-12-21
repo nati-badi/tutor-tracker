@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input';
 import { Separator } from '@/components/ui/separator';
 import { Textarea } from '@/components/ui/textarea';
 import { EthiopianDatePicker } from '../components/EthiopianDatePicker';
+import { HelpButton } from '../components/HelpButton';
 import type {
   GradePrice,
   HomeworkStatus,
@@ -177,9 +178,15 @@ export function LogSessionScreen({
   return (
     <div className="space-y-5 pb-12">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-[20px] font-bold text-foreground leading-tight">
-          {isEditing ? t('logSession.editTitle') : t('logSession.title')}
-        </h2>
+        <div className="flex items-center gap-2 min-w-0">
+          <h2 className="text-[20px] font-bold text-foreground leading-tight">
+            {isEditing ? t('logSession.editTitle') : t('logSession.title')}
+          </h2>
+          <HelpButton
+            titleKey="help.logSessionTitle"
+            bodyKeys={['help.logSessionP1', 'help.logSessionP2']}
+          />
+        </div>
         <Button type="button" variant="outline" size="sm" onClick={onCancel}>
           <ArrowLeft className="w-4 h-4" />
           <span>{t('common.back')}</span>

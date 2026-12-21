@@ -48,6 +48,11 @@ export const en: Record<keyof typeof am, string> = {
   'home.later': 'Later',
   'home.emptyTitle': 'No families yet',
   'home.emptySubtitle': 'Tap below to load sample demo data.',
+  'home.emptySubtitleNoDemo': 'Add a family and student in People to get started.',
+  'home.demoBanner': 'You are looking at demo data',
+  'home.removeDemoData': 'Remove demo data',
+  'home.confirmRemoveDemo': 'Remove all demo data? Your real records will stay.',
+  'home.confirmRemoveDemoYes': 'Remove',
   'home.family': 'Family',
   'home.addPayment': 'Add payment',
   'home.balanceOwed': 'Balance owed',
@@ -270,11 +275,33 @@ export const en: Record<keyof typeof am, string> = {
   'settings.saveSecurityQuestion': 'Save security question',
   'settings.enterQuestionAndAnswer': 'Enter question and answer',
   'settings.questionUpdated': 'Security question updated ✓',
+  'settings.profile': 'Profile',
+  'settings.profileNotSet': 'Name not set',
+  'settings.editProfile': 'Edit profile',
+  'settings.yourName': 'Your name',
+  'settings.yourNameHint': 'Also used at the end of the parent message.',
+  'settings.saveProfile': 'Save profile',
+  'settings.showTourAgain': 'Show the tour again',
   'settings.demoAndErase': 'Demo data & erase',
   'settings.eraseAllData': 'Erase all data',
   'settings.confirmEraseWarning':
     'Are you sure? All data and your PIN will be erased.',
   'settings.confirmEraseButton': 'Erase',
+
+  // Erase All Data flow
+  'erase.title': 'Erase all data',
+  'erase.step1Title': '1. Back up first',
+  'erase.step1Body':
+    'Before erasing everything on this phone, we suggest saving a backup file. Once erased, data cannot be recovered without a backup.',
+  'erase.continueWithoutBackup': 'Continue without backup',
+  'erase.continueAfterBackup': 'Continue',
+  'erase.step2Title': '2. Enter your PIN',
+  'erase.step2Body': 'Confirm your current 4-digit PIN to continue.',
+  'erase.pinPlaceholder': '4-digit PIN',
+  'erase.step3Title': '3. Final confirmation',
+  'erase.step3Body':
+    'This permanently deletes all families, students, sessions, payments, settings, and your PIN, and returns to the first-run setup.',
+  'erase.finalButton': 'Yes, erase everything',
 
   // Ethiopian Date Picker
   'datePicker.today': 'Today',
@@ -320,18 +347,60 @@ export const en: Record<keyof typeof am, string> = {
   'pinLock.eraseButton': 'Erase all',
 
   // First Start Screen
-  'firstStart.step1Title': '1. Set a 4-digit PIN',
+  'firstStart.languageTitle': '1. Choose your language',
+  'firstStart.nameTitle': '2. Your name',
+  'firstStart.nameLabel': 'Your name (optional)',
+  'firstStart.namePlaceholder': 'e.g. Your name',
+  'firstStart.nameHint': 'This name is also used in the parent message.',
+  'firstStart.step1Title': '3. Set a 4-digit PIN',
   'firstStart.newPinLabel': 'New 4-digit PIN',
   'firstStart.confirmPinLabel': 'Confirm 4-digit PIN',
   'firstStart.enter4Digits': 'Enter exactly 4 digits',
-  'firstStart.step2Title': '2. Set a security question',
+  'firstStart.step2Title': '4. Set a security question',
   'firstStart.pickQuestion': 'Pick a question or write your own',
   'firstStart.writeQuestionError': 'Please write a question',
   'firstStart.enterAnswerError': 'Please enter an answer',
-  'firstStart.step3Title': '3. How would you like to start?',
-  'firstStart.restoreOption': 'Restore from a backup file',
-  'firstStart.addFirstFamilyOption': 'Add your first family',
+  'firstStart.step3Title': '5. How would you like to start?',
+  'firstStart.restoreOption': 'Restore a backup',
+  'firstStart.addFirstFamilyOption': 'Add your first student',
   'firstStart.goToHome': 'Go to Home',
+
+  // Welcome Tour
+  'tour.stepCount': '{current} / {total}',
+  'tour.skip': 'Skip',
+  'tour.card1Title': 'What Home shows',
+  'tour.card1Body':
+    'Home shows each family’s balance owed, money received, each student’s 12-hour cycle progress, and their 30-day teaching month. A red banner appears at the top when payment is due.',
+  'tour.card2Title': 'How to log a lesson',
+  'tour.card2Body':
+    'Tap the "+" button at the bottom right to pick the student, subject, hours, and Ethiopian date, then save. Or use "Repeat last session" to log the same lesson in one tap.',
+  'tour.card3Title': 'How payments work',
+  'tour.card3Body':
+    'Tap "Add payment" and enter what the parent paid. The app automatically pays the oldest lessons first, handles partial payments and extra credit, and writes a ready Amharic message for the parent.',
+
+  // Help Sheets
+  'help.buttonLabel': 'Help',
+  'help.gotIt': 'Got it',
+  'help.logSessionTitle': 'About logging a session',
+  'help.logSessionP1':
+    'Pick the student, subject, hours (in 0.5 steps), and Ethiopian date. You can also add optional notes for the topic, homework, and next lesson plan.',
+  'help.logSessionP2':
+    'The hourly price is saved on the session right away. Changing grade prices later never alters past sessions.',
+  'help.addPaymentTitle': 'About adding a payment',
+  'help.addPaymentP1':
+    'Choose the family, date, and amount in Birr. Before saving, the preview shows how many lessons the payment will cover.',
+  'help.addPaymentP2':
+    'Payments always settle the oldest lessons first. If a parent pays more than what is owed, the extra is saved as credit and covers future lessons automatically.',
+  'help.parentMessageTitle': 'About the parent message',
+  'help.parentMessageP1':
+    'The app writes a ready Amharic summary with Ethiopian dates covering only unpaid or partly paid lessons. Turn on "Show each lesson" to list every date.',
+  'help.parentMessageP2':
+    'You can edit the text before sending, copy it, or open WhatsApp or Telegram directly.',
+  'help.backupTitle': 'About backup and restore',
+  'help.backupP1':
+    'All your records stay only on this phone. "Back up now" creates one text file with everything in it — send it to yourself on Telegram (Saved Messages), Google Drive, or WhatsApp.',
+  'help.backupP2':
+    'If you lose your phone or switch devices, tap "Restore from backup" and choose that file. Your PIN is not stored in the backup file.',
 
   // Restore Backup Modal
   'restore.title': 'Restore from backup',

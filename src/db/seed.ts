@@ -1,3 +1,4 @@
+import { getDemoRecordIdsToDelete } from '../logic/demoData';
 import { BRD_SUBJECT_SEEDS, gradeIdFromLegacyNumber } from '../logic/migration';
 import { birrToSantim } from '../logic/money';
 import { INITIAL_PRICE_FROM_DATE } from '../logic/settingsRules';
@@ -80,6 +81,7 @@ export function buildDemoData(): {
       parentPhone: '0900000000',
       dueRule: 'all',
       active: true,
+      isDemo: true,
     },
   ];
 
@@ -94,6 +96,7 @@ export function buildDemoData(): {
       monthDays: 30,
       expectedHours: 12,
       active: true,
+      isDemo: true,
     },
     {
       id: 'demo-student-b',
@@ -105,6 +108,7 @@ export function buildDemoData(): {
       monthDays: 30,
       expectedHours: 12,
       active: true,
+      isDemo: true,
     },
   ];
 
@@ -118,12 +122,14 @@ export function buildDemoData(): {
       studentId: 'demo-student-a',
       gradeId: gradeIdFromLegacyNumber(11),
       fromDate: INITIAL_PRICE_FROM_DATE,
+      isDemo: true,
     },
     {
       id: 'demo-sg-b',
       studentId: 'demo-student-b',
       gradeId: gradeIdFromLegacyNumber(10),
       fromDate: INITIAL_PRICE_FROM_DATE,
+      isDemo: true,
     },
   ];
 
@@ -159,6 +165,7 @@ export function buildDemoData(): {
     hours: 1,
     pricePerHour: item.pricePerHour,
     createdAt: `2026-12-13T10:${String(idx).padStart(2, '0')}:00.000Z`,
+    isDemo: true,
   }));
 
   return {
@@ -190,30 +197,99 @@ export async function loadDemoData(database: TutorTrackerDB = db): Promise<void>
       database.settings,
     ],
     async () => {
-      await Promise.all([
-        database.families.clear(),
-        database.students.clear(),
-        database.grades.clear(),
-        database.studentGrades.clear(),
-        database.gradePrices.clear(),
-        database.subjects.clear(),
-        database.sessions.clear(),
-        database.payments.clear(),
-        database.monthResults.clear(),
-      ]);
-
       const existingSettings = await database.settings.get('default');
       if (!existingSettings) {
         await database.settings.put({ ...DEFAULT_SETTINGS });
       }
 
-      await database.families.bulkAdd(demo.families);
-      await database.students.bulkAdd(demo.students);
-      await database.grades.bulkAdd(demo.grades);
-      await database.studentGrades.bulkAdd(demo.studentGrades);
-      await database.gradePrices.bulkAdd(demo.gradePrices);
-      await database.subjects.bulkAdd(demo.subjects);
-      await database.sessions.bulkAdd(demo.sessions);
+      // Ensure required seed grades, prices, and subjects exist without deleting user data
+      const existingGradeIds = new Set(
+        (await database.grades.toArray()).map((g) => g.id),
+      );
+      const missingGrades = demo.grades.filter((g) => !existingGradeIds.has(g.id));
+      if (missingGrades.length > 0) {
+        await database.grades.bulkPut(missingGrades);
+      }
+
+      const existingPriceGradeIds = new Set(
+        (await database.gradePrices.toArray()).map((gp) => gp.gradeId),
+      );
+      const missingPrices = demo.gradePrices.filter(
+        (gp) => !existingPriceGradeIds.has(gp.gradeId),
+      );
+      if (missingPrices.length > 0) {
+        await database.gradePrices.bulkPut(missingPrices);
+      }
+
+      const existingSubjectIds = new Set(
+        (await database.subjects.toArray()).map((s) => s.id),
+      );
+      const missingSubjects = demo.subjects.filter(
+        (s) => !existingSubjectIds.has(s.id),
+      );
+      if (missingSubjects.length > 0) {
+        await database.subjects.bulkPut(missingSubjects);
+      }
+
+      await database.families.bulkPut(demo.families);
+      await database.students.bulkPut(demo.students);
+      await database.studentGrades.bulkPut(demo.studentGrades);
+      await database.sessions.bulkPut(demo.sessions);
+    },
+  );
+}
+
+export async function removeDemoData(database: TutorTrackerDB = db): Promise<void> {
+  await database.transaction(
+    'rw',
+    [
+      database.families,
+      database.students,
+      database.studentGrades,
+      database.sessions,
+      database.payments,
+      database.monthResults,
+    ],
+    async () => {
+      const [families, students, studentGrades, sessions, payments, monthResults] =
+        await Promise.all([
+          database.families.toArray(),
+          database.students.toArray(),
+          database.studentGrades.toArray(),
+          database.sessions.toArray(),
+          database.payments.toArray(),
+          database.monthResults.toArray(),
+        ]);
+
+      const ids = getDemoRecordIdsToDelete({
+        families,
+        students,
+        studentGrades,
+        sessions,
+        payments,
+        monthResults,
+      });
+
+      await Promise.all([
+        ids.familyIds.length > 0
+          ? database.families.bulkDelete(ids.familyIds)
+          : Promise.resolve(),
+        ids.studentIds.length > 0
+          ? database.students.bulkDelete(ids.studentIds)
+          : Promise.resolve(),
+        ids.studentGradeIds.length > 0
+          ? database.studentGrades.bulkDelete(ids.studentGradeIds)
+          : Promise.resolve(),
+        ids.sessionIds.length > 0
+          ? database.sessions.bulkDelete(ids.sessionIds)
+          : Promise.resolve(),
+        ids.paymentIds.length > 0
+          ? database.payments.bulkDelete(ids.paymentIds)
+          : Promise.resolve(),
+        ids.monthResultIds.length > 0
+          ? database.monthResults.bulkDelete(ids.monthResultIds)
+          : Promise.resolve(),
+      ]);
     },
   );
 }

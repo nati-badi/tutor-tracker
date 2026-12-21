@@ -16,6 +16,7 @@ export interface Family {
   dueRule: DueRule;
   familyDueHours?: number;
   active: boolean;
+  isDemo?: boolean;
 }
 
 export interface Student {
@@ -30,6 +31,7 @@ export interface Student {
   priceOverride?: number; // whole santim
   telegramUsername?: string;
   active: boolean;
+  isDemo?: boolean;
 }
 
 export interface Grade {
@@ -45,6 +47,7 @@ export interface StudentGrade {
   studentId: string;
   gradeId: string;
   fromDate: string; // YYYY-MM-DD
+  isDemo?: boolean;
 }
 
 export interface GradePrice {
@@ -74,6 +77,7 @@ export interface Session {
   nextPlan?: string;
   createdAt: string; // ISO timestamp
   deletedAt?: string; // ISO timestamp
+  isDemo?: boolean;
 }
 
 export interface Payment {
@@ -84,6 +88,7 @@ export interface Payment {
   note?: string;
   createdAt: string; // ISO timestamp
   deletedAt?: string; // ISO timestamp
+  isDemo?: boolean;
 }
 
 export interface Settings {
@@ -106,6 +111,7 @@ export interface Settings {
   defaultDueRule: DueRule;
   paymentNote?: string;
   teacherName?: string;
+  tourCompleted?: boolean;
   lastBackupAt?: string;
 }
 
@@ -117,4 +123,5 @@ export interface MonthResult {
   expectedHours: number;
   doneHours: number;
   dismissed: boolean;
+  isDemo?: boolean;
 }

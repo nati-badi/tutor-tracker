@@ -11,9 +11,14 @@ import {
   exportBackupFile,
   restoreBackupInTransaction,
 } from './db/backupDb';
-import { ensureSeedGradesAndSubjects, loadDemoData } from './db/seed';
+import {
+  ensureSeedGradesAndSubjects,
+  loadDemoData,
+  removeDemoData,
+} from './db/seed';
 import type {
   Family,
+  Language,
   MonthResult,
   Payment,
   Session,
@@ -27,6 +32,7 @@ import {
   type BackupPayload,
 } from './logic/backup';
 import { getTodayGregorian } from './logic/dates';
+import { hasDemoData } from './logic/demoData';
 import {
   calculateFamilyLedger,
   getLastSessionForStudent,
@@ -54,6 +60,7 @@ import {
   getMissingMonthResults,
   sumHoursInPeriod,
 } from './logic/teachingMonth';
+import { shouldTriggerWelcomeTour } from './logic/tour';
 import { getLocalizedName, I18nProvider, translate } from './i18n';
 import { Clock, Home, Plus, Settings as SettingsIcon, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -61,6 +68,7 @@ import { FirstStartScreen } from './components/FirstStartScreen';
 import { ParentMessageModal } from './components/ParentMessageModal';
 import { PinLockScreen } from './components/PinLockScreen';
 import { PwaUpdateBanner } from './components/PwaUpdateBanner';
+import { WelcomeTourModal } from './components/WelcomeTourModal';
 import { AddPaymentScreen } from './screens/AddPaymentScreen';
 import { HistoryScreen } from './screens/HistoryScreen';
 import { HomeScreen } from './screens/HomeScreen';
@@ -145,6 +153,7 @@ async function syncMonthResults(): Promise<void> {
       toAdd.push({
         id: `${item.studentId}:${item.monthStart}`,
         ...item,
+        ...(student.isDemo ? { isDemo: true } : {}),
       });
     }
   }
@@ -197,6 +206,7 @@ export default function App() {
   const [inFirstStart, setInFirstStart] = useState(false);
   const lastActivityWriteRef = useRef<number>(0);
   const [seeding, setSeeding] = useState(false);
+  const [showTour, setShowTour] = useState(false);
   const [tab, setTab] = useState<Tab>('home');
   const [modal, setModal] = useState<ModalScreen>({ type: 'none' });
   const [messageFamily, setMessageFamily] = useState<Family | null>(null);
@@ -333,15 +343,22 @@ export default function App() {
     };
   }, [initDone, inFirstStart, unlocked, settings.pinHash, settings.lockAfterMinutes]);
 
-  async function handleLoadDemoData() {
-    setSeeding(true);
-    try {
-      await loadDemoData();
-      await syncMonthResults();
-      setTab('home');
-    } finally {
-      setSeeding(false);
-    }
+  const handleLoadDemoData = import.meta.env.DEV
+    ? async () => {
+        setSeeding(true);
+        try {
+          await loadDemoData();
+          await syncMonthResults();
+          setTab('home');
+        } finally {
+          setSeeding(false);
+        }
+      }
+    : undefined;
+
+  async function handleRemoveDemoData() {
+    await removeDemoData();
+    await syncMonthResults();
   }
 
   const activeSessions = filterActiveRecords(sessions);
@@ -500,6 +517,8 @@ export default function App() {
       | { mode: 'new'; gradeId: string }
       | { mode: 'change'; gradeId: string },
   ) {
+    const previousStudentCount = students.length;
+    const isNewStudent = !students.some((s) => s.id === student.id);
     await db.students.put(student);
     if (gradeSelection?.mode === 'new') {
       await db.studentGrades.put({
@@ -520,6 +539,16 @@ export default function App() {
       await db.studentGrades.put(row);
     }
     await syncMonthResults();
+    if (
+      isNewStudent &&
+      shouldTriggerWelcomeTour({
+        previousStudentCount,
+        nextStudentCount: previousStudentCount + 1,
+        tourCompleted: settings.tourCompleted,
+      })
+    ) {
+      setShowTour(true);
+    }
   }
 
   async function handleToggleStudentActive(studentId: string, active: boolean) {
@@ -628,6 +657,8 @@ export default function App() {
   }
 
   async function handleSaveSecuritySetup(setup: {
+    language: Language;
+    teacherName?: string;
     pinHash: string;
     pinSalt: string;
     securityQuestion: string;
@@ -715,11 +746,28 @@ export default function App() {
     await eraseAllData();
     await ensureSeedGradesAndSubjects();
     clearLastActiveAt();
+    setShowTour(false);
     setModal({ type: 'none' });
     setTab('home');
     setUnlocked(false);
     setInFirstStart(true);
   }
+
+  async function handleCloseTour() {
+    setShowTour(false);
+    if (!settings.tourCompleted) {
+      await db.settings.update('default', { tourCompleted: true });
+    }
+  }
+
+  const showDemoBanner = hasDemoData({
+    families,
+    students,
+    studentGrades,
+    sessions,
+    payments,
+    monthResults,
+  });
 
   const backupReminder = getBackupReminderState({
     lastBackupAt: settings.lastBackupAt,
@@ -754,6 +802,11 @@ export default function App() {
       {!loading && inFirstStart ? (
         <FirstStartScreen
           hasExistingFamilies={families.length > 0}
+          initialLanguage={settings.language ?? 'am'}
+          initialTeacherName={settings.teacherName}
+          onSelectLanguage={async (language) => {
+            await handleUpdateSettings({ language });
+          }}
           onSaveSecuritySetup={handleSaveSecuritySetup}
           onRestoreBackup={handleRestoreBackup}
           onFinishToAddFamily={() => {
@@ -838,12 +891,16 @@ export default function App() {
                 monthResults={monthResults}
                 repeatingStudentIds={repeatingStudentIds}
                 seeding={seeding}
+                showDemoBanner={showDemoBanner}
                 backupReminder={backupReminder}
                 onBackupNow={async () => {
                   await handleBackupNow();
                 }}
                 onDismissBackupReminder={handleDismissBackupReminder}
-                onLoadDemoData={handleLoadDemoData}
+                onLoadDemoData={
+                  import.meta.env.DEV ? handleLoadDemoData : undefined
+                }
+                onRemoveDemoData={handleRemoveDemoData}
                 onOpenLogSession={() => setModal({ type: 'log_session' })}
                 onOpenAddPayment={(familyId) =>
                   setModal({ type: 'add_payment', familyId })
@@ -891,13 +948,16 @@ export default function App() {
                 onRenameSubject={handleRenameSubject}
                 onToggleSubjectActive={handleToggleSubjectActive}
                 onUpdateSettings={handleUpdateSettings}
-                onLoadDemoData={handleLoadDemoData}
+                onLoadDemoData={
+                  import.meta.env.DEV ? handleLoadDemoData : undefined
+                }
                 onBackupNow={handleBackupNow}
                 onRestoreBackup={handleRestoreBackup}
                 onRestoreSession={handleRestoreSession}
                 onRestorePayment={handleRestorePayment}
                 onEraseAllData={handleEraseAllData}
                 onLockNow={handleLockNow}
+                onShowTour={() => setShowTour(true)}
               />
             ) : (
               <PeopleScreen
@@ -926,6 +986,10 @@ export default function App() {
               teacherName={settings.teacherName}
               onClose={() => setMessageFamily(null)}
             />
+          )}
+
+          {showTour && (
+            <WelcomeTourModal onClose={() => void handleCloseTour()} />
           )}
 
           {/* 5-second Undo toast for Repeat last session */}

@@ -46,6 +46,11 @@ export const am = {
   'home.later': 'በኋላ',
   'home.emptyTitle': 'ምንም መረጃ የለም',
   'home.emptySubtitle': 'የሙከራ መረጃ ለመጫን ከታች ያለውን ቁልፍ ይንኩ።',
+  'home.emptySubtitleNoDemo': 'ለመጀመር በሰዎች ገጽ ላይ ቤተሰብ እና ተማሪ ያክሉ።',
+  'home.demoBanner': 'የሙከራ መረጃ እያዩ ነው',
+  'home.removeDemoData': 'የሙከራ መረጃ አስወግድ',
+  'home.confirmRemoveDemo': 'የሙከራ መረጃውን ሁሉ ያስወግዱ? የእርስዎ እውነተኛ መረጃ አይነካም።',
+  'home.confirmRemoveDemoYes': 'አስወግድ',
   'home.family': 'ቤተሰብ',
   'home.addPayment': 'ክፍያ ጨምር',
   'home.balanceOwed': 'ቀሪ ሂሳብ',
@@ -268,10 +273,32 @@ export const am = {
   'settings.saveSecurityQuestion': 'ጥያቄ አስቀምጥ',
   'settings.enterQuestionAndAnswer': 'ጥያቄ እና መልስ ያስገቡ',
   'settings.questionUpdated': 'የደህንነት ጥያቄ ተቀይሯል ✓',
+  'settings.profile': 'መገለጫ',
+  'settings.profileNotSet': 'ስም አልተጻፈም',
+  'settings.editProfile': 'መገለጫ አርትዕ',
+  'settings.yourName': 'የእርስዎ ስም',
+  'settings.yourNameHint': 'በወላጅ መልእክት መጨረሻ ላይም ይታያል።',
+  'settings.saveProfile': 'መገለጫ አስቀምጥ',
+  'settings.showTourAgain': 'የመግቢያ መመሪያውን እንደገና አሳይ',
   'settings.demoAndErase': 'የሙከራ መረጃ እና ማጥፋት',
   'settings.eraseAllData': 'ሁሉንም መረጃ አጥፋ',
   'settings.confirmEraseWarning': 'እርግጠኛ ነዎት? ሁሉም መረጃ እና ፒን ይጠፋል።',
   'settings.confirmEraseButton': 'አዎ አጥፋ',
+
+  // Erase All Data flow
+  'erase.title': 'ሁሉንም መረጃ አጥፋ',
+  'erase.step1Title': '1. በመጀመሪያ ምትኬ ይያዙ',
+  'erase.step1Body':
+    'ሁሉንም መረጃ ከማጥፋትዎ በፊት ምትኬ ፋይል መያዝ ይመከራል። ከጠፋ በኋላ ያለ ምትኬ መመለስ አይቻልም።',
+  'erase.continueWithoutBackup': 'ያለ ምትኬ ቀጥል',
+  'erase.continueAfterBackup': 'ቀጥል',
+  'erase.step2Title': '2. ፒንዎን ያስገቡ',
+  'erase.step2Body': 'ለመቀጠል የአሁኑን ባለ 4 አሃዝ ፒንዎን ያረጋግጡ።',
+  'erase.pinPlaceholder': 'ባለ 4 አሃዝ ፒን',
+  'erase.step3Title': '3. የመጨረሻ ማረጋገጫ',
+  'erase.step3Body':
+    'ይህ ሁሉንም ቤተሰቦች፣ ተማሪዎች፣ ክፍለ ጊዜያት፣ ክፍያዎች፣ ቅንብሮች እና ፒንዎን ለዘላለም ያጠፋና ወደ መጀመሪያው ማዋቀሪያ ይመልሳል።',
+  'erase.finalButton': 'አዎ፣ ሁሉንም አጥፋ',
 
   // Ethiopian Date Picker
   'datePicker.today': 'ዛሬ',
@@ -316,18 +343,60 @@ export const am = {
   'pinLock.eraseButton': 'ሁሉንም አጥፋ',
 
   // First Start Screen
-  'firstStart.step1Title': '1. ባለ 4 አሃዝ ፒን ያዘጋጁ',
+  'firstStart.languageTitle': '1. ቋንቋ ይምረጡ',
+  'firstStart.nameTitle': '2. የእርስዎ ስም',
+  'firstStart.nameLabel': 'የእርስዎ ስም (አማራጭ)',
+  'firstStart.namePlaceholder': 'ለምሳሌ፡ የመምህር ስም',
+  'firstStart.nameHint': 'ይህ ስም ለወላጆች በሚላከው መልእክት ላይም ይገባል።',
+  'firstStart.step1Title': '3. ባለ 4 አሃዝ ፒን ያዘጋጁ',
   'firstStart.newPinLabel': 'አዲስ ፒን (4 አሃዝ)',
   'firstStart.confirmPinLabel': 'ፒንዎን በድጋሚ ያስገቡ',
   'firstStart.enter4Digits': '4 አሃዝ ቁጥር ብቻ ያስገቡ',
-  'firstStart.step2Title': '2. የደህንነት ጥያቄ ያዘጋጁ',
+  'firstStart.step2Title': '4. የደህንነት ጥያቄ ያዘጋጁ',
   'firstStart.pickQuestion': 'ጥያቄ ይምረጡ',
   'firstStart.writeQuestionError': 'ጥያቄ ይጻፉ',
   'firstStart.enterAnswerError': 'መልስ ያስገቡ',
-  'firstStart.step3Title': '3. እንዴት መጀመር ይፈልጋሉ?',
-  'firstStart.restoreOption': 'መረጃ ከፋይል መልስ',
-  'firstStart.addFirstFamilyOption': 'የመጀመሪያውን ቤተሰብ ጨምር',
+  'firstStart.step3Title': '5. እንዴት መጀመር ይፈልጋሉ?',
+  'firstStart.restoreOption': 'ምትኬ መልስ',
+  'firstStart.addFirstFamilyOption': 'የመጀመሪያውን ተማሪ ጨምር',
   'firstStart.goToHome': 'ወደ መነሻ ሂድ',
+
+  // Welcome Tour
+  'tour.stepCount': '{current} / {total}',
+  'tour.skip': 'ዝለል',
+  'tour.card1Title': 'መነሻ ገጽ ምን ያሳያል',
+  'tour.card1Body':
+    'መነሻ ገጽ የእያንዳንዱን ቤተሰብ ቀሪ ሂሳብ፣ የተከፈለ ብር፣ የተማሪዎችን የ12 ሰዓት ዙር ሂደት እና የ30 ቀን የትምህርት ወር ሁኔታ ያሳያል። ክፍያ ሲደርስ ቀይ ማስታወቂያ ከላይ ይወጣል።',
+  'tour.card2Title': 'ክፍለ ጊዜ እንዴት ይመዘገባል',
+  'tour.card2Body':
+    'ከታች ቀኝ ያለውን «+» ቁልፍ ነክተው ተማሪ፣ ትምህርት፣ ሰዓት እና የኢትዮጵያ ቀን ይምረጡና ያስቀምጡ። ወይም «የመጨረሻውን ክፍለ ጊዜ ድገም» በአንድ ንክኪ ይመዝግቡ።',
+  'tour.card3Title': 'ክፍያዎች እንዴት ይሠራሉ',
+  'tour.card3Body':
+    '«ክፍያ ጨምር» ነክተው ወላጁ የከፈሉትን መጠን ያስገቡ። መተግበሪያው በራሱ የቆዩትን ክፍለ ጊዜያት መጀመሪያ ይከፍላል፣ ከፊል ክፍያ እና ቅድመ ክፍያንም በትክክል ያሰላል።',
+
+  // Help Sheets
+  'help.buttonLabel': 'እገዛ',
+  'help.gotIt': 'ገባኝ',
+  'help.logSessionTitle': 'ክፍለ ጊዜ ስለመመዝገብ',
+  'help.logSessionP1':
+    'ተማሪ፣ ትምህርት፣ ሰዓት (በ0.5 እርምጃ) እና የኢትዮጵያ ቀን ይምረጡ። ከፈለጉ ስለ ርዕሱ፣ የቤት ሥራው እና የሚቀጥለው እቅድ ማስታወሻ መጨመር ይችላሉ።',
+  'help.logSessionP2':
+    'የክፍለ ጊዜው ዋጋ በሚቀመጥበት ጊዜ ይቆለፋል። በኋላ የክፍል ዋጋ ቢቀይሩም የድሮ ክፍለ ጊዜያት ዋጋቸው አይቀየርም።',
+  'help.addPaymentTitle': 'ክፍያ ስለመጨመር',
+  'help.addPaymentP1':
+    'ቤተሰቡን፣ ቀኑን እና የተከፈለውን ብር ያስገቡ። ከማስቀመጥዎ በፊት ክፍያው ስንት ክፍለ ጊዜያትን እንደሚሸፍን ከታች ያሳይዎታል።',
+  'help.addPaymentP2':
+    'ክፍያው ሁልጊዜ የቆዩትን ክፍለ ጊዜያት መጀመሪያ ይከፍላል። ከቀሪው ሂሳብ በላይ ከተከፈለ ቀሪው እንደ ቅድመ ክፍያ ይያዝና ለሚቀጥሉት ትምህርቶች ይውላል።',
+  'help.parentMessageTitle': 'ስለ ወላጅ መልእክት',
+  'help.parentMessageP1':
+    'መተግበሪያው ያልተከፈሉ ትምህርቶችን ሰዓት፣ ጠቅላላ ዋጋ፣ የተከፈለውን እና ቀሪ ሂሳቡን በአማርኛ እና በኢትዮጵያ ቀን ያዘጋጃል። ከፈለጉ «እያንዳንዱን ትምህርት አሳይ» ያብሩ።',
+  'help.parentMessageP2':
+    'ከመላክዎ በፊት ጽሑፉን ማስተካከል፣ መቅዳት ወይም በቀጥታ በዋትስአፕ እና በቴሌግራም መላክ ይችላሉ።',
+  'help.backupTitle': 'ስለ ምትኬ እና መመለስ',
+  'help.backupP1':
+    'መረጃዎ በዚህ ስልክ ላይ ብቻ ነው የሚቀመጠው። «አሁን ምትኬ ያዝ» ሁሉንም መረጃዎን የያዘ አንድ ፋይል ያዘጋጃል — ለራስዎ በቴሌግራም (Saved Messages) ወይም በGoogle Drive ይላኩት።',
+  'help.backupP2':
+    'ስልክዎ ቢጠፋ ወይም አዲስ ስልክ ቢገዙ «መረጃ መልስ» ነክተው ያንን ፋይል ይምረጡ። ፒንዎ በምትኬ ፋይሉ ውስጥ አይካተትም።',
 
   // Restore Backup Modal
   'restore.title': 'መረጃ መልስ',

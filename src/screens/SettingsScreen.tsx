@@ -4,11 +4,13 @@ import {
   ArrowLeft,
   ArrowUp,
   ChevronRight,
+  Compass,
   Download,
   Lock,
   RotateCcw,
   Trash2,
   Upload,
+  User,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -16,6 +18,8 @@ import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Separator } from '@/components/ui/separator';
 import { Textarea } from '@/components/ui/textarea';
+import { EraseAllDataModal } from '../components/EraseAllDataModal';
+import { HelpButton } from '../components/HelpButton';
 import { RestoreBackupModal } from '../components/RestoreBackupModal';
 import type {
   Family,
@@ -58,7 +62,12 @@ import {
 import { getRecentlyDeletedEntries } from '../logic/softDelete';
 import type { StorageProtectionStatus } from '../logic/storage';
 
-type SettingsSubScreen = 'main' | 'grades' | 'subjects' | 'recently_deleted';
+type SettingsSubScreen =
+  | 'main'
+  | 'profile'
+  | 'grades'
+  | 'subjects'
+  | 'recently_deleted';
 
 interface SettingsScreenProps {
   families: Family[];
@@ -86,13 +95,14 @@ interface SettingsScreenProps {
   onRenameSubject: (subjectId: string, nameAm: string, nameEn?: string) => Promise<void>;
   onToggleSubjectActive: (subjectId: string, active: boolean) => Promise<void>;
   onUpdateSettings: (patch: Partial<Settings>) => Promise<void>;
-  onLoadDemoData: () => Promise<void>;
+  onLoadDemoData?: () => Promise<void>;
   onBackupNow: () => Promise<'shared' | 'downloaded' | 'cancelled'>;
   onRestoreBackup: (payload: BackupPayload) => Promise<void>;
   onRestoreSession: (sessionId: string) => Promise<void>;
   onRestorePayment: (paymentId: string) => Promise<void>;
   onEraseAllData: () => Promise<void>;
   onLockNow: () => void;
+  onShowTour: () => void;
 }
 
 export function SettingsScreen({
@@ -124,6 +134,7 @@ export function SettingsScreen({
   onRestorePayment,
   onEraseAllData,
   onLockNow,
+  onShowTour,
 }: SettingsScreenProps) {
   const { lang, t } = useI18n();
   const today = getTodayGregorian();
@@ -194,7 +205,19 @@ export function SettingsScreen({
   // Backup & restore state
   const [backupStatus, setBackupStatus] = useState<string | null>(null);
   const [showRestoreModal, setShowRestoreModal] = useState(false);
-  const [confirmErase, setConfirmErase] = useState(false);
+  const [showEraseModal, setShowEraseModal] = useState(false);
+
+  // Profile sub-screen state
+  const [profileName, setProfileName] = useState(settings.teacherName ?? '');
+  const [profileLanguage, setProfileLanguage] = useState<Language>(
+    settings.language ?? 'am',
+  );
+  const [profileSaved, setProfileSaved] = useState(false);
+
+  useEffect(() => {
+    setProfileName(settings.teacherName ?? '');
+    setProfileLanguage(settings.language ?? 'am');
+  }, [settings.teacherName, settings.language]);
 
   // Change PIN state
   const [showChangePin, setShowChangePin] = useState(false);
@@ -370,9 +393,94 @@ export function SettingsScreen({
     window.setTimeout(() => setMessageSettingsSaved(false), 2500);
   }
 
+  async function handleSaveProfile(e: React.FormEvent) {
+    e.preventDefault();
+    await onUpdateSettings({
+      teacherName: profileName.trim() || undefined,
+      language: profileLanguage,
+    });
+    setProfileSaved(true);
+    window.setTimeout(() => setProfileSaved(false), 2500);
+  }
+
   const orderedGrades = sortGrades(grades);
   const visibleGrades = orderedGrades.filter((g) => showHiddenGrades || g.active);
   const visibleSubjects = subjects.filter((s) => showHiddenSubjects || s.active);
+
+  // Profile sub-screen
+  if (subScreen === 'profile') {
+    return (
+      <div className="space-y-5 pb-12">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-[20px] font-bold text-foreground leading-tight">
+            {t('settings.editProfile')}
+          </h2>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setSubScreen('main')}
+          >
+            <ArrowLeft className="w-4 h-4" />
+            <span>{t('common.back')}</span>
+          </Button>
+        </div>
+
+        <Card className="p-5">
+          <form onSubmit={handleSaveProfile} className="space-y-5">
+            <div className="space-y-1.5">
+              <label className="block text-sm font-semibold text-foreground">
+                {t('settings.yourName')}
+              </label>
+              <Input
+                type="text"
+                value={profileName}
+                onChange={(e) => setProfileName(e.target.value)}
+                placeholder={t('settings.teacherNamePlaceholder')}
+              />
+              <p className="text-xs text-muted-foreground">
+                {t('settings.yourNameHint')}
+              </p>
+            </div>
+
+            <div className="space-y-2.5">
+              <div className="text-sm font-semibold text-foreground">
+                {t('settings.language')}
+              </div>
+              <div className="grid grid-cols-2 gap-2.5">
+                {(
+                  [
+                    { id: 'am', label: 'አማርኛ' },
+                    { id: 'en', label: 'English' },
+                  ] as const satisfies ReadonlyArray<{ id: Language; label: string }>
+                ).map((opt) => {
+                  const selected = profileLanguage === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setProfileLanguage(opt.id)}
+                      className={`min-h-[48px] rounded-[18px] px-3 py-2 text-center text-[15px] font-semibold transition-colors cursor-pointer ${
+                        selected
+                          ? 'bg-primary text-primary-foreground shadow-xs'
+                          : 'bg-secondary/75 text-foreground hover:bg-secondary'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <Button type="submit" size="lg" className="w-full">
+              {profileSaved ? t('common.saved') : t('settings.saveProfile')}
+            </Button>
+          </form>
+        </Card>
+      </div>
+    );
+  }
 
   // Grades sub-screen
   if (subScreen === 'grades') {
@@ -981,9 +1089,36 @@ export function SettingsScreen({
   // Main Settings screen
   const activeGradesCount = grades.filter((g) => g.active).length;
   const activeSubjectsCount = subjects.filter((s) => s.active).length;
+  const currentLanguageLabel =
+    (settings.language ?? 'am') === 'en' ? 'English' : 'አማርኛ';
 
   return (
     <div className="space-y-5 pb-12">
+      {/* 0. Profile line */}
+      <Card className="p-4">
+        <button
+          type="button"
+          onClick={() => setSubScreen('profile')}
+          className="w-full min-h-[58px] rounded-[20px] bg-secondary/65 hover:bg-secondary px-4 py-3 flex items-center justify-between gap-3 text-left cursor-pointer transition-colors"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-[14px] bg-primary/12 text-primary dark:text-foreground flex items-center justify-center shrink-0">
+              <User className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <div className="text-[16px] font-bold text-foreground leading-tight">
+                {t('settings.profile')}
+              </div>
+              <div className="text-[12px] text-muted-foreground mt-0.5 truncate">
+                {settings.teacherName?.trim() || t('settings.profileNotSet')} ·{' '}
+                {currentLanguageLabel}
+              </div>
+            </div>
+          </div>
+          <ChevronRight className="w-5 h-5 text-muted-foreground shrink-0" />
+        </button>
+      </Card>
+
       {/* 1. Grades & Subjects + Appearance */}
       <Card className="p-5 space-y-5">
         <div className="space-y-3">
@@ -1228,9 +1363,15 @@ export function SettingsScreen({
       <Card className="p-5 space-y-5">
         {/* Backup & Restore */}
         <div className="space-y-3">
-          <h2 className="text-[17px] font-bold text-foreground">
-            {t('settings.backupAndRestore')}
-          </h2>
+          <div className="flex items-center gap-2">
+            <h2 className="text-[17px] font-bold text-foreground">
+              {t('settings.backupAndRestore')}
+            </h2>
+            <HelpButton
+              titleKey="help.backupTitle"
+              bodyKeys={['help.backupP1', 'help.backupP2']}
+            />
+          </div>
 
           {settings.lastBackupAt && (
             <p className="text-xs text-muted-foreground">
@@ -1498,58 +1639,41 @@ export function SettingsScreen({
 
         <Separator />
 
-        {/* Demo Data & Erase */}
+        {/* Tour, Demo Data (dev only) & Erase */}
         <div className="space-y-3">
-          <h2 className="text-[17px] font-bold text-foreground">
-            {t('settings.demoAndErase')}
-          </h2>
           <Button
             type="button"
-            variant="secondary"
+            variant="outline"
             size="lg"
-            onClick={onLoadDemoData}
-            disabled={seeding}
+            onClick={onShowTour}
             className="w-full"
           >
-            {seeding ? t('common.loading') : t('common.loadDemoData')}
+            <Compass className="w-4 h-4" />
+            <span>{t('settings.showTourAgain')}</span>
           </Button>
 
-          {!confirmErase ? (
+          {import.meta.env.DEV && onLoadDemoData && (
             <Button
               type="button"
-              variant="destructiveSoft"
-              onClick={() => setConfirmErase(true)}
+              variant="secondary"
+              size="lg"
+              onClick={onLoadDemoData}
+              disabled={seeding}
               className="w-full"
             >
-              <Trash2 className="w-4 h-4" />
-              <span>{t('settings.eraseAllData')}</span>
+              {seeding ? t('common.loading') : t('common.loadDemoData')}
             </Button>
-          ) : (
-            <div className="rounded-[20px] bg-due-bg p-4 space-y-3">
-              <p className="text-sm font-semibold text-due-fg">
-                {t('settings.confirmEraseWarning')}
-              </p>
-              <div className="grid grid-cols-2 gap-2.5">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setConfirmErase(false)}
-                >
-                  {t('common.cancel')}
-                </Button>
-                <Button
-                  type="button"
-                  variant="destructive"
-                  onClick={() => {
-                    setConfirmErase(false);
-                    void onEraseAllData();
-                  }}
-                >
-                  {t('settings.confirmEraseButton')}
-                </Button>
-              </div>
-            </div>
           )}
+
+          <Button
+            type="button"
+            variant="destructiveSoft"
+            onClick={() => setShowEraseModal(true)}
+            className="w-full"
+          >
+            <Trash2 className="w-4 h-4" />
+            <span>{t('settings.eraseAllData')}</span>
+          </Button>
         </div>
       </Card>
 
@@ -1557,6 +1681,15 @@ export function SettingsScreen({
         <RestoreBackupModal
           onConfirmRestore={onRestoreBackup}
           onClose={() => setShowRestoreModal(false)}
+        />
+      )}
+
+      {showEraseModal && (
+        <EraseAllDataModal
+          settings={settings}
+          onBackupNow={onBackupNow}
+          onConfirmErase={onEraseAllData}
+          onClose={() => setShowEraseModal(false)}
         />
       )}
     </div>

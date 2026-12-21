@@ -3,8 +3,15 @@ import { ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import type { Language } from '../db/types';
 import { useI18n } from '../i18n';
 import type { BackupPayload } from '../logic/backup';
+import {
+  FIRST_START_STEPS,
+  getNextFirstStartStep,
+  getPrevFirstStartStep,
+  type FirstStartStep,
+} from '../logic/firstStart';
 import {
   SECURITY_QUESTIONS,
   generateSalt,
@@ -16,7 +23,12 @@ import { RestoreBackupModal } from './RestoreBackupModal';
 
 interface FirstStartScreenProps {
   hasExistingFamilies: boolean;
+  initialLanguage: Language;
+  initialTeacherName?: string;
+  onSelectLanguage: (language: Language) => Promise<void>;
   onSaveSecuritySetup: (setup: {
+    language: Language;
+    teacherName?: string;
     pinHash: string;
     pinSalt: string;
     securityQuestion: string;
@@ -30,20 +42,30 @@ interface FirstStartScreenProps {
 
 export function FirstStartScreen({
   hasExistingFamilies,
+  initialLanguage,
+  initialTeacherName = '',
+  onSelectLanguage,
   onSaveSecuritySetup,
   onRestoreBackup,
   onFinishToAddFamily,
   onFinishToHome,
 }: FirstStartScreenProps) {
   const { lang, t } = useI18n();
-  const [step, setStep] = useState<'pin' | 'question' | 'start_data'>('pin');
+  const [step, setStep] = useState<FirstStartStep>(FIRST_START_STEPS[0]);
 
-  // Step 1: PIN
+  // Step 1: Language
+  const [selectedLanguage, setSelectedLanguage] =
+    useState<Language>(initialLanguage);
+
+  // Step 2: Your name (teacherName)
+  const [teacherName, setTeacherName] = useState(initialTeacherName);
+
+  // Step 3: PIN
   const [pin, setPin] = useState('');
   const [confirmPin, setConfirmPin] = useState('');
   const [pinError, setPinError] = useState<string | null>(null);
 
-  // Step 2: Security question
+  // Step 4: Security question
   const [selectedQuestionId, setSelectedQuestionId] = useState(
     SECURITY_QUESTIONS[0].id,
   );
@@ -52,8 +74,26 @@ export function FirstStartScreen({
   const [questionError, setQuestionError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
-  // Step 3: Restore modal
+  // Step 5: Restore modal
   const [showRestoreModal, setShowRestoreModal] = useState(false);
+
+  function goBack() {
+    const prev = getPrevFirstStartStep(step);
+    if (prev) {
+      setStep(prev);
+    }
+  }
+
+  function handleLanguageNext() {
+    const next = getNextFirstStartStep('language', { hasExistingFamilies });
+    if (next) setStep(next);
+  }
+
+  function handleNameNext(e: React.FormEvent) {
+    e.preventDefault();
+    const next = getNextFirstStartStep('name', { hasExistingFamilies });
+    if (next) setStep(next);
+  }
 
   function handlePinNext(e: React.FormEvent) {
     e.preventDefault();
@@ -66,7 +106,8 @@ export function FirstStartScreen({
       return;
     }
     setPinError(null);
-    setStep('question');
+    const next = getNextFirstStartStep('pin', { hasExistingFamilies });
+    if (next) setStep(next);
   }
 
   async function handleQuestionSave(e: React.FormEvent) {
@@ -103,6 +144,8 @@ export function FirstStartScreen({
       );
 
       await onSaveSecuritySetup({
+        language: selectedLanguage,
+        teacherName: teacherName.trim() || undefined,
         pinHash,
         pinSalt,
         securityQuestion: questionText,
@@ -110,10 +153,11 @@ export function FirstStartScreen({
         securityAnswerSalt,
       });
 
-      if (hasExistingFamilies) {
-        onFinishToHome();
+      const next = getNextFirstStartStep('question', { hasExistingFamilies });
+      if (next) {
+        setStep(next);
       } else {
-        setStep('start_data');
+        onFinishToHome();
       }
     } finally {
       setSaving(false);
@@ -131,6 +175,85 @@ export function FirstStartScreen({
             {t('app.name')}
           </h1>
         </div>
+
+        {step === 'language' && (
+          <div className="space-y-4">
+            <h2 className="text-[18px] font-bold text-foreground">
+              {t('firstStart.languageTitle')}
+            </h2>
+
+            <div className="grid grid-cols-2 gap-3">
+              {(
+                [
+                  { id: 'am', label: 'አማርኛ' },
+                  { id: 'en', label: 'English' },
+                ] as const satisfies ReadonlyArray<{ id: Language; label: string }>
+              ).map((opt) => {
+                const selected = selectedLanguage === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => {
+                      setSelectedLanguage(opt.id);
+                      void onSelectLanguage(opt.id);
+                    }}
+                    className={`min-h-[56px] rounded-[20px] px-4 py-3 text-center text-[16px] font-bold transition-colors cursor-pointer ${
+                      selected
+                        ? 'bg-primary text-primary-foreground shadow-sm'
+                        : 'bg-secondary/75 text-foreground hover:bg-secondary'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <Button
+              type="button"
+              size="lg"
+              onClick={handleLanguageNext}
+              className="w-full"
+            >
+              {t('common.next')}
+            </Button>
+          </div>
+        )}
+
+        {step === 'name' && (
+          <form onSubmit={handleNameNext} className="space-y-4">
+            <h2 className="text-[18px] font-bold text-foreground">
+              {t('firstStart.nameTitle')}
+            </h2>
+
+            <label className="block space-y-1.5">
+              <span className="block text-[15px] font-semibold text-foreground">
+                {t('firstStart.nameLabel')}
+              </span>
+              <Input
+                type="text"
+                value={teacherName}
+                onChange={(e) => setTeacherName(e.target.value)}
+                placeholder={t('firstStart.namePlaceholder')}
+                autoFocus
+              />
+            </label>
+
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              {t('firstStart.nameHint')}
+            </p>
+
+            <div className="flex gap-2.5">
+              <Button type="button" variant="outline" onClick={goBack}>
+                {t('common.back')}
+              </Button>
+              <Button type="submit" size="lg" className="flex-1">
+                {t('common.next')}
+              </Button>
+            </div>
+          </form>
+        )}
 
         {step === 'pin' && (
           <form onSubmit={handlePinNext} className="space-y-4">
@@ -179,9 +302,14 @@ export function FirstStartScreen({
               </p>
             )}
 
-            <Button type="submit" size="lg" className="w-full">
-              {t('common.next')}
-            </Button>
+            <div className="flex gap-2.5">
+              <Button type="button" variant="outline" onClick={goBack}>
+                {t('common.back')}
+              </Button>
+              <Button type="submit" size="lg" className="flex-1">
+                {t('common.next')}
+              </Button>
+            </div>
           </form>
         )}
 
@@ -240,11 +368,7 @@ export function FirstStartScreen({
             )}
 
             <div className="flex gap-2.5">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setStep('pin')}
-              >
+              <Button type="button" variant="outline" onClick={goBack}>
                 {t('common.back')}
               </Button>
               <Button type="submit" disabled={saving} className="flex-1">

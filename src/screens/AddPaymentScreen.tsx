@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { EthiopianDatePicker } from '../components/EthiopianDatePicker';
+import { HelpButton } from '../components/HelpButton';
 import type { Family, Payment, Session, Student } from '../db/types';
 import { useI18n } from '../i18n';
 import { getTodayGregorian } from '../logic/dates';
@@ -185,9 +186,15 @@ export function AddPaymentScreen({
   return (
     <div className="space-y-5 pb-12">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-[20px] font-bold text-foreground leading-tight">
-          {isEditing ? t('addPayment.editTitle') : t('addPayment.title')}
-        </h2>
+        <div className="flex items-center gap-2 min-w-0">
+          <h2 className="text-[20px] font-bold text-foreground leading-tight">
+            {isEditing ? t('addPayment.editTitle') : t('addPayment.title')}
+          </h2>
+          <HelpButton
+            titleKey="help.addPaymentTitle"
+            bodyKeys={['help.addPaymentP1', 'help.addPaymentP2']}
+          />
+        </div>
         <Button type="button" variant="outline" size="sm" onClick={onCancel}>
           <ArrowLeft className="w-4 h-4" />
           <span>{t('common.back')}</span>

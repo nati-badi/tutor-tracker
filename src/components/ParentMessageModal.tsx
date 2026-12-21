@@ -8,6 +8,7 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet';
 import { Textarea } from '@/components/ui/textarea';
+import { HelpButton } from './HelpButton';
 import type { Family, Payment, Session, Student, Subject } from '../db/types';
 import { useI18n } from '../i18n';
 import { getTodayGregorian } from '../logic/dates';
@@ -135,7 +136,13 @@ export function ParentMessageModal({
         <div className="space-y-4">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <SheetTitle>{t('parentMessage.title')}</SheetTitle>
+              <div className="flex items-center gap-2">
+                <SheetTitle>{t('parentMessage.title')}</SheetTitle>
+                <HelpButton
+                  titleKey="help.parentMessageTitle"
+                  bodyKeys={['help.parentMessageP1', 'help.parentMessageP2']}
+                />
+              </div>
               <SheetDescription className="mt-0.5">{family.name}</SheetDescription>
             </div>
             <Button

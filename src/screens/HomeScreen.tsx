@@ -1,6 +1,8 @@
+import { useState } from 'react';
 import {
   AlertCircle,
   CloudUpload,
+  FlaskConical,
   MessageSquare,
   Plus,
   RotateCcw,
@@ -42,10 +44,12 @@ interface HomeScreenProps {
   monthResults: MonthResult[];
   repeatingStudentIds: ReadonlySet<string>;
   seeding: boolean;
+  showDemoBanner: boolean;
   backupReminder: BackupReminderState;
   onBackupNow: () => Promise<void>;
   onDismissBackupReminder: () => Promise<void>;
-  onLoadDemoData: () => Promise<void>;
+  onLoadDemoData?: () => Promise<void>;
+  onRemoveDemoData: () => Promise<void>;
   onOpenLogSession: () => void;
   onOpenAddPayment: (familyId: string) => void;
   onOpenParentMessage: (family: Family) => void;
@@ -67,10 +71,12 @@ export function HomeScreen({
   monthResults,
   repeatingStudentIds,
   seeding,
+  showDemoBanner,
   backupReminder,
   onBackupNow,
   onDismissBackupReminder,
   onLoadDemoData,
+  onRemoveDemoData,
   onOpenLogSession,
   onOpenAddPayment,
   onOpenParentMessage,
@@ -78,6 +84,8 @@ export function HomeScreen({
   onDismissMonthResult,
 }: HomeScreenProps) {
   const { lang, t } = useI18n();
+  const [confirmRemoveDemo, setConfirmRemoveDemo] = useState(false);
+  const [removingDemo, setRemovingDemo] = useState(false);
   const today = getTodayGregorian();
   const subjectById = new Map(subjects.map((s) => [s.id, s]));
 
@@ -108,6 +116,69 @@ export function HomeScreen({
 
   return (
     <div className="space-y-5 pb-20">
+      {/* Demo data banner */}
+      {showDemoBanner && (
+        <div className="rounded-[20px] bg-money-bg text-money-fg px-4 py-3 space-y-2.5">
+          <div className="flex items-center justify-between gap-2.5">
+            <div className="flex items-center gap-2 min-w-0">
+              <FlaskConical className="w-4 h-4 shrink-0" />
+              <span className="text-[13px] font-semibold leading-snug">
+                {t('home.demoBanner')}
+              </span>
+            </div>
+            {!confirmRemoveDemo && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setConfirmRemoveDemo(true)}
+                className="shrink-0 bg-white/80 dark:bg-card text-foreground border-current/20"
+              >
+                {t('home.removeDemoData')}
+              </Button>
+            )}
+          </div>
+          {confirmRemoveDemo && (
+            <div className="pt-2 border-t border-current/15 space-y-2">
+              <p className="text-[13px] font-medium leading-snug">
+                {t('home.confirmRemoveDemo')}
+              </p>
+              <div className="flex gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={removingDemo}
+                  onClick={() => setConfirmRemoveDemo(false)}
+                  className="bg-white/80 dark:bg-card text-foreground"
+                >
+                  {t('common.cancel')}
+                </Button>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  size="sm"
+                  disabled={removingDemo}
+                  onClick={async () => {
+                    setRemovingDemo(true);
+                    try {
+                      await onRemoveDemoData();
+                      setConfirmRemoveDemo(false);
+                    } finally {
+                      setRemovingDemo(false);
+                    }
+                  }}
+                >
+                  {removingDemo
+                    ? t('common.deleting')
+                    : t('home.confirmRemoveDemoYes')}
+                </Button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Liquid Glass Due Banner */}
       {dueFamilies.map(({ family, ledger }) => {
         const reason = getDueReason(family, ledger);
@@ -168,18 +239,22 @@ export function HomeScreen({
               {t('home.emptyTitle')}
             </h2>
             <p className="text-[14px] text-muted-foreground">
-              {t('home.emptySubtitle')}
+              {import.meta.env.DEV
+                ? t('home.emptySubtitle')
+                : t('home.emptySubtitleNoDemo')}
             </p>
           </div>
-          <Button
-            type="button"
-            size="lg"
-            onClick={onLoadDemoData}
-            disabled={seeding}
-            className="w-full"
-          >
-            {seeding ? t('common.loading') : t('common.loadDemoData')}
-          </Button>
+          {import.meta.env.DEV && onLoadDemoData && (
+            <Button
+              type="button"
+              size="lg"
+              onClick={onLoadDemoData}
+              disabled={seeding}
+              className="w-full"
+            >
+              {seeding ? t('common.loading') : t('common.loadDemoData')}
+            </Button>
+          )}
         </Card>
       ) : (
         familyLedgers.map(({ family, ledger }) => {
