@@ -281,3 +281,26 @@ html.dark .app-canvas {
     backdrop-filter: none;
   }
 }
+
+/* Light expand/collapse animation, respecting reduced motion */
+.expander-panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows 160ms ease-out, opacity 140ms ease-out;
+}
+
+.expander-panel[data-state='open'] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.expander-panel-inner {
+  overflow: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .expander-panel {
+    transition: none;
+  }
+}

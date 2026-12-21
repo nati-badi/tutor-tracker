@@ -43,4 +43,17 @@ describe('i18n', () => {
     expect(en['people.addStudentOptionHint'].toLowerCase()).not.toContain('family');
     expect(am['people.addStudentOptionHint']).not.toContain('ቤተሰብ');
   });
+
+  it('uses "My students" / "የእኔ ተማሪዎች" for the tab and screen title in both languages', () => {
+    expect(translate('en', 'nav.people')).toBe('My students');
+    expect(translate('en', 'people.title')).toBe('My students');
+    expect(translate('am', 'nav.people')).toBe('የእኔ ተማሪዎች');
+    expect(translate('am', 'people.title')).toBe('የእኔ ተማሪዎች');
+    expect(translate('en', 'home.emptySubtitleNoDemo')).toContain('My students');
+    expect(translate('am', 'home.emptySubtitleNoDemo')).toContain('የእኔ ተማሪዎች');
+    expect(translate('en', 'nav.settings')).toBe('Settings');
+    expect(translate('en', 'settings.title')).toBe('Settings');
+    expect(translate('am', 'nav.settings')).toBe('ቅንብር');
+    expect(translate('am', 'settings.title')).toBe('ቅንብር');
+  });
 });

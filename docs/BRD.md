@@ -152,7 +152,7 @@ Daniel is in Grade 11 (475 per hour). Dagmawit is in Grade 10 (450 per hour). Th
 
 ## 6. Screens
 
-The app has six screens and a bottom bar with four tabs: Home, History, People and Settings. A big round plus button on Home opens “Log a session”.
+The app has six screens and a bottom bar with four tabs: Home, History, My students and Settings. A big round plus button on Home opens “Log a session”.
 
 | Screen | What you see and do |
 | --- | --- |
@@ -161,7 +161,7 @@ The app has six screens and a bottom bar with four tabs: Home, History, People a
 | Log a session | Big student buttons, then subject chips, then hours with minus and plus buttons (steps of 0.5, default 1). The date shows today in Ethiopian form; tap it to pick another. A “More details” section opens topic, understanding 1 to 5, homework and next lesson plan. One big Save button. |
 | Add a payment | Pick the family, the date, and the amount. A preview line says what it will settle, for example “Pays 8 sessions in full and part of the 9th”. Save. |
 | History | Sessions and payments, newest first. Filter by student. Tap an entry to edit or delete it. |
-| People | Families and students. Add a family, add students to it, set each student’s grade and hours per week (with a live preview line such as “That is 12 hours in a 4-week month.”). A student’s grade can change from a date. Tap any family or student to open and edit their profile: names, grades, phone numbers, the mother’s number, hours per week and the start date of the student’s month. Each number has Call, Telegram and WhatsApp buttons. |
+| My students | Families and students. Add a family, add students to it, set each student’s grade and hours per week (with a live preview line such as “That is 12 hours in a 4-week month.”). A student’s grade can change from a date. Tap any family or student to open and edit their profile: names, grades, phone numbers, the mother’s number, hours per week and the start date of the student’s month. Each number has Call, Telegram and WhatsApp buttons. |
 | Settings | Grade prices, subjects, theme (Light, Dark or Auto), PIN and security question, backup and restore. |
 
 ### The parent message
@@ -344,7 +344,7 @@ Keep the **rules separate from the screens**. Put dates and money in plain files
 | 4. Database | Create the tables in section 7 and a “Load demo data” button (fake data only). | The demo sessions appear after one tap. |
 | 5. Core screens | Build Log a session, then Home, then Add a payment. Repeat last session is off for a student with no sessions, ignores double taps and shows a 5-second Undo message. | You can log a lesson and see the dashboard change. |
 | 6. Extras | Session notes, parent message, History with edit and delete. | The message text matches section 6. |
-| 7. Settings | Grade prices, subjects, people. A family, a student or the last price of a grade that sessions or payments use is hidden, never deleted. Deleting a session or payment asks to confirm. | Changing a price does not change old sessions. |
+| 7. Settings | Grade prices, subjects, My students. A family, a student or the last price of a grade that sessions or payments use is hidden, never deleted. Deleting a session or payment asks to confirm. | Changing a price does not change old sessions. |
 | 8. Safety | PIN lock, backup and restore. First start order: set PIN, set security question, then Restore a backup or add the first family. | Back up, clear the data, restore: same numbers. |
 | 9. Polish | Icon, offline mode, big buttons, Amharic font. Install the font with npm (@fontsource/noto-sans-ethiopic). The bottom tab bar uses 12px Amharic and 10px English so four tabs fit on a 360px phone. App updates show a “New version ready, Reload” banner (registerType prompt). | Works in airplane mode. |
 | 10. Publish | Follow the steps below. Rename the Netlify site to a clean permanent name before installing the app on your phone. | You install it on your phone from the web address. |

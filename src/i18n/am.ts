@@ -3,7 +3,7 @@ export const am = {
   'app.name': 'የትምህርት መከታተያ',
   'nav.home': 'መነሻ',
   'nav.history': 'ታሪክ',
-  'nav.people': 'ሰዎች',
+  'nav.people': 'የእኔ ተማሪዎች',
   'nav.settings': 'ቅንብር',
 
   // Common
@@ -44,7 +44,7 @@ export const am = {
   'home.later': 'በኋላ',
   'home.emptyTitle': 'ምንም መረጃ የለም',
   'home.emptySubtitle': 'የሙከራ መረጃ ለመጫን ከታች ያለውን ቁልፍ ይንኩ።',
-  'home.emptySubtitleNoDemo': 'ለመጀመር በሰዎች ገጽ ላይ ቤተሰብ እና ተማሪ ያክሉ።',
+  'home.emptySubtitleNoDemo': 'ለመጀመር በየእኔ ተማሪዎች ገጽ ላይ ቤተሰብ እና ተማሪ ያክሉ።',
   'home.demoBanner': 'የሙከራ መረጃ እያዩ ነው',
   'home.removeDemoData': 'የሙከራ መረጃ አስወግድ',
   'home.confirmRemoveDemo': 'የሙከራ መረጃውን ሁሉ ያስወግዱ? የእርስዎ እውነተኛ መረጃ አይነካም።',
@@ -168,8 +168,8 @@ export const am = {
   'history.monthEarly': '{hours} ሰዓት ቀድሟል',
   'history.monthOnTrack': 'በሰዓቱ',
 
-  // People
-  'people.title': 'ቤተሰቦች እና ተማሪዎች',
+  // My students
+  'people.title': 'የእኔ ተማሪዎች',
   'people.add': '+ ጨምር',
   'people.addMenuTitle': 'ምን መጨመር ይፈልጋሉ?',
   'people.addStudentOption': 'ተማሪ ጨምር',
@@ -206,12 +206,31 @@ export const am = {
   'people.studentPhone': 'የተማሪ ስልክ (አማራጭ)',
   'people.studentTelegram': 'የተማሪ ቴሌግራም @username (አማራጭ)',
   'people.studentCycleSummary': 'በሳምንት {perWeek} ሰዓት ({monthly} ሰዓት/ወር) · ወር ከ {date}',
+  'people.hoursPerWeekValue': 'በሳምንት {perWeek} ሰዓት ({monthly} ሰዓት/ወር)',
+  'people.monthStartValue': 'የወሩ መጀመሪያ፦ {date}',
+  'people.phoneLabel': 'ስልክ',
   'people.specialPrice': 'ልዩ ዋጋ፦ {price} ብር/ሰዓት',
   'people.call': 'ደውል',
   'people.telegram': 'ቴሌግራም',
   'people.whatsapp': 'ዋትስአፕ',
 
   // Settings
+  'settings.title': 'ቅንብር',
+  'settings.security': 'ደህንነት',
+  'settings.pricesAndGrades': 'ዋጋዎች እና ክፍሎች',
+  'settings.backupAndData': 'ምትኬ እና መረጃ',
+  'settings.appearance': 'ገጽታ',
+  'settings.help': 'እገዛ',
+  'settings.dangerZone': 'አደገኛ ቀጠና',
+  'settings.moreOptions': 'ተጨማሪ አማራጮች',
+  'settings.lockShort1Min': '1 ደቂቃ',
+  'settings.lockShort5Min': '5 ደቂቃ',
+  'settings.lockShort15Min': '15 ደቂቃ',
+  'settings.lockShortNever': 'በፍጹም',
+  'settings.backupNotYet': 'እስካሁን የለም',
+  'settings.helpTourValue': 'መመሪያ',
+  'settings.helpTourDescription':
+    'መነሻ ገጽ፣ ክፍለ ጊዜ መመዝገብ እና ክፍያዎች እንዴት እንደሚሠሩ እንደገና ይመልከቱ።',
   'settings.gradesAndSubjects': 'ክፍሎች እና ትምህርቶች',
   'settings.gradesAndPrices': 'ክፍሎች እና ዋጋዎች',
   'settings.gradesCount': '{count} ክፍሎች',

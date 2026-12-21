@@ -13,7 +13,9 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { Expander } from '@/components/ui/expander';
 import { Input } from '@/components/ui/input';
+import { ListRow } from '@/components/ui/list-row';
 import { Separator } from '@/components/ui/separator';
 import {
   Sheet,
@@ -50,7 +52,7 @@ import {
   normalizeHoursPerWeek,
 } from '../logic/teachingMonth';
 
-interface PeopleScreenProps {
+export interface PeopleScreenProps {
   families: Family[];
   students: Student[];
   grades: Grade[];
@@ -70,6 +72,7 @@ interface PeopleScreenProps {
 
 type PeopleView =
   | { type: 'list' }
+  | { type: 'parent_detail'; familyId: string }
   | { type: 'single_student_step1' }
   | { type: 'single_student_step2' }
   | { type: 'family_step1' }
@@ -78,9 +81,9 @@ type PeopleView =
       familyId: string;
       addedStudents: Array<{ id: string; name: string; gradeLabel?: string }>;
     }
-  | { type: 'edit_family'; family: Family }
-  | { type: 'add_student'; familyId: string }
-  | { type: 'edit_student'; student: Student };
+  | { type: 'edit_family'; family: Family; returnFamilyId?: string }
+  | { type: 'add_student'; familyId: string; returnFamilyId?: string }
+  | { type: 'edit_student'; student: Student; returnFamilyId?: string };
 
 function ContactButtons({
   phone,
@@ -103,21 +106,10 @@ function ContactButtons({
       {callUrl && (
         <a
           href={callUrl}
-          className="min-h-[48px] px-3.5 rounded-[16px] bg-secondary/80 hover:bg-secondary text-secondary-foreground text-[13px] font-semibold inline-flex items-center gap-1.5 transition-colors"
+          className="min-h-[44px] px-3 rounded-[16px] bg-secondary/80 hover:bg-secondary text-secondary-foreground text-[13px] font-semibold inline-flex items-center gap-1.5 transition-colors motion-reduce:transition-none"
         >
           <Phone className="w-4 h-4" />
           <span>{t('people.call')}</span>
-        </a>
-      )}
-      {tgUrl && (
-        <a
-          href={tgUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="min-h-[48px] px-3.5 rounded-[16px] bg-secondary/80 hover:bg-secondary text-secondary-foreground text-[13px] font-semibold inline-flex items-center gap-1.5 transition-colors"
-        >
-          <Send className="w-4 h-4" />
-          <span>{t('people.telegram')}</span>
         </a>
       )}
       {waUrl && (
@@ -125,10 +117,21 @@ function ContactButtons({
           href={waUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="min-h-[48px] px-3.5 rounded-[16px] bg-secondary/80 hover:bg-secondary text-secondary-foreground text-[13px] font-semibold inline-flex items-center gap-1.5 transition-colors"
+          className="min-h-[44px] px-3 rounded-[16px] bg-secondary/80 hover:bg-secondary text-secondary-foreground text-[13px] font-semibold inline-flex items-center gap-1.5 transition-colors motion-reduce:transition-none"
         >
           <MessageCircle className="w-4 h-4" />
           <span>{t('people.whatsapp')}</span>
+        </a>
+      )}
+      {tgUrl && (
+        <a
+          href={tgUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="min-h-[44px] px-3 rounded-[16px] bg-secondary/80 hover:bg-secondary text-secondary-foreground text-[13px] font-semibold inline-flex items-center gap-1.5 transition-colors motion-reduce:transition-none"
+        >
+          <Send className="w-4 h-4" />
+          <span>{t('people.telegram')}</span>
         </a>
       )}
     </div>
@@ -151,6 +154,9 @@ export function PeopleScreen({
   const [showHidden, setShowHidden] = useState(false);
   const [addMenuOpen, setAddMenuOpen] = useState(false);
   const [view, setView] = useState<PeopleView>({ type: 'list' });
+  const [expandedStudentId, setExpandedStudentId] = useState<string | null>(
+    null,
+  );
 
   const orderedGrades = sortGrades(grades);
   const activeGrades = orderedGrades.filter((g) => g.active);
@@ -165,7 +171,9 @@ export function PeopleScreen({
   // Student form state
   const [stuName, setStuName] = useState('');
   const [stuGradeId, setStuGradeId] = useState('');
-  const [stuInitialGradeId, setStuInitialGradeId] = useState<string | null>(null);
+  const [stuInitialGradeId, setStuInitialGradeId] = useState<string | null>(
+    null,
+  );
   const [stuPhone, setStuPhone] = useState('');
   const [stuTelegram, setStuTelegram] = useState('');
   const [stuMonthStart, setStuMonthStart] = useState(today);
@@ -196,6 +204,11 @@ export function PeopleScreen({
     setStuPriceOverride('');
   }
 
+  function openParentDetail(familyId: string) {
+    setExpandedStudentId(null);
+    setView({ type: 'parent_detail', familyId });
+  }
+
   function startSingleStudentFlow() {
     setAddMenuOpen(false);
     resetStudentFields();
@@ -210,20 +223,20 @@ export function PeopleScreen({
     setView({ type: 'family_step1' });
   }
 
-  function openEditFamily(family: Family) {
+  function openEditFamily(family: Family, returnFamilyId?: string) {
     setFamName(family.name);
     setFamParentName(family.parentName ?? '');
     setFamParentPhone(family.parentPhone);
     setFamTelegram(family.parentTelegramUsername ?? '');
-    setView({ type: 'edit_family', family });
+    setView({ type: 'edit_family', family, returnFamilyId });
   }
 
-  function openAddStudentToFamily(familyId: string) {
+  function openAddStudentToFamily(familyId: string, returnFamilyId?: string) {
     resetStudentFields();
-    setView({ type: 'add_student', familyId });
+    setView({ type: 'add_student', familyId, returnFamilyId });
   }
 
-  function openEditStudent(student: Student) {
+  function openEditStudent(student: Student, returnFamilyId?: string) {
     const currentGradeId = getGradeOnDate(studentGrades, student.id, today);
     setStuName(student.name);
     setStuGradeId(
@@ -239,7 +252,7 @@ export function PeopleScreen({
         ? String(santimToBirr(student.priceOverride))
         : '',
     );
-    setView({ type: 'edit_student', student });
+    setView({ type: 'edit_student', student, returnFamilyId });
   }
 
   function buildStudentRecord(familyId: string, existing?: Student): Student {
@@ -377,7 +390,11 @@ export function PeopleScreen({
         active: view.family.active,
       };
       await onSaveFamily(updated);
-      setView({ type: 'list' });
+      if (view.returnFamilyId) {
+        setView({ type: 'parent_detail', familyId: view.returnFamilyId });
+      } else {
+        setView({ type: 'list' });
+      }
     } finally {
       setSaving(false);
     }
@@ -409,7 +426,11 @@ export function PeopleScreen({
             : undefined;
 
       await onSaveStudent(student, gradeSelection);
-      setView({ type: 'list' });
+      if (view.returnFamilyId) {
+        setView({ type: 'parent_detail', familyId: view.returnFamilyId });
+      } else {
+        setView({ type: 'list' });
+      }
     } finally {
       setSaving(false);
     }
@@ -531,7 +552,7 @@ export function PeopleScreen({
     );
   }
 
-  // Single-student flow, Step 1: Student details (never shows the word "family")
+  // Single-student flow, Step 1: Student details
   if (view.type === 'single_student_step1') {
     return (
       <form
@@ -543,8 +564,8 @@ export function PeopleScreen({
         className="space-y-5 pb-12"
       >
         <div className="flex items-center justify-between gap-3">
-          <div>
-            <h2 className="text-[20px] font-bold text-foreground">
+          <div className="min-w-0">
+            <h2 className="text-[20px] font-bold text-foreground truncate">
               {t('people.addStudentOption')}
             </h2>
             <p className="text-[13px] text-muted-foreground mt-0.5">
@@ -556,6 +577,7 @@ export function PeopleScreen({
             variant="outline"
             size="sm"
             onClick={() => setView({ type: 'list' })}
+            className="shrink-0"
           >
             <ArrowLeft className="w-4 h-4" />
             <span>{t('common.back')}</span>
@@ -575,13 +597,13 @@ export function PeopleScreen({
     );
   }
 
-  // Single-student flow, Step 2: Parent or guardian details (never shows the word "family")
+  // Single-student flow, Step 2: Parent or guardian details
   if (view.type === 'single_student_step2') {
     return (
       <form onSubmit={handleSaveSingleStudent} className="space-y-5 pb-12">
         <div className="flex items-center justify-between gap-3">
-          <div>
-            <h2 className="text-[20px] font-bold text-foreground">
+          <div className="min-w-0">
+            <h2 className="text-[20px] font-bold text-foreground truncate">
               {t('people.addStudentOption')}
             </h2>
             <p className="text-[13px] text-muted-foreground mt-0.5">
@@ -593,6 +615,7 @@ export function PeopleScreen({
             variant="outline"
             size="sm"
             onClick={() => setView({ type: 'single_student_step1' })}
+            className="shrink-0"
           >
             <ArrowLeft className="w-4 h-4" />
             <span>{t('common.back')}</span>
@@ -655,8 +678,8 @@ export function PeopleScreen({
     return (
       <form onSubmit={handleFamilyStep1Next} className="space-y-5 pb-12">
         <div className="flex items-center justify-between gap-3">
-          <div>
-            <h2 className="text-[20px] font-bold text-foreground">
+          <div className="min-w-0">
+            <h2 className="text-[20px] font-bold text-foreground truncate">
               {t('people.addFamilyOption')}
             </h2>
             <p className="text-[13px] text-muted-foreground mt-0.5">
@@ -668,6 +691,7 @@ export function PeopleScreen({
             variant="outline"
             size="sm"
             onClick={() => setView({ type: 'list' })}
+            className="shrink-0"
           >
             <ArrowLeft className="w-4 h-4" />
             <span>{t('common.back')}</span>
@@ -752,8 +776,8 @@ export function PeopleScreen({
         className="space-y-5 pb-12"
       >
         <div className="flex items-center justify-between gap-3">
-          <div>
-            <h2 className="text-[20px] font-bold text-foreground">
+          <div className="min-w-0">
+            <h2 className="text-[20px] font-bold text-foreground truncate">
               {t('people.addFamilyOption')}
             </h2>
             <p className="text-[13px] text-muted-foreground mt-0.5">
@@ -765,6 +789,7 @@ export function PeopleScreen({
             variant="outline"
             size="sm"
             onClick={() => setView({ type: 'list' })}
+            className="shrink-0"
           >
             <span>{t('common.done')}</span>
           </Button>
@@ -777,7 +802,11 @@ export function PeopleScreen({
             </div>
             <div className="flex flex-wrap gap-2">
               {view.addedStudents.map((item) => (
-                <Badge key={item.id} variant="paid" className="px-3 py-1 text-[12px]">
+                <Badge
+                  key={item.id}
+                  variant="paid"
+                  className="px-3 py-1 text-[12px]"
+                >
                   {item.name}
                   {item.gradeLabel ? ` · ${item.gradeLabel}` : ''}
                 </Badge>
@@ -814,15 +843,17 @@ export function PeopleScreen({
     );
   }
 
-  // Edit parent / family page (includes "Add another student")
+  // Edit parent / family page
   if (view.type === 'edit_family') {
-    const allFamStudents = students.filter((s) => s.familyId === view.family.id);
+    const allFamStudents = students.filter(
+      (s) => s.familyId === view.family.id,
+    );
     const isSingleStudentFamily = allFamStudents.length <= 1;
 
     return (
       <form onSubmit={handleSubmitEditFamily} className="space-y-5 pb-12">
         <div className="flex items-center justify-between gap-3">
-          <h2 className="text-[20px] font-bold text-foreground">
+          <h2 className="text-[20px] font-bold text-foreground truncate">
             {isSingleStudentFamily
               ? t('people.editParent')
               : t('people.editFamily')}
@@ -831,7 +862,15 @@ export function PeopleScreen({
             type="button"
             variant="outline"
             size="sm"
-            onClick={() => setView({ type: 'list' })}
+            onClick={() =>
+              view.returnFamilyId
+                ? setView({
+                    type: 'parent_detail',
+                    familyId: view.returnFamilyId,
+                  })
+                : setView({ type: 'list' })
+            }
+            className="shrink-0"
           >
             <ArrowLeft className="w-4 h-4" />
             <span>{t('common.back')}</span>
@@ -905,7 +944,9 @@ export function PeopleScreen({
           type="button"
           variant="secondary"
           size="lg"
-          onClick={() => openAddStudentToFamily(view.family.id)}
+          onClick={() =>
+            openAddStudentToFamily(view.family.id, view.returnFamilyId)
+          }
           className="w-full min-h-[52px] text-[16px]"
         >
           <UserPlus className="w-4 h-4" />
@@ -918,9 +959,12 @@ export function PeopleScreen({
   // Standalone Add / Edit Student form
   if (view.type === 'add_student' || view.type === 'edit_student') {
     return (
-      <form onSubmit={handleSubmitStandaloneStudent} className="space-y-5 pb-12">
+      <form
+        onSubmit={handleSubmitStandaloneStudent}
+        className="space-y-5 pb-12"
+      >
         <div className="flex items-center justify-between gap-3">
-          <h2 className="text-[20px] font-bold text-foreground">
+          <h2 className="text-[20px] font-bold text-foreground truncate">
             {view.type === 'add_student'
               ? t('people.newStudentTitle')
               : t('people.editStudentTitle')}
@@ -929,7 +973,15 @@ export function PeopleScreen({
             type="button"
             variant="outline"
             size="sm"
-            onClick={() => setView({ type: 'list' })}
+            onClick={() =>
+              view.returnFamilyId
+                ? setView({
+                    type: 'parent_detail',
+                    familyId: view.returnFamilyId,
+                  })
+                : setView({ type: 'list' })
+            }
+            className="shrink-0"
           >
             <ArrowLeft className="w-4 h-4" />
             <span>{t('common.back')}</span>
@@ -959,38 +1011,270 @@ export function PeopleScreen({
   const hiddenCount =
     families.filter((f) => !f.active).length +
     students.filter((s) => !s.active && activeFamilyIds.has(s.familyId)).length;
+  const effectiveShowHidden = showHidden && hiddenCount > 0;
 
-  const visibleFamilies = families.filter((f) => showHidden || f.active);
+  // Parent detail page: parent contact card + collapsed student cards (accordion, one open at a time)
+  if (view.type === 'parent_detail') {
+    const family = families.find((f) => f.id === view.familyId);
+    if (!family) {
+      return (
+        <div className="space-y-4 pb-12">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setView({ type: 'list' })}
+          >
+            <ArrowLeft className="w-4 h-4" />
+            <span>{t('common.back')}</span>
+          </Button>
+        </div>
+      );
+    }
+
+    const famStudents = students.filter(
+      (s) => s.familyId === family.id && (effectiveShowHidden || s.active),
+    );
+    const parentDisplayName = family.parentName?.trim() || family.name;
+
+    return (
+      <div className="space-y-5 pb-12">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-[20px] font-bold text-foreground truncate">
+            {parentDisplayName}
+          </h2>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setView({ type: 'list' })}
+            className="shrink-0"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            <span>{t('common.back')}</span>
+          </Button>
+        </div>
+
+        {/* Parent or guardian contact card */}
+        <Card className={`p-4 space-y-3.5 ${!family.active ? 'opacity-70' : ''}`}>
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <div className="text-[12px] font-semibold text-muted-foreground">
+                {t('people.parentLabel')}
+              </div>
+              <div className="flex items-center gap-2 flex-wrap mt-0.5">
+                <span className="text-[16px] font-bold text-foreground truncate">
+                  {parentDisplayName}
+                </span>
+                {!family.active && (
+                  <Badge variant="muted">{t('common.hidden')}</Badge>
+                )}
+              </div>
+              <p className="text-[14px] text-muted-foreground mt-0.5">
+                {family.parentPhone}
+              </p>
+            </div>
+
+            <div className="flex items-center gap-1.5 shrink-0">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => openEditFamily(family, family.id)}
+                className="px-3"
+              >
+                <Pencil className="w-3.5 h-3.5" />
+                <span>{t('common.edit')}</span>
+              </Button>
+              {!family.active && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => void onToggleFamilyActive(family.id, true)}
+                  className="px-2.5 text-muted-foreground"
+                >
+                  {t('common.show')}
+                </Button>
+              )}
+            </div>
+          </div>
+
+          <ContactButtons
+            phone={family.parentPhone}
+            telegramUsername={family.parentTelegramUsername}
+          />
+        </Card>
+
+        {/* Students accordion list: one collapsed card per student showing only name and grade */}
+        <div className="space-y-3">
+          <div className="flex items-center justify-between gap-2 px-0.5">
+            <span className="text-[13px] font-semibold text-muted-foreground">
+              {t('people.studentsCount', { count: famStudents.length })}
+            </span>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => openAddStudentToFamily(family.id, family.id)}
+            >
+              <Plus className="w-4 h-4" />
+              <span>{t('people.addAnotherStudent')}</span>
+            </Button>
+          </div>
+
+          <div className="space-y-2.5">
+            {famStudents.map((student) => {
+              const gradeId = getGradeOnDate(studentGrades, student.id, today);
+              const grade = gradeId ? gradeById.get(gradeId) : undefined;
+              const monthlyHours = getExpectedHoursForMonth(
+                student.hoursPerWeek,
+              );
+              const isOpen = expandedStudentId === student.id;
+
+              return (
+                <Expander
+                  key={student.id}
+                  data-testid={`student-card-${student.id}`}
+                  title={student.name}
+                  badge={
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      {grade != null && (
+                        <Badge variant="default">
+                          {getLocalizedName(grade, lang)}
+                        </Badge>
+                      )}
+                      {!student.active && (
+                        <Badge variant="muted">{t('common.hidden')}</Badge>
+                      )}
+                    </div>
+                  }
+                  open={isOpen}
+                  onOpenChange={(nextOpen) =>
+                    setExpandedStudentId(nextOpen ? student.id : null)
+                  }
+                  className={!student.active ? 'opacity-70' : undefined}
+                >
+                  <div className="space-y-3 pt-2">
+                    <div className="space-y-1 text-[13px] text-muted-foreground">
+                      <p>
+                        {t('people.hoursPerWeekValue', {
+                          perWeek: student.hoursPerWeek,
+                          monthly: monthlyHours,
+                        })}
+                      </p>
+                      <p>
+                        {t('people.monthStartValue', {
+                          date: formatEthiopianDate(student.monthStart, lang),
+                        })}
+                      </p>
+                      {student.priceOverride != null && (
+                        <p className="font-semibold text-money-fg">
+                          {t('people.specialPrice', {
+                            price: formatBirr(student.priceOverride),
+                          })}
+                        </p>
+                      )}
+                      {student.phone && (
+                        <p>
+                          {t('people.phoneLabel')}: {student.phone}
+                        </p>
+                      )}
+                    </div>
+
+                    {student.phone && (
+                      <ContactButtons
+                        phone={student.phone}
+                        telegramUsername={student.telegramUsername}
+                      />
+                    )}
+
+                    <div className="flex items-center gap-2 pt-1">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => openEditStudent(student, family.id)}
+                        className="px-3.5"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                        <span>{t('common.edit')}</span>
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => {
+                          if (student.active && isOpen) {
+                            setExpandedStudentId(null);
+                          }
+                          void onToggleStudentActive(
+                            student.id,
+                            !student.active,
+                          );
+                        }}
+                        className="px-3 text-muted-foreground"
+                      >
+                        {student.active ? t('common.hide') : t('common.show')}
+                      </Button>
+                    </div>
+                  </div>
+                </Expander>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // First view: one row per parent showing only the student names
+  const parentRows = families
+    .map((family) => {
+      const allFamStudents = students.filter((s) => s.familyId === family.id);
+      const visibleFamStudents = effectiveShowHidden
+        ? allFamStudents
+        : allFamStudents.filter((s) => s.active);
+
+      const shouldShow = effectiveShowHidden
+        ? true
+        : family.active &&
+          (visibleFamStudents.length > 0 || allFamStudents.length === 0);
+
+      if (!shouldShow) {
+        return null;
+      }
+
+      const studentNamesLabel =
+        visibleFamStudents.length > 0
+          ? visibleFamStudents.map((s) => s.name).join(', ')
+          : family.name;
+
+      return {
+        family,
+        studentNamesLabel,
+        isHidden:
+          !family.active ||
+          (allFamStudents.length > 0 &&
+            allFamStudents.every((s) => !s.active)),
+      };
+    })
+    .filter((row): row is NonNullable<typeof row> => row !== null);
 
   return (
     <div className="space-y-5 pb-12">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-[20px] font-bold text-foreground">
+        <h2 className="text-[20px] font-bold text-foreground truncate">
           {t('people.title')}
         </h2>
         <Button
           type="button"
           size="sm"
           onClick={() => setAddMenuOpen(true)}
+          className="shrink-0"
         >
           {t('people.add')}
         </Button>
-      </div>
-
-      {/* Small Hidden (n) toggle chip */}
-      <div>
-        <button
-          type="button"
-          aria-pressed={showHidden}
-          onClick={() => setShowHidden((prev) => !prev)}
-          className={`inline-flex items-center rounded-full px-3.5 py-1.5 min-h-[36px] text-[13px] font-semibold transition-colors cursor-pointer ${
-            showHidden
-              ? 'bg-primary text-primary-foreground shadow-xs'
-              : 'bg-white/65 dark:bg-white/[0.07] text-muted-foreground hover:bg-white/85 dark:hover:bg-white/[0.12] border border-border'
-          }`}
-        >
-          {t('common.hiddenCount', { count: hiddenCount })}
-        </button>
       </div>
 
       {/* + Add menu Sheet */}
@@ -1020,7 +1304,7 @@ export function PeopleScreen({
               <button
                 type="button"
                 onClick={startSingleStudentFlow}
-                className="w-full min-h-[68px] rounded-[20px] bg-secondary/75 hover:bg-secondary p-4 text-left flex items-center gap-3.5 transition-colors cursor-pointer"
+                className="w-full min-h-[68px] rounded-[20px] bg-secondary/75 hover:bg-secondary p-4 text-left flex items-center gap-3.5 transition-colors motion-reduce:transition-none cursor-pointer"
               >
                 <div className="w-10 h-10 rounded-full bg-primary/12 text-primary flex items-center justify-center shrink-0">
                   <UserPlus className="w-5 h-5" />
@@ -1038,7 +1322,7 @@ export function PeopleScreen({
               <button
                 type="button"
                 onClick={startFamilyFlow}
-                className="w-full min-h-[68px] rounded-[20px] bg-secondary/75 hover:bg-secondary p-4 text-left flex items-center gap-3.5 transition-colors cursor-pointer"
+                className="w-full min-h-[68px] rounded-[20px] bg-secondary/75 hover:bg-secondary p-4 text-left flex items-center gap-3.5 transition-colors motion-reduce:transition-none cursor-pointer"
               >
                 <div className="w-10 h-10 rounded-full bg-primary/12 text-primary flex items-center justify-center shrink-0">
                   <Users className="w-5 h-5" />
@@ -1057,7 +1341,7 @@ export function PeopleScreen({
         </SheetContent>
       </Sheet>
 
-      {visibleFamilies.length === 0 ? (
+      {parentRows.length === 0 ? (
         <Card className="p-7 text-center space-y-2">
           <p className="text-[17px] font-semibold text-foreground">
             {t('people.emptyTitle')}
@@ -1067,314 +1351,37 @@ export function PeopleScreen({
           </p>
         </Card>
       ) : (
-        <div className="space-y-5">
-          {visibleFamilies.map((family) => {
-            const famStudents = students.filter(
-              (s) => s.familyId === family.id && (showHidden || s.active),
-            );
-            const isSingleStudent = famStudents.length === 1;
+        <Card className="overflow-hidden">
+          {parentRows.map(({ family, studentNamesLabel, isHidden }, idx) => (
+            <div key={family.id}>
+              {idx > 0 && <Separator />}
+              <ListRow
+                data-testid={`parent-row-${family.id}`}
+                title={studentNamesLabel}
+                onClick={() => openParentDetail(family.id)}
+                className={isHidden ? 'opacity-65' : undefined}
+              />
+            </div>
+          ))}
+        </Card>
+      )}
 
-            if (isSingleStudent) {
-              const student = famStudents[0];
-              const gradeId = getGradeOnDate(studentGrades, student.id, today);
-              const grade = gradeId ? gradeById.get(gradeId) : undefined;
-
-              return (
-                <Card
-                  key={family.id}
-                  className={`p-5 space-y-4 ${
-                    !family.active || !student.active ? 'opacity-65' : ''
-                  }`}
-                >
-                  {/* Student name first */}
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <h3 className="text-[18px] font-bold text-foreground">
-                          {student.name}
-                        </h3>
-                        {grade != null && (
-                          <Badge variant="default">
-                            {getLocalizedName(grade, lang)}
-                          </Badge>
-                        )}
-                        {(!family.active || !student.active) && (
-                          <Badge variant="muted">{t('common.hidden')}</Badge>
-                        )}
-                      </div>
-                      <p className="text-[13px] text-muted-foreground mt-1">
-                        {t('people.studentCycleSummary', {
-                          perWeek: student.hoursPerWeek,
-                          monthly: getExpectedHoursForMonth(student.hoursPerWeek),
-                          date: formatEthiopianDate(student.monthStart, lang),
-                        })}
-                      </p>
-                      {student.priceOverride != null && (
-                        <p className="text-[13px] font-semibold text-money-fg mt-1">
-                          {t('people.specialPrice', {
-                            price: formatBirr(student.priceOverride),
-                          })}
-                        </p>
-                      )}
-                    </div>
-
-                    <div className="flex gap-1.5 shrink-0">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => openEditStudent(student)}
-                        className="px-3"
-                      >
-                        <Pencil className="w-3.5 h-3.5" />
-                        <span>{t('common.edit')}</span>
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={() =>
-                          onToggleFamilyActive(family.id, !family.active)
-                        }
-                        className="px-2.5 text-muted-foreground"
-                      >
-                        {family.active ? t('common.hide') : t('common.show')}
-                      </Button>
-                    </div>
-                  </div>
-
-                  {student.phone && (
-                    <ContactButtons
-                      phone={student.phone}
-                      telegramUsername={student.telegramUsername}
-                    />
-                  )}
-
-                  <Separator />
-
-                  {/* Parent or guardian section */}
-                  <div className="space-y-3">
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <div className="text-[12px] font-semibold text-muted-foreground">
-                          {t('people.parentLabel')}
-                        </div>
-                        {family.parentName && (
-                          <p className="text-[15px] font-semibold text-foreground mt-0.5">
-                            {family.parentName}
-                          </p>
-                        )}
-                        <p className="text-[13px] text-muted-foreground mt-0.5">
-                          {family.parentPhone}
-                        </p>
-                      </div>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => openEditFamily(family)}
-                        className="px-3 shrink-0"
-                      >
-                        <Pencil className="w-3.5 h-3.5" />
-                        <span>{t('common.edit')}</span>
-                      </Button>
-                    </div>
-
-                    <ContactButtons
-                      phone={family.parentPhone}
-                      telegramUsername={family.parentTelegramUsername}
-                    />
-
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => openAddStudentToFamily(family.id)}
-                      className="w-full"
-                    >
-                      <Plus className="w-4 h-4" />
-                      <span>{t('people.addAnotherStudent')}</span>
-                    </Button>
-                  </div>
-                </Card>
-              );
-            }
-
-            const parentHeading = family.parentName?.trim()
-              ? family.parentName.trim()
-              : family.name;
-            const showFamilySubtitle =
-              Boolean(family.parentName?.trim()) &&
-              family.name.trim() !== family.parentName?.trim();
-
-            return (
-              <Card
-                key={family.id}
-                className={`p-5 space-y-4 ${!family.active ? 'opacity-65' : ''}`}
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <h3 className="text-[18px] font-bold text-foreground">
-                        {parentHeading}
-                      </h3>
-                      {!family.active && (
-                        <Badge variant="muted">{t('common.hidden')}</Badge>
-                      )}
-                    </div>
-                    {showFamilySubtitle && (
-                      <p className="text-[13px] text-muted-foreground mt-0.5">
-                        {family.name}
-                      </p>
-                    )}
-                    <p className="text-[13px] text-muted-foreground mt-0.5">
-                      {family.parentPhone}
-                    </p>
-                  </div>
-
-                  <div className="flex gap-1.5 shrink-0">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => openEditFamily(family)}
-                      className="px-3"
-                    >
-                      <Pencil className="w-3.5 h-3.5" />
-                      <span>{t('common.edit')}</span>
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() =>
-                        onToggleFamilyActive(family.id, !family.active)
-                      }
-                      className="px-3 text-muted-foreground"
-                    >
-                      {family.active ? t('common.hide') : t('common.show')}
-                    </Button>
-                  </div>
-                </div>
-
-                <ContactButtons
-                  phone={family.parentPhone}
-                  telegramUsername={family.parentTelegramUsername}
-                />
-
-                <Separator />
-
-                {/* Students grouped under this parent */}
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[13px] font-semibold text-muted-foreground">
-                      {t('people.studentsCount', { count: famStudents.length })}
-                    </span>
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => openAddStudentToFamily(family.id)}
-                    >
-                      <Plus className="w-4 h-4" />
-                      <span>{t('people.addAnotherStudent')}</span>
-                    </Button>
-                  </div>
-
-                  {famStudents.map((student) => {
-                    const gradeId = getGradeOnDate(
-                      studentGrades,
-                      student.id,
-                      today,
-                    );
-                    const grade = gradeId ? gradeById.get(gradeId) : undefined;
-                    return (
-                      <div
-                        key={student.id}
-                        className={`rounded-[20px] p-4 bg-secondary/55 space-y-3 ${
-                          !student.active ? 'opacity-65' : ''
-                        }`}
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-2 flex-wrap">
-                              <span className="text-[16px] font-bold text-foreground">
-                                {student.name}
-                              </span>
-                              {grade != null && (
-                                <Badge variant="default">
-                                  {getLocalizedName(grade, lang)}
-                                </Badge>
-                              )}
-                              {!student.active && (
-                                <Badge variant="muted">
-                                  {t('common.hidden')}
-                                </Badge>
-                              )}
-                            </div>
-                            <p className="text-[13px] text-muted-foreground mt-1">
-                              {t('people.studentCycleSummary', {
-                                perWeek: student.hoursPerWeek,
-                                monthly: getExpectedHoursForMonth(
-                                  student.hoursPerWeek,
-                                ),
-                                date: formatEthiopianDate(
-                                  student.monthStart,
-                                  lang,
-                                ),
-                              })}
-                            </p>
-                            {student.priceOverride != null && (
-                              <p className="text-[13px] font-semibold text-money-fg mt-1">
-                                {t('people.specialPrice', {
-                                  price: formatBirr(student.priceOverride),
-                                })}
-                              </p>
-                            )}
-                          </div>
-
-                          <div className="flex gap-1.5 shrink-0">
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              onClick={() => openEditStudent(student)}
-                              className="px-3"
-                            >
-                              {t('common.edit')}
-                            </Button>
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="sm"
-                              onClick={() =>
-                                onToggleStudentActive(
-                                  student.id,
-                                  !student.active,
-                                )
-                              }
-                              className="px-2.5 text-muted-foreground"
-                            >
-                              {student.active
-                                ? t('common.hide')
-                                : t('common.show')}
-                            </Button>
-                          </div>
-                        </div>
-
-                        {student.phone && (
-                          <ContactButtons
-                            phone={student.phone}
-                            telegramUsername={student.telegramUsername}
-                          />
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              </Card>
-            );
-          })}
+      {/* Small Hidden (n) chip at the bottom of the list — shown only when n > 0 */}
+      {hiddenCount > 0 && (
+        <div className="flex justify-center pt-1">
+          <button
+            type="button"
+            data-testid="hidden-students-chip"
+            aria-pressed={effectiveShowHidden}
+            onClick={() => setShowHidden((prev) => !prev)}
+            className={`inline-flex items-center rounded-full px-3.5 py-1.5 min-h-[36px] text-[13px] font-semibold transition-colors motion-reduce:transition-none cursor-pointer ${
+              effectiveShowHidden
+                ? 'bg-primary text-primary-foreground shadow-xs'
+                : 'bg-white/65 dark:bg-white/[0.07] text-muted-foreground hover:bg-white/85 dark:hover:bg-white/[0.12] border border-border'
+            }`}
+          >
+            {t('common.hiddenCount', { count: hiddenCount })}
+          </button>
         </div>
       )}
     </div>

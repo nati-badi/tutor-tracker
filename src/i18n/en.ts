@@ -5,7 +5,7 @@ export const en: Record<keyof typeof am, string> = {
   'app.name': 'Tutor Tracker',
   'nav.home': 'Home',
   'nav.history': 'History',
-  'nav.people': 'People',
+  'nav.people': 'My students',
   'nav.settings': 'Settings',
 
   // Common
@@ -46,7 +46,7 @@ export const en: Record<keyof typeof am, string> = {
   'home.later': 'Later',
   'home.emptyTitle': 'No families yet',
   'home.emptySubtitle': 'Tap below to load sample demo data.',
-  'home.emptySubtitleNoDemo': 'Add a family and student in People to get started.',
+  'home.emptySubtitleNoDemo': 'Add a family and student in My students to get started.',
   'home.demoBanner': 'You are looking at demo data',
   'home.removeDemoData': 'Remove demo data',
   'home.confirmRemoveDemo': 'Remove all demo data? Your real records will stay.',
@@ -170,8 +170,8 @@ export const en: Record<keyof typeof am, string> = {
   'history.monthEarly': '{hours} hrs early',
   'history.monthOnTrack': 'On track',
 
-  // People
-  'people.title': 'Families & students',
+  // My students
+  'people.title': 'My students',
   'people.add': '+ Add',
   'people.addMenuTitle': 'What would you like to add?',
   'people.addStudentOption': 'Add a student',
@@ -208,12 +208,31 @@ export const en: Record<keyof typeof am, string> = {
   'people.studentPhone': 'Student phone (optional)',
   'people.studentTelegram': 'Student Telegram @username (optional)',
   'people.studentCycleSummary': '{perWeek} hrs/wk ({monthly} hrs/month) · Month from {date}',
+  'people.hoursPerWeekValue': '{perWeek} hrs/week ({monthly} hrs/month)',
+  'people.monthStartValue': 'Month start: {date}',
+  'people.phoneLabel': 'Phone',
   'people.specialPrice': 'Special price: {price} Birr/hr',
   'people.call': 'Call',
   'people.telegram': 'Telegram',
   'people.whatsapp': 'WhatsApp',
 
   // Settings
+  'settings.title': 'Settings',
+  'settings.security': 'Security',
+  'settings.pricesAndGrades': 'Prices and grades',
+  'settings.backupAndData': 'Backup and data',
+  'settings.appearance': 'Appearance',
+  'settings.help': 'Help',
+  'settings.dangerZone': 'Danger zone',
+  'settings.moreOptions': 'More options',
+  'settings.lockShort1Min': '1 minute',
+  'settings.lockShort5Min': '5 minutes',
+  'settings.lockShort15Min': '15 minutes',
+  'settings.lockShortNever': 'Never',
+  'settings.backupNotYet': 'Not yet',
+  'settings.helpTourValue': 'Tour',
+  'settings.helpTourDescription':
+    'Review how Home, logging lessons, and payments work.',
   'settings.gradesAndSubjects': 'Grades & subjects',
   'settings.gradesAndPrices': 'Grades & prices',
   'settings.gradesCount': '{count} grades',

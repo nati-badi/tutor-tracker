@@ -1015,7 +1015,7 @@ export default function App() {
           {/* Liquid Glass Floating Bottom Tab Bar */}
           {modal.type === 'none' && (
             <nav className="fixed bottom-3 left-3 right-3 z-20 pointer-events-none">
-              <div className="glass-dock pointer-events-auto max-w-lg mx-auto rounded-[24px] p-1.5 grid grid-cols-4 gap-1">
+              <div className="glass-dock pointer-events-auto max-w-lg mx-auto rounded-[24px] p-1.5 grid grid-cols-4 gap-0.5">
                 {(
                   [
                     { id: 'home', labelKey: 'nav.home', badge: dueCount, Icon: Home },
@@ -1035,7 +1035,7 @@ export default function App() {
                       key={id}
                       type="button"
                       onClick={() => setTab(id)}
-                      className={`min-h-[56px] rounded-[18px] py-1.5 px-1 flex flex-col items-center justify-center gap-0.5 relative cursor-pointer transition-colors ${
+                      className={`min-h-[56px] min-w-0 rounded-[18px] py-1.5 px-0.5 flex flex-col items-center justify-center gap-0.5 relative cursor-pointer transition-colors motion-reduce:transition-none ${
                         active
                           ? 'bg-primary text-primary-foreground font-bold shadow-xs'
                           : 'text-muted-foreground hover:text-foreground'
@@ -1045,11 +1045,11 @@ export default function App() {
                         className="w-5 h-5 shrink-0"
                         strokeWidth={active ? 2.25 : 1.85}
                       />
-                      <span className="text-[11px] leading-tight whitespace-nowrap">
+                      <span className="text-[10px] sm:text-[11px] leading-tight whitespace-nowrap max-w-full truncate">
                         {t(labelKey)}
                       </span>
                       {badge > 0 && (
-                        <span className="absolute top-1.5 right-2.5 min-w-[18px] h-[18px] rounded-full bg-destructive text-destructive-foreground text-[10px] font-bold flex items-center justify-center px-1 shadow-xs">
+                        <span className="absolute top-1.5 right-2 min-w-[18px] h-[18px] rounded-full bg-destructive text-destructive-foreground text-[10px] font-bold flex items-center justify-center px-1 shadow-xs">
                           {badge}
                         </span>
                       )}
