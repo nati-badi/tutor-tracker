@@ -1,8 +1,16 @@
-import { useId, useState } from 'react';
+import { Children, useId, useState } from 'react';
 import type * as React from 'react';
 import { ChevronDown } from 'lucide-react';
 import { useI18n } from '@/i18n';
 import { cn } from '@/lib/utils';
+
+export const MIN_MORE_EXPANDER_ITEMS = 3;
+
+export function countMoreExpanderItems(children: React.ReactNode): number {
+  return Children.toArray(children).filter(
+    (child) => !(typeof child === 'string' && child.trim() === ''),
+  ).length;
+}
 
 export interface MoreExpanderProps {
   title?: React.ReactNode;
@@ -41,6 +49,13 @@ export function MoreExpander({
   const isOpen = isControlled ? open : uncontrolledOpen;
   const panelId = useId();
   const resolvedTitle = title ?? t('common.more');
+  const itemCount = countMoreExpanderItems(children);
+
+  if (import.meta.env.DEV && itemCount < MIN_MORE_EXPANDER_ITEMS) {
+    console.warn(
+      `MoreExpander must hide at least ${MIN_MORE_EXPANDER_ITEMS} fields or actions (received ${itemCount}). Show 1 or 2 items directly on the screen instead.`,
+    );
+  }
 
   function handleToggle() {
     const next = !isOpen;
@@ -53,6 +68,8 @@ export function MoreExpander({
   return (
     <div
       data-testid={dataTestId}
+      data-more-expander="true"
+      data-item-count={itemCount}
       data-state={isOpen ? 'open' : 'closed'}
       className={cn(
         variant === 'card'

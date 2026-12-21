@@ -147,6 +147,7 @@ describe('Reorganised progressive-disclosure screens', () => {
 
     const moreDetails = container.querySelector('[data-testid="log-session-more-details"]');
     expect(moreDetails?.getAttribute('data-state')).toBe('closed');
+    expect(Number(moreDetails?.getAttribute('data-item-count'))).toBeGreaterThanOrEqual(3);
 
     // Last time card starts collapsed (one line, topic hidden)
     const lastTimeCard = container.querySelector('[data-testid="last-time-card"]');
@@ -163,7 +164,7 @@ describe('Reorganised progressive-disclosure screens', () => {
     expect(lastTimeCard?.textContent).toContain('Quadratic equations');
   });
 
-  it('AddPaymentScreen puts note under More and shows settlement preview only after typing an amount', async () => {
+  it('AddPaymentScreen shows optional Note directly under amount and settlement preview after typing an amount', async () => {
     await act(async () => {
       root.render(
         <I18nProvider lang="en">
@@ -179,11 +180,10 @@ describe('Reorganised progressive-disclosure screens', () => {
       );
     });
 
-    expect(
-      container
-        .querySelector('[data-testid="add-payment-more"]')
-        ?.getAttribute('data-state'),
-    ).toBe('closed');
+    expect(container.querySelector('[data-testid="add-payment-more"]')).toBeNull();
+    expect(container.querySelector('[data-more-expander="true"]')).toBeNull();
+    expect(container.querySelector('#add-payment-note')).not.toBeNull();
+    expect(container.textContent).toContain('Note (optional)');
     expect(
       container.querySelector('[data-testid="payment-settlement-preview"]'),
     ).toBeNull();
@@ -259,7 +259,7 @@ describe('Reorganised progressive-disclosure screens', () => {
     expect(container.querySelector('[data-testid="history-row-ses-2"]')).not.toBeNull();
   });
 
-  it('ParentMessageModal puts Show each lesson switch under More (closed by default)', async () => {
+  it('ParentMessageModal shows Show each lesson switch directly under the message (no More expander)', async () => {
     await act(async () => {
       root.render(
         <I18nProvider lang="en">
@@ -278,11 +278,11 @@ describe('Reorganised progressive-disclosure screens', () => {
     const sheet = document.querySelector('[data-testid="parent-message-sheet"]')!;
     expect(sheet.textContent).toContain('Copy message');
     expect(sheet.textContent).toContain('Open WhatsApp');
-    expect(
-      sheet
-        .querySelector('[data-testid="parent-message-more"]')
-        ?.getAttribute('data-state'),
-    ).toBe('closed');
+    expect(sheet.querySelector('[data-testid="parent-message-more"]')).toBeNull();
+    expect(sheet.querySelector('[data-more-expander="true"]')).toBeNull();
+    const toggle = sheet.querySelector('button[role="switch"]');
+    expect(toggle).not.toBeNull();
+    expect(toggle?.getAttribute('aria-checked')).toBe('false');
   });
 
   it('HomeScreen shows alerts first, collapsible blocks with main numbers, and at most 2 insight lines', async () => {

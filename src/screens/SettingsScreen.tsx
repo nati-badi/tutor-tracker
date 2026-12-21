@@ -32,7 +32,6 @@ import {
 } from '@/components/ui/field-label';
 import { Input } from '@/components/ui/input';
 import { ListRow } from '@/components/ui/list-row';
-import { MoreExpander } from '@/components/ui/more-expander';
 import { Separator } from '@/components/ui/separator';
 import { Textarea } from '@/components/ui/textarea';
 import { useDepthBackHandler } from '@/lib/useBackHandler';
@@ -215,9 +214,11 @@ export function SettingsScreen({
   const [newGradeName, setNewGradeName] = useState('');
   const [newGradeNameTouched, setNewGradeNameTouched] = useState(false);
   const [newGradePriceBirr, setNewGradePriceBirr] = useState('');
+  const [newGradePriceTouched, setNewGradePriceTouched] = useState(false);
 
   const [editingGradeId, setEditingGradeId] = useState<string | null>(null);
   const [editPriceBirr, setEditPriceBirr] = useState('');
+  const [editPriceTouched, setEditPriceTouched] = useState(false);
   const [editGradeName, setEditGradeName] = useState('');
   const [editGradeNameTouched, setEditGradeNameTouched] = useState(false);
   const [confirmDeleteGrade, setConfirmDeleteGrade] = useState(false);
@@ -455,6 +456,7 @@ export function SettingsScreen({
     setNewGradeName('');
     setNewGradeNameTouched(false);
     setNewGradePriceBirr('');
+    setNewGradePriceTouched(false);
     setSheetError(null);
     setAddGradeOpen(true);
   }
@@ -462,26 +464,18 @@ export function SettingsScreen({
   async function handleAddGradeSave() {
     setSheetError(null);
     setNewGradeNameTouched(true);
+    setNewGradePriceTouched(true);
     const nameError = validateItemName({
       value: newGradeName,
       existingItems: grades,
       lang,
     });
     if (nameError !== null) return;
-    if (
-      newGradePriceBirr.trim() !== '' &&
-      validatePositiveBirr(newGradePriceBirr, false) !== null
-    ) {
+    if (validatePositiveBirr(newGradePriceBirr, true) !== null) {
       return;
     }
 
-    const priceBirr = newGradePriceBirr.trim()
-      ? Number(newGradePriceBirr)
-      : NaN;
-    const initialPriceSantim =
-      Number.isFinite(priceBirr) && priceBirr > 0
-        ? birrToSantim(priceBirr)
-        : undefined;
+    const initialPriceSantim = birrToSantim(Number(newGradePriceBirr.trim()));
 
     try {
       await onAddGrade({ name: newGradeName.trim(), initialPriceSantim });
@@ -498,6 +492,7 @@ export function SettingsScreen({
     setEditPriceBirr(
       currentPrice ? String(santimToBirr(currentPrice.pricePerHour)) : '',
     );
+    setEditPriceTouched(false);
     setEditGradeName(getLocalizedName(grade, lang));
     setEditGradeNameTouched(false);
     setConfirmDeleteGrade(false);
@@ -507,6 +502,7 @@ export function SettingsScreen({
   async function handleEditGradeSave() {
     setSheetError(null);
     setEditGradeNameTouched(true);
+    setEditPriceTouched(true);
     if (!editingGradeId) return;
     const grade = grades.find((g) => g.id === editingGradeId);
     if (!grade) return;
@@ -519,21 +515,15 @@ export function SettingsScreen({
     });
     if (nameError !== null) return;
 
-    if (
-      editPriceBirr.trim() !== '' &&
-      validatePositiveBirr(editPriceBirr, false) !== null
-    ) {
+    if (validatePositiveBirr(editPriceBirr, true) !== null) {
       return;
     }
 
     try {
       const currentPrice = getCurrentGradePrice(gradePrices, grade.id, today);
-      const parsedBirr = editPriceBirr.trim() ? Number(editPriceBirr) : NaN;
-      if (Number.isFinite(parsedBirr) && parsedBirr > 0) {
-        const nextSantim = birrToSantim(parsedBirr);
-        if (!currentPrice || currentPrice.pricePerHour !== nextSantim) {
-          await onSetGradePrice(grade.id, nextSantim);
-        }
+      const nextSantim = birrToSantim(Number(editPriceBirr.trim()));
+      if (!currentPrice || currentPrice.pricePerHour !== nextSantim) {
+        await onSetGradePrice(grade.id, nextSantim);
       }
 
       const trimmedName = editGradeName.trim();
@@ -827,8 +817,8 @@ export function SettingsScreen({
             </form>
           </Card>
 
-          <MoreExpander title={t('settings.moreOptions')}>
-            <form onSubmit={handleSavePaymentNote} className="space-y-3.5 pt-2">
+          <Card className="p-5">
+            <form onSubmit={handleSavePaymentNote} className="space-y-3.5">
               <div className="space-y-1.5">
                 <FieldLabel htmlFor="settings-payment-note" optional className="text-sm">
                   {t('settings.paymentNote')}
@@ -855,7 +845,7 @@ export function SettingsScreen({
                     : t('settings.saveMessageSettings')}
               </Button>
             </form>
-          </MoreExpander>
+          </Card>
         </div>
       );
     }
@@ -1117,14 +1107,16 @@ export function SettingsScreen({
 
     // 3. Prices and grades — one row per grade + Add grade, sheet on tap
     if (subScreen === 'prices_and_grades') {
+      const editPriceCode = validatePositiveBirr(editPriceBirr, true);
       const editPriceErr =
-        editPriceBirr.trim() !== '' &&
-        validatePositiveBirr(editPriceBirr, false) !== null
+        editPriceCode === 'must_be_positive' ||
+        (editPriceCode === 'required' && editPriceTouched)
           ? t('validation.invalidPrice')
           : null;
+      const newGradePriceCode = validatePositiveBirr(newGradePriceBirr, true);
       const newGradePriceErr =
-        newGradePriceBirr.trim() !== '' &&
-        validatePositiveBirr(newGradePriceBirr, false) !== null
+        newGradePriceCode === 'must_be_positive' ||
+        (newGradePriceCode === 'required' && newGradePriceTouched)
           ? t('validation.invalidPrice')
           : null;
       const newGradeNameCode = validateItemName({
@@ -1238,7 +1230,7 @@ export function SettingsScreen({
             )}
           </div>
 
-          {/* Edit grade sheet: one price field, Name and Hide under More */}
+          {/* Edit grade sheet: Name, Price, and a small Hide text button */}
           <BottomSheet
             open={editingGrade != null}
             onOpenChange={(open) => {
@@ -1246,25 +1238,48 @@ export function SettingsScreen({
             }}
             title={editingGrade ? getLocalizedName(editingGrade, lang) : ''}
             onSave={handleEditGradeSave}
-            saveDisabled={Boolean(editPriceErr) || editGradeNameCode !== null}
+            saveDisabled={editPriceCode !== null || editGradeNameCode !== null}
             data-testid="edit-grade-sheet"
           >
             {editingGrade && (
               <div className="space-y-4">
+                <div className="space-y-1.5">
+                  <FieldLabel htmlFor="settings-edit-grade-name" required className="text-sm">
+                    {t('settings.nameLabel')}
+                  </FieldLabel>
+                  <Input
+                    id="settings-edit-grade-name"
+                    type="text"
+                    required
+                    value={editGradeName}
+                    onChange={(e) => setEditGradeName(e.target.value)}
+                    onBlur={() => setEditGradeNameTouched(true)}
+                    aria-invalid={Boolean(editGradeNameErr)}
+                    placeholder={
+                      lang === 'en'
+                        ? t('settings.gradeEnPlaceholder')
+                        : t('settings.gradeAmPlaceholder')
+                    }
+                  />
+                  <FieldError message={editGradeNameErr} />
+                </div>
+
                 <div className="space-y-1.5">
                   <FieldLabel htmlFor="settings-edit-grade-price" required className="text-sm">
                     {t('settings.priceLabel')}
                   </FieldLabel>
                   <Input
                     id="settings-edit-grade-price"
-                    type="number"
-                    inputMode="numeric"
-                    min="1"
-                    step="any"
+                    type="text"
+                    inputMode="decimal"
+                    required
                     value={editPriceBirr}
-                    onChange={(e) => setEditPriceBirr(e.target.value)}
+                    onChange={(e) => {
+                      setEditPriceBirr(e.target.value);
+                      setEditPriceTouched(true);
+                    }}
+                    onBlur={() => setEditPriceTouched(true)}
                     aria-invalid={Boolean(editPriceErr)}
-                    placeholder="450"
                   />
                   <FieldHint>{t('hint.priceExample')}</FieldHint>
                   <FieldError message={editPriceErr} />
@@ -1273,91 +1288,66 @@ export function SettingsScreen({
                   </p>
                 </div>
 
-                <MoreExpander variant="subtle" data-testid="edit-grade-more">
-                  <div className="space-y-3 pt-1">
-                    <div className="space-y-1.5">
-                      <FieldLabel htmlFor="settings-edit-grade-name" required className="text-xs">
-                        {t('settings.nameLabel')}
-                      </FieldLabel>
-                      <Input
-                        id="settings-edit-grade-name"
-                        type="text"
-                        required
-                        value={editGradeName}
-                        onChange={(e) => setEditGradeName(e.target.value)}
-                        onBlur={() => setEditGradeNameTouched(true)}
-                        aria-invalid={Boolean(editGradeNameErr)}
-                        placeholder={
-                          lang === 'en'
-                            ? t('settings.gradeEnPlaceholder')
-                            : t('settings.gradeAmPlaceholder')
-                        }
-                      />
-                      <FieldError message={editGradeNameErr} />
-                    </div>
+                <SaveErrorBanner message={sheetError} />
 
-                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    data-testid="edit-grade-hide-button"
+                    className="px-2 text-muted-foreground"
+                    onClick={async () => {
+                      await onToggleGradeActive(
+                        editingGrade.id,
+                        !editingGrade.active,
+                      );
+                      setEditingGradeId(null);
+                    }}
+                  >
+                    {editingGrade.active ? t('common.hide') : t('common.show')}
+                  </Button>
+                  {editingGradeDeletable && !confirmDeleteGrade && (
+                    <Button
+                      type="button"
+                      variant="destructiveSoft"
+                      size="sm"
+                      onClick={() => setConfirmDeleteGrade(true)}
+                    >
+                      {t('common.delete')}
+                    </Button>
+                  )}
+                </div>
+
+                {confirmDeleteGrade && (
+                  <div className="rounded-[14px] bg-due-bg p-3 flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-due-fg">
+                      {t('settings.confirmDeleteGrade')}
+                    </span>
+                    <div className="flex gap-2 shrink-0">
                       <Button
                         type="button"
-                        variant="secondary"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setConfirmDeleteGrade(false)}
+                      >
+                        {t('common.cancel')}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="destructive"
                         size="sm"
                         onClick={async () => {
-                          await onToggleGradeActive(
-                            editingGrade.id,
-                            !editingGrade.active,
-                          );
+                          await onDeleteGrade(editingGrade.id);
+                          setConfirmDeleteGrade(false);
                           setEditingGradeId(null);
                         }}
                       >
-                        {editingGrade.active
-                          ? t('common.hide')
-                          : t('common.show')}
+                        {t('common.delete')}
                       </Button>
-                      {editingGradeDeletable && !confirmDeleteGrade && (
-                        <Button
-                          type="button"
-                          variant="destructiveSoft"
-                          size="sm"
-                          onClick={() => setConfirmDeleteGrade(true)}
-                        >
-                          {t('common.delete')}
-                        </Button>
-                      )}
                     </div>
-
-                    {confirmDeleteGrade && (
-                      <div className="rounded-[14px] bg-due-bg p-3 flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-xs font-semibold text-due-fg">
-                          {t('settings.confirmDeleteGrade')}
-                        </span>
-                        <div className="flex gap-2 shrink-0">
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            onClick={() => setConfirmDeleteGrade(false)}
-                          >
-                            {t('common.cancel')}
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="destructive"
-                            size="sm"
-                            onClick={async () => {
-                              await onDeleteGrade(editingGrade.id);
-                              setConfirmDeleteGrade(false);
-                              setEditingGradeId(null);
-                            }}
-                          >
-                            {t('common.delete')}
-                          </Button>
-                        </div>
-                      </div>
-                    )}
                   </div>
-                </MoreExpander>
-
-                <SaveErrorBanner message={sheetError} />
+                )}
               </div>
             )}
           </BottomSheet>
@@ -1368,7 +1358,7 @@ export function SettingsScreen({
             onOpenChange={setAddGradeOpen}
             title={t('settings.addNewGrade')}
             onSave={handleAddGradeSave}
-            saveDisabled={newGradeNameCode !== null || Boolean(newGradePriceErr)}
+            saveDisabled={newGradeNameCode !== null || newGradePriceCode !== null}
             data-testid="add-grade-sheet"
           >
             <div className="space-y-3.5">
@@ -1393,19 +1383,21 @@ export function SettingsScreen({
                 <FieldError message={newGradeNameErr} />
               </div>
               <div className="space-y-1.5">
-                <FieldLabel htmlFor="settings-add-grade-price" optional className="text-sm">
-                  {t('settings.pricePerHourOptional')}
+                <FieldLabel htmlFor="settings-add-grade-price" required className="text-sm">
+                  {t('settings.priceLabel')}
                 </FieldLabel>
                 <Input
                   id="settings-add-grade-price"
-                  type="number"
-                  inputMode="numeric"
-                  min="1"
-                  step="any"
+                  type="text"
+                  inputMode="decimal"
+                  required
                   value={newGradePriceBirr}
-                  onChange={(e) => setNewGradePriceBirr(e.target.value)}
+                  onChange={(e) => {
+                    setNewGradePriceBirr(e.target.value);
+                    setNewGradePriceTouched(true);
+                  }}
+                  onBlur={() => setNewGradePriceTouched(true)}
                   aria-invalid={Boolean(newGradePriceErr)}
-                  placeholder="450"
                 />
                 <FieldHint>{t('hint.priceExample')}</FieldHint>
                 <FieldError message={newGradePriceErr} />
@@ -1540,28 +1532,26 @@ export function SettingsScreen({
                   <FieldError message={editSubjectNameErr} />
                 </div>
 
-                <MoreExpander variant="subtle" data-testid="edit-subject-more">
-                  <div className="space-y-3 pt-1">
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      onClick={async () => {
-                        await onToggleSubjectActive(
-                          editingSubject.id,
-                          !editingSubject.active,
-                        );
-                        setEditingSubjectId(null);
-                      }}
-                    >
-                      {editingSubject.active
-                        ? t('common.hide')
-                        : t('common.show')}
-                    </Button>
-                  </div>
-                </MoreExpander>
-
                 <SaveErrorBanner message={sheetError} />
+
+                <div className="pt-1">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    data-testid="edit-subject-hide-button"
+                    className="px-2 text-muted-foreground"
+                    onClick={async () => {
+                      await onToggleSubjectActive(
+                        editingSubject.id,
+                        !editingSubject.active,
+                      );
+                      setEditingSubjectId(null);
+                    }}
+                  >
+                    {editingSubject.active ? t('common.hide') : t('common.show')}
+                  </Button>
+                </div>
               </div>
             )}
           </BottomSheet>
@@ -1688,57 +1678,55 @@ export function SettingsScreen({
             />
           </Card>
 
-          <MoreExpander title={t('settings.moreOptions')}>
-            <div className="space-y-4 pt-2">
-              <form onSubmit={handleSaveBackupDays} className="space-y-2" noValidate>
-                <FieldLabel htmlFor="settings-backup-days" required className="text-sm">
-                  {t('settings.backupDaysLabel')}
-                </FieldLabel>
-                <div className="flex gap-2">
-                  <Input
-                    id="settings-backup-days"
-                    type="number"
-                    inputMode="numeric"
-                    min="0"
-                    value={backupEveryDays}
-                    onChange={(e) => setBackupEveryDays(e.target.value)}
-                    aria-invalid={Boolean(backupDaysErr)}
-                    className="flex-1 px-3 text-sm"
-                  />
-                  <Button
-                    type="submit"
-                    variant="accent"
-                    size="sm"
-                    disabled={savingBackupDays || Boolean(backupDaysErr)}
-                  >
-                    {savingBackupDays
-                      ? t('common.saving')
-                      : backupDaysSaved
-                        ? t('common.saved')
-                        : t('common.save')}
-                  </Button>
-                </div>
-                <FieldHint>{t('hint.backupDaysExample')}</FieldHint>
-                <FieldError message={backupDaysErr} />
-              </form>
+          <Card className="p-5 space-y-4">
+            <form onSubmit={handleSaveBackupDays} className="space-y-2" noValidate>
+              <FieldLabel htmlFor="settings-backup-days" required className="text-sm">
+                {t('settings.backupDaysLabel')}
+              </FieldLabel>
+              <div className="flex gap-2">
+                <Input
+                  id="settings-backup-days"
+                  type="number"
+                  inputMode="numeric"
+                  min="0"
+                  value={backupEveryDays}
+                  onChange={(e) => setBackupEveryDays(e.target.value)}
+                  aria-invalid={Boolean(backupDaysErr)}
+                  className="flex-1 px-3 text-sm"
+                />
+                <Button
+                  type="submit"
+                  variant="accent"
+                  size="sm"
+                  disabled={savingBackupDays || Boolean(backupDaysErr)}
+                >
+                  {savingBackupDays
+                    ? t('common.saving')
+                    : backupDaysSaved
+                      ? t('common.saved')
+                      : t('common.save')}
+                </Button>
+              </div>
+              <FieldHint>{t('hint.backupDaysExample')}</FieldHint>
+              <FieldError message={backupDaysErr} />
+            </form>
 
-              {import.meta.env.DEV && onLoadDemoData && (
-                <>
-                  <Separator />
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="lg"
-                    onClick={onLoadDemoData}
-                    disabled={seeding}
-                    className="w-full"
-                  >
-                    {seeding ? t('common.loading') : t('common.loadDemoData')}
-                  </Button>
-                </>
-              )}
-            </div>
-          </MoreExpander>
+            {import.meta.env.DEV && onLoadDemoData && (
+              <>
+                <Separator />
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="lg"
+                  onClick={onLoadDemoData}
+                  disabled={seeding}
+                  className="w-full"
+                >
+                  {seeding ? t('common.loading') : t('common.loadDemoData')}
+                </Button>
+              </>
+            )}
+          </Card>
 
           <BottomSheet
             open={showProtectionSheet}

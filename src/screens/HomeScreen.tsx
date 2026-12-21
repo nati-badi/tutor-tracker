@@ -19,7 +19,7 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { MoreExpander } from '@/components/ui/more-expander';
+import { Expander } from '@/components/ui/expander';
 import { Progress } from '@/components/ui/progress';
 import { Separator } from '@/components/ui/separator';
 import type {
@@ -501,7 +501,7 @@ export function HomeScreen({
           )}
 
           {/* 2) This week — shows main number, details open on tap */}
-          <MoreExpander
+          <Expander
             data-testid="home-block-week"
             icon={<Clock className="w-4 h-4" />}
             title={t('home.thisWeekTitle')}
@@ -586,10 +586,10 @@ export function HomeScreen({
                 </div>
               )}
             </div>
-          </MoreExpander>
+          </Expander>
 
           {/* 3) Money — shows main total owed, details open on tap */}
-          <MoreExpander
+          <Expander
             data-testid="home-block-money"
             icon={<Wallet className="w-4 h-4" />}
             title={t('home.moneyTitle')}
@@ -672,10 +672,10 @@ export function HomeScreen({
                 </div>
               </div>
             </div>
-          </MoreExpander>
+          </Expander>
 
           {/* 4) Trend — shows total hours, 8-week chart opens on tap */}
-          <MoreExpander
+          <Expander
             data-testid="home-block-trend"
             icon={<BarChart3 className="w-4 h-4" />}
             title={t('home.trendTitle')}
@@ -690,7 +690,7 @@ export function HomeScreen({
                 ariaLabel={t('home.trendAriaLabel')}
               />
             </div>
-          </MoreExpander>
+          </Expander>
 
           {/* 5) Insights — limited to two lines */}
           {visibleInsights.length > 0 && (

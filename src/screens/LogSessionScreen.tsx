@@ -408,93 +408,92 @@ export function LogSessionScreen({
             </section>
           </Card>
 
-          {/* 5. More details (closed by default) */}
+          {/* 5. More details (closed by default — hides 4 optional fields) */}
           <MoreExpander
             title={t('logSession.moreDetails')}
             data-testid="log-session-more-details"
+            contentClassName="space-y-5 pt-4"
           >
-            <div className="space-y-5 pt-2">
-              {/* Topic */}
-              <div className="space-y-1.5">
-                <FieldLabel htmlFor="log-session-topic" optional>
-                  {t('logSession.topic')}
-                </FieldLabel>
-                <Input
-                  id="log-session-topic"
-                  type="text"
-                  value={topic}
-                  onChange={(e) => setTopic(e.target.value)}
-                  placeholder={t('logSession.topicPlaceholder')}
-                />
-              </div>
+            {/* Topic */}
+            <div className="space-y-1.5">
+              <FieldLabel htmlFor="log-session-topic" optional>
+                {t('logSession.topic')}
+              </FieldLabel>
+              <Input
+                id="log-session-topic"
+                type="text"
+                value={topic}
+                onChange={(e) => setTopic(e.target.value)}
+                placeholder={t('logSession.topicPlaceholder')}
+              />
+            </div>
 
-              {/* Understanding 1..5 */}
-              <div className="space-y-2">
-                <FieldLabel optional>
-                  {t('logSession.understanding')}
-                </FieldLabel>
-                <div className="grid grid-cols-5 gap-2">
-                  {([1, 2, 3, 4, 5] as const).map((level) => {
-                    const selected = understanding === level;
-                    return (
-                      <button
-                        key={level}
-                        type="button"
-                        onClick={() =>
-                          setUnderstanding(selected ? undefined : level)
-                        }
-                        className={`min-h-[48px] rounded-[16px] font-bold text-[1.0625rem] transition-colors cursor-pointer ${
-                          selected
-                            ? 'bg-accent text-accent-foreground shadow-xs'
-                            : 'bg-secondary/75 text-foreground hover:bg-secondary'
-                        }`}
-                      >
-                        {level}
-                      </button>
-                    );
-                  })}
-                </div>
+            {/* Understanding 1..5 */}
+            <div className="space-y-2">
+              <FieldLabel optional>
+                {t('logSession.understanding')}
+              </FieldLabel>
+              <div className="grid grid-cols-5 gap-2">
+                {([1, 2, 3, 4, 5] as const).map((level) => {
+                  const selected = understanding === level;
+                  return (
+                    <button
+                      key={level}
+                      type="button"
+                      onClick={() =>
+                        setUnderstanding(selected ? undefined : level)
+                      }
+                      className={`min-h-[48px] rounded-[16px] font-bold text-[1.0625rem] transition-colors cursor-pointer ${
+                        selected
+                          ? 'bg-accent text-accent-foreground shadow-xs'
+                          : 'bg-secondary/75 text-foreground hover:bg-secondary'
+                      }`}
+                    >
+                      {level}
+                    </button>
+                  );
+                })}
               </div>
+            </div>
 
-              {/* Homework */}
-              <div className="space-y-2">
-                <FieldLabel optional>{t('logSession.homework')}</FieldLabel>
-                <div className="grid grid-cols-3 gap-2">
-                  {HOMEWORK_OPTIONS.map((opt) => {
-                    const selected = homework === opt.value;
-                    return (
-                      <button
-                        key={opt.value}
-                        type="button"
-                        onClick={() =>
-                          setHomework(selected ? undefined : opt.value)
-                        }
-                        className={`min-h-[48px] rounded-[16px] px-2 py-2 text-center text-sm font-semibold leading-snug break-words transition-colors cursor-pointer ${
-                          selected
-                            ? 'bg-accent text-accent-foreground shadow-xs'
-                            : 'bg-secondary/75 text-foreground hover:bg-secondary'
-                        }`}
-                      >
-                        {t(opt.labelKey)}
-                      </button>
-                    );
-                  })}
-                </div>
+            {/* Homework */}
+            <div className="space-y-2">
+              <FieldLabel optional>{t('logSession.homework')}</FieldLabel>
+              <div className="grid grid-cols-3 gap-2">
+                {HOMEWORK_OPTIONS.map((opt) => {
+                  const selected = homework === opt.value;
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() =>
+                        setHomework(selected ? undefined : opt.value)
+                      }
+                      className={`min-h-[48px] rounded-[16px] px-2 py-2 text-center text-sm font-semibold leading-snug break-words transition-colors cursor-pointer ${
+                        selected
+                          ? 'bg-accent text-accent-foreground shadow-xs'
+                          : 'bg-secondary/75 text-foreground hover:bg-secondary'
+                      }`}
+                    >
+                      {t(opt.labelKey)}
+                    </button>
+                  );
+                })}
               </div>
+            </div>
 
-              {/* Next lesson plan */}
-              <div className="space-y-1.5">
-                <FieldLabel htmlFor="log-session-next-plan" optional>
-                  {t('logSession.nextPlan')}
-                </FieldLabel>
-                <Textarea
-                  id="log-session-next-plan"
-                  rows={2}
-                  value={nextPlan}
-                  onChange={(e) => setNextPlan(e.target.value)}
-                  placeholder={t('logSession.nextPlanPlaceholder')}
-                />
-              </div>
+            {/* Next lesson plan */}
+            <div className="space-y-1.5">
+              <FieldLabel htmlFor="log-session-next-plan" optional>
+                {t('logSession.nextPlan')}
+              </FieldLabel>
+              <Textarea
+                id="log-session-next-plan"
+                rows={2}
+                value={nextPlan}
+                onChange={(e) => setNextPlan(e.target.value)}
+                placeholder={t('logSession.nextPlanPlaceholder')}
+              />
             </div>
           </MoreExpander>
 

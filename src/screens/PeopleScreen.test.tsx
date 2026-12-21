@@ -253,11 +253,13 @@ describe('PeopleScreen (My students)', () => {
     // Step 1: Student (name, grade, hours per week; optional fields under More closed by default)
     const step1 = container.querySelector('[data-testid="people-wizard-step1"]');
     expect(step1).not.toBeNull();
-    expect(
-      container
-        .querySelector('[data-testid="student-more-fields"]')
-        ?.getAttribute('data-state'),
-    ).toBe('closed');
+    const studentMore = container.querySelector('[data-testid="student-more-fields"]');
+    expect(studentMore?.getAttribute('data-state')).toBe('closed');
+    expect(Number(studentMore?.getAttribute('data-item-count'))).toBeGreaterThanOrEqual(3);
+    const priceOverrideInput = container.querySelector('#people-student-price') as HTMLInputElement;
+    expect(priceOverrideInput.type).toBe('text');
+    expect(priceOverrideInput.getAttribute('inputmode')).toBe('decimal');
+    expect(priceOverrideInput.placeholder).toBe('');
 
     const stuNameInput = container.querySelector('input[type="text"]') as HTMLInputElement;
     const stuHoursInput = container.querySelector('#people-student-hours') as HTMLInputElement;
@@ -278,7 +280,7 @@ describe('PeopleScreen (My students)', () => {
       stuHoursInput.dispatchEvent(new Event('change', { bubbles: true }));
     });
 
-    // Next -> Step 2: Parent or guardian
+    // Next -> Step 2: Parent or guardian (optional Telegram shown directly, no More expander)
     await act(async () => {
       container
         .querySelector('form')
@@ -286,11 +288,10 @@ describe('PeopleScreen (My students)', () => {
     });
     const step2 = container.querySelector('[data-testid="people-wizard-step2"]');
     expect(step2).not.toBeNull();
-    expect(
-      container
-        .querySelector('[data-testid="parent-more-fields"]')
-        ?.getAttribute('data-state'),
-    ).toBe('closed');
+    expect(container.querySelector('[data-testid="parent-more-fields"]')).toBeNull();
+    expect(container.querySelector('[data-more-expander="true"]')).toBeNull();
+    expect(container.querySelector('#people-wizard-parent-tg')).not.toBeNull();
+    expect(step2?.textContent).toContain('(optional)');
 
     const phoneInput = container.querySelector('input[type="tel"]') as HTMLInputElement;
     await act(async () => {

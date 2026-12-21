@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { Check, Copy, MessageCircle, Send } from 'lucide-react';
 import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { Button } from '@/components/ui/button';
-import { MoreExpander } from '@/components/ui/more-expander';
 import { Textarea } from '@/components/ui/textarea';
 import { HelpButton } from './HelpButton';
 import type { Family, Payment, Session, Student, Subject } from '../db/types';
@@ -156,30 +155,31 @@ export function ParentMessageModal({
           </p>
         </div>
 
-        {/* "Show each lesson" switch goes under More (closed by default) */}
-        <MoreExpander variant="subtle" data-testid="parent-message-more">
-          <div className="flex items-center justify-between gap-3 pt-1">
-            <span className="text-sm font-semibold text-foreground break-words">
-              {t('parentMessage.showEachLesson')}
-            </span>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={showEachLesson}
-              aria-label={t('parentMessage.showEachLesson')}
-              onClick={handleToggleShowEachLesson}
-              className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors cursor-pointer ${
-                showEachLesson ? 'bg-primary' : 'bg-border'
+        {/* "Show each lesson" switch directly under the message */}
+        <div
+          data-testid="parent-message-show-lessons"
+          className="rounded-[18px] bg-secondary/45 border border-border/60 px-4 py-3 flex items-center justify-between gap-3"
+        >
+          <span className="text-sm font-semibold text-foreground break-words">
+            {t('parentMessage.showEachLesson')}
+          </span>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={showEachLesson}
+            aria-label={t('parentMessage.showEachLesson')}
+            onClick={handleToggleShowEachLesson}
+            className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors cursor-pointer ${
+              showEachLesson ? 'bg-primary' : 'bg-border'
+            }`}
+          >
+            <span
+              className={`inline-block h-5 w-5 rounded-full bg-white shadow-xs transition-transform ${
+                showEachLesson ? 'translate-x-6' : 'translate-x-1'
               }`}
-            >
-              <span
-                className={`inline-block h-5 w-5 rounded-full bg-white shadow-xs transition-transform ${
-                  showEachLesson ? 'translate-x-6' : 'translate-x-1'
-                }`}
-              />
-            </button>
-          </div>
-        </MoreExpander>
+            />
+          </button>
+        </div>
 
         {statusMessage && (
           <div className="rounded-[18px] bg-paid-bg text-paid-fg px-4 py-3 text-sm font-semibold flex items-center gap-2">

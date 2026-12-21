@@ -5,7 +5,9 @@ import { cn } from '@/lib/utils';
 
 export interface ExpanderProps {
   title: React.ReactNode;
+  value?: React.ReactNode;
   badge?: React.ReactNode;
+  icon?: React.ReactNode;
   open?: boolean;
   defaultOpen?: boolean;
   onOpenChange?: (open: boolean) => void;
@@ -18,7 +20,9 @@ export interface ExpanderProps {
 
 export function Expander({
   title,
+  value,
   badge,
+  icon,
   open,
   defaultOpen = false,
   onOpenChange,
@@ -57,18 +61,30 @@ export function Expander({
           headerClassName,
         )}
       >
-        <div className="flex items-center gap-2 min-w-0 flex-1 flex-wrap">
+        <div className="flex items-center gap-2.5 min-w-0 flex-1 flex-wrap">
+          {icon && (
+            <span className="shrink-0 text-primary dark:text-foreground">
+              {icon}
+            </span>
+          )}
           <span className="text-[0.9375rem] font-bold text-foreground leading-snug break-words">
             {title}
           </span>
           {badge}
         </div>
-        <ChevronDown
-          className={cn(
-            'w-4 h-4 text-muted-foreground shrink-0 transition-transform duration-150 motion-reduce:transition-none',
-            isOpen && 'rotate-180',
+        <div className="flex items-center gap-2 shrink-0 max-w-[50%]">
+          {value != null && value !== '' && (
+            <span className="text-[0.9375rem] font-bold text-foreground tabular-nums text-right break-words">
+              {value}
+            </span>
           )}
-        />
+          <ChevronDown
+            className={cn(
+              'w-4 h-4 text-muted-foreground shrink-0 transition-transform duration-150 motion-reduce:transition-none',
+              isOpen && 'rotate-180',
+            )}
+          />
+        </div>
       </button>
 
       <div

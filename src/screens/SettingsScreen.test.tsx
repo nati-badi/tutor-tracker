@@ -168,7 +168,7 @@ describe('SettingsScreen', () => {
     expect(container.querySelector('h2')?.textContent).toBe('ቅንብር');
   });
 
-  it('saves Profile settings (name, language, and payment note under More options)', async () => {
+  it('saves Profile settings (name, language, and payment note shown directly without More)', async () => {
     const spies = await renderSettings({ lang: 'en' });
 
     await act(async () => {
@@ -199,17 +199,11 @@ describe('SettingsScreen', () => {
       language: 'am',
     });
 
-    const moreBtn = Array.from(container.querySelectorAll('button')).find((b) =>
-      b.textContent?.includes('More options'),
-    );
-    expect(moreBtn?.getAttribute('aria-expanded')).toBe('false');
-
-    await act(async () => {
-      moreBtn?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    });
-    expect(moreBtn?.getAttribute('aria-expanded')).toBe('true');
+    // No "More options" expander on Profile — payment note is directly visible
+    expect(container.querySelector('[data-more-expander="true"]')).toBeNull();
 
     const noteArea = container.querySelector('textarea') as HTMLTextAreaElement;
+    expect(noteArea).not.toBeNull();
     await act(async () => {
       setInputValue(noteArea, 'Bank transfer');
     });
@@ -361,15 +355,19 @@ describe('SettingsScreen', () => {
     const hiddenGradesChip = container.querySelector('[data-testid="hidden-grades-chip"]');
     expect(hiddenGradesChip?.textContent).toBe('Hidden (1)');
 
-    // Tapping Grade 10 opens sheet with price field; Rename and Hide under More
+    // Tapping Grade 10 opens sheet with Name, Price, and a small Hide button (no expander)
     await act(async () => {
       grade10Row?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     });
     const editGradeSheet = document.querySelector('[data-testid="edit-grade-sheet"]')!;
-    const priceInput = editGradeSheet.querySelector('input[type="number"]') as HTMLInputElement;
+    const priceInput = editGradeSheet.querySelector('#settings-edit-grade-price') as HTMLInputElement;
     expect(priceInput.value).toBe('450');
-    const editGradeMore = editGradeSheet.querySelector('[data-testid="edit-grade-more"]');
-    expect(editGradeMore?.getAttribute('data-state')).toBe('closed');
+    expect(priceInput.type).toBe('text');
+    expect(priceInput.getAttribute('inputmode')).toBe('decimal');
+    expect(priceInput.placeholder).toBe('');
+    expect(editGradeSheet.querySelector('[data-testid="edit-grade-more"]')).toBeNull();
+    expect(editGradeSheet.querySelector('[data-more-expander="true"]')).toBeNull();
+    expect(editGradeSheet.querySelector('[data-testid="edit-grade-hide-button"]')?.textContent).toBe('Hide');
 
     await act(async () => {
       setInputValue(priceInput, '460');
@@ -381,16 +379,19 @@ describe('SettingsScreen', () => {
     });
     expect(spies.onSetGradePrice).toHaveBeenCalledWith('grade-10', 46000);
 
-    // Add grade opens sheet with one Name field and optional Price
+    // Add grade opens sheet with required Name and required Price (no spinner, empty placeholder)
     await act(async () => {
       container
         .querySelector('[data-testid="add-grade-button"]')
         ?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     });
     const addGradeSheet = document.querySelector('[data-testid="add-grade-sheet"]')!;
-    const addGradeName = addGradeSheet.querySelector('input[type="text"]') as HTMLInputElement;
-    const addGradePrice = addGradeSheet.querySelector('input[type="number"]') as HTMLInputElement;
-    expect(addGradeSheet.querySelectorAll('input[type="text"]').length).toBe(1);
+    const addGradeName = addGradeSheet.querySelector('#settings-add-grade-name') as HTMLInputElement;
+    const addGradePrice = addGradeSheet.querySelector('#settings-add-grade-price') as HTMLInputElement;
+    expect(addGradePrice.type).toBe('text');
+    expect(addGradePrice.getAttribute('inputmode')).toBe('decimal');
+    expect(addGradePrice.placeholder).toBe('');
+    expect(addGradeSheet.textContent).toContain('Example: 450');
     await act(async () => {
       setInputValue(addGradeName, 'Grade 12');
       setInputValue(addGradePrice, '500');
@@ -425,16 +426,14 @@ describe('SettingsScreen', () => {
       'Hidden (1)',
     );
 
-    // Tap Math -> edit sheet with single Name field + More closed by default
+    // Tap Math -> edit sheet with Name + small Hide button directly (no expander)
     await act(async () => {
       mathRow?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     });
     const editSubjectSheet = document.querySelector('[data-testid="edit-subject-sheet"]')!;
-    expect(
-      editSubjectSheet
-        .querySelector('[data-testid="edit-subject-more"]')
-        ?.getAttribute('data-state'),
-    ).toBe('closed');
+    expect(editSubjectSheet.querySelector('[data-testid="edit-subject-more"]')).toBeNull();
+    expect(editSubjectSheet.querySelector('[data-more-expander="true"]')).toBeNull();
+    expect(editSubjectSheet.querySelector('[data-testid="edit-subject-hide-button"]')?.textContent).toBe('Hide');
     expect(editSubjectSheet.querySelectorAll('input[type="text"]').length).toBe(1);
     const subjNameInput = editSubjectSheet.querySelector('input[type="text"]') as HTMLInputElement;
     await act(async () => {
@@ -608,5 +607,132 @@ describe('SettingsScreen', () => {
         ?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     });
     expect(spies.onShowTour).toHaveBeenCalledTimes(1);
+  });
+
+  it('requires both name and a price greater than 0 when adding or editing a grade, with no spinner on price inputs', async () => {
+    const spies = await renderSettings({ lang: 'en' });
+
+    await act(async () => {
+      container
+        .querySelector('[data-testid="settings-row-prices_and_grades"]')
+        ?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+
+    // No More options expander on Prices and grades
+    expect(container.querySelector('[data-more-expander="true"]')).toBeNull();
+
+    // 1. Add grade: Save stays disabled until both Name and Price > 0 are valid
+    await act(async () => {
+      container
+        .querySelector('[data-testid="add-grade-button"]')
+        ?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    const addGradeSheet = document.querySelector('[data-testid="add-grade-sheet"]')!;
+    const nameInput = addGradeSheet.querySelector('#settings-add-grade-name') as HTMLInputElement;
+    const priceInput = addGradeSheet.querySelector('#settings-add-grade-price') as HTMLInputElement;
+    const saveBtn = addGradeSheet.querySelector('button[type="submit"]') as HTMLButtonElement;
+
+    // Price input has no spinner and no grey placeholder value; example is shown below
+    expect(priceInput.type).toBe('text');
+    expect(priceInput.getAttribute('inputmode')).toBe('decimal');
+    expect(priceInput.placeholder).toBe('');
+    expect(addGradeSheet.textContent).toContain('Example: 450');
+
+    // Empty name & empty price -> disabled
+    expect(saveBtn.disabled).toBe(true);
+
+    // Name only (no price) -> still disabled, cannot save
+    await act(async () => {
+      setInputValue(nameInput, 'Grade 12');
+    });
+    expect(saveBtn.disabled).toBe(true);
+    await act(async () => {
+      addGradeSheet
+        .querySelector('form')
+        ?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    });
+    expect(spies.onAddGrade).not.toHaveBeenCalled();
+
+    // Price = 0 -> disabled + validation message shown next to the field
+    await act(async () => {
+      setInputValue(priceInput, '0');
+    });
+    expect(saveBtn.disabled).toBe(true);
+    expect(addGradeSheet.querySelector('[role="alert"]')?.textContent).toContain(
+      'Enter a price greater than 0',
+    );
+
+    // Negative price -> disabled
+    await act(async () => {
+      setInputValue(priceInput, '-50');
+    });
+    expect(saveBtn.disabled).toBe(true);
+
+    // Valid price > 0, but empty name -> disabled
+    await act(async () => {
+      setInputValue(priceInput, '500');
+      setInputValue(nameInput, '   ');
+    });
+    expect(saveBtn.disabled).toBe(true);
+
+    // Both valid -> Save enabled and calls onAddGrade
+    await act(async () => {
+      setInputValue(nameInput, 'Grade 12');
+    });
+    expect(saveBtn.disabled).toBe(false);
+    await act(async () => {
+      addGradeSheet
+        .querySelector('form')
+        ?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    });
+    expect(spies.onAddGrade).toHaveBeenCalledWith({
+      name: 'Grade 12',
+      initialPriceSantim: 50000,
+    });
+
+    // 2. Edit grade: clearing price or setting 0 disables Save and blocks saving
+    await act(async () => {
+      container
+        .querySelector('[data-testid="grade-row-grade-10"]')
+        ?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    const editGradeSheet = document.querySelector('[data-testid="edit-grade-sheet"]')!;
+    const editPriceInput = editGradeSheet.querySelector('#settings-edit-grade-price') as HTMLInputElement;
+    const editSaveBtn = editGradeSheet.querySelector('button[type="submit"]') as HTMLButtonElement;
+
+    expect(editPriceInput.type).toBe('text');
+    expect(editPriceInput.getAttribute('inputmode')).toBe('decimal');
+    expect(editPriceInput.placeholder).toBe('');
+
+    await act(async () => {
+      setInputValue(editPriceInput, '');
+      editPriceInput.dispatchEvent(new FocusEvent('blur', { bubbles: true }));
+    });
+    expect(editSaveBtn.disabled).toBe(true);
+    expect(editGradeSheet.querySelector('[role="alert"]')?.textContent).toContain(
+      'Enter a price greater than 0',
+    );
+    await act(async () => {
+      editGradeSheet
+        .querySelector('form')
+        ?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    });
+    expect(spies.onSetGradePrice).not.toHaveBeenCalled();
+
+    await act(async () => {
+      setInputValue(editPriceInput, '0');
+    });
+    expect(editSaveBtn.disabled).toBe(true);
+
+    await act(async () => {
+      setInputValue(editPriceInput, '480');
+    });
+    expect(editSaveBtn.disabled).toBe(false);
+    await act(async () => {
+      editGradeSheet
+        .querySelector('form')
+        ?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    });
+    expect(spies.onSetGradePrice).toHaveBeenCalledWith('grade-10', 48000);
   });
 });

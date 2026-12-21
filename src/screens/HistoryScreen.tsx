@@ -17,7 +17,7 @@ import { BottomSheet } from '@/components/ui/bottom-sheet';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { ListRow } from '@/components/ui/list-row';
-import { MoreExpander } from '@/components/ui/more-expander';
+import { Expander } from '@/components/ui/expander';
 import { Separator } from '@/components/ui/separator';
 import type {
   Family,
@@ -268,7 +268,7 @@ export function HistoryScreen({
 
       {/* Month summary as one collapsed line */}
       {monthSummaries.length > 0 && (
-        <MoreExpander
+        <Expander
           data-testid="history-month-summary"
           title={t('history.thisMonthSummary')}
           value={t('history.monthSummaryCompact', {
@@ -323,7 +323,7 @@ export function HistoryScreen({
               </div>
             ))}
           </div>
-        </MoreExpander>
+        </Expander>
       )}
 
       {/* Filter BottomSheet */}

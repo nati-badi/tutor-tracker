@@ -10,7 +10,6 @@ import {
   getSaveErrorMessage,
 } from '@/components/ui/field-label';
 import { Input } from '@/components/ui/input';
-import { MoreExpander } from '@/components/ui/more-expander';
 import { EthiopianDatePicker } from '../components/EthiopianDatePicker';
 import { HelpButton } from '../components/HelpButton';
 import type { Family, Payment, Session, Student } from '../db/types';
@@ -306,7 +305,21 @@ export function AddPaymentScreen({
               )}
             </section>
 
-            {/* 3. Date (today) */}
+            {/* 3. Note (optional) — directly under amount */}
+            <section className="space-y-2">
+              <FieldLabel htmlFor="add-payment-note" optional className="text-base">
+                {t('addPayment.note')}
+              </FieldLabel>
+              <Input
+                id="add-payment-note"
+                type="text"
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                placeholder={t('addPayment.notePlaceholder')}
+              />
+            </section>
+
+            {/* 4. Date (today) */}
             <section className="space-y-2.5">
               <FieldLabel required className="text-base">
                 {t('addPayment.date')}
@@ -318,22 +331,6 @@ export function AddPaymentScreen({
               />
             </section>
           </Card>
-
-          {/* Optional note under More (closed by default) */}
-          <MoreExpander data-testid="add-payment-more">
-            <div className="space-y-2 pt-2">
-              <FieldLabel htmlFor="add-payment-note" optional>
-                {t('addPayment.note')}
-              </FieldLabel>
-              <Input
-                id="add-payment-note"
-                type="text"
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                placeholder={t('addPayment.notePlaceholder')}
-              />
-            </div>
-          </MoreExpander>
 
           {/* Live settlement preview — appears only after an amount is typed */}
           {renderPreviewText()}

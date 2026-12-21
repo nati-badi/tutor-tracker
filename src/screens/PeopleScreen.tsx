@@ -23,6 +23,7 @@ import {
 } from '@/components/ui/field-label';
 import { Input } from '@/components/ui/input';
 import { ListRow } from '@/components/ui/list-row';
+import { Expander } from '@/components/ui/expander';
 import { MoreExpander } from '@/components/ui/more-expander';
 import { Separator } from '@/components/ui/separator';
 import { Stepper } from '@/components/ui/stepper';
@@ -626,66 +627,64 @@ export function PeopleScreen({
           </div>
         </Card>
 
-        <MoreExpander data-testid="student-more-fields">
-          <div className="space-y-4 pt-2">
-            <div className="space-y-1.5">
-              <FieldLabel optional className="text-sm">
-                {t('people.monthStart')}
-              </FieldLabel>
-              <EthiopianDatePicker
-                value={stuMonthStart}
-                onChange={setStuMonthStart}
-              />
-            </div>
+        <MoreExpander
+          data-testid="student-more-fields"
+          contentClassName="space-y-4 pt-3"
+        >
+          <div className="space-y-1.5">
+            <FieldLabel optional className="text-sm">
+              {t('people.monthStart')}
+            </FieldLabel>
+            <EthiopianDatePicker
+              value={stuMonthStart}
+              onChange={setStuMonthStart}
+            />
+          </div>
 
-            <div className="space-y-1.5">
-              <FieldLabel htmlFor="people-student-price" optional className="text-sm">
-                {t('people.priceOverride')}
-              </FieldLabel>
-              <Input
-                id="people-student-price"
-                type="number"
-                inputMode="numeric"
-                min="0"
-                step="any"
-                value={stuPriceOverride}
-                onChange={(e) => setStuPriceOverride(e.target.value)}
-                aria-invalid={Boolean(stuPriceErr)}
-                placeholder={t('people.priceOverridePlaceholder')}
-              />
-              <FieldHint>{t('hint.priceExample')}</FieldHint>
-              <FieldError message={stuPriceErr} />
-            </div>
+          <div className="space-y-1.5">
+            <FieldLabel htmlFor="people-student-price" optional className="text-sm">
+              {t('people.priceOverride')}
+            </FieldLabel>
+            <Input
+              id="people-student-price"
+              type="text"
+              inputMode="decimal"
+              value={stuPriceOverride}
+              onChange={(e) => setStuPriceOverride(e.target.value)}
+              aria-invalid={Boolean(stuPriceErr)}
+            />
+            <FieldHint>{t('hint.priceExample')}</FieldHint>
+            <FieldError message={stuPriceErr} />
+          </div>
 
-            <div className="space-y-1.5">
-              <FieldLabel htmlFor="people-student-phone" optional className="text-sm">
-                {t('people.studentPhone')}
-              </FieldLabel>
-              <Input
-                id="people-student-phone"
-                type="tel"
-                inputMode="numeric"
-                value={stuPhone}
-                onChange={(e) => setStuPhone(e.target.value)}
-                aria-invalid={Boolean(stuPhoneErr)}
-                placeholder="0911000001"
-              />
-              <FieldHint>{t('hint.phoneExample')}</FieldHint>
-              <FieldError message={stuPhoneErr} />
-            </div>
+          <div className="space-y-1.5">
+            <FieldLabel htmlFor="people-student-phone" optional className="text-sm">
+              {t('people.studentPhone')}
+            </FieldLabel>
+            <Input
+              id="people-student-phone"
+              type="tel"
+              inputMode="numeric"
+              value={stuPhone}
+              onChange={(e) => setStuPhone(e.target.value)}
+              aria-invalid={Boolean(stuPhoneErr)}
+              placeholder="0911000001"
+            />
+            <FieldHint>{t('hint.phoneExample')}</FieldHint>
+            <FieldError message={stuPhoneErr} />
+          </div>
 
-            <div className="space-y-1.5">
-              <FieldLabel htmlFor="people-student-telegram" optional className="text-sm">
-                {t('people.studentTelegram')}
-              </FieldLabel>
-              <Input
-                id="people-student-telegram"
-                type="text"
-                value={stuTelegram}
-                onChange={(e) => setStuTelegram(e.target.value)}
-                placeholder="@username"
-              />
-            </div>
+          <div className="space-y-1.5">
+            <FieldLabel htmlFor="people-student-telegram" optional className="text-sm">
+              {t('people.studentTelegram')}
+            </FieldLabel>
+            <Input
+              id="people-student-telegram"
+              type="text"
+              value={stuTelegram}
+              onChange={(e) => setStuTelegram(e.target.value)}
+              placeholder="@username"
+            />
           </div>
         </MoreExpander>
 
@@ -777,39 +776,35 @@ export function PeopleScreen({
                 <FieldHint>{t('hint.phoneExample')}</FieldHint>
                 <FieldError message={famPhoneErr} />
               </div>
-            </Card>
 
-            <MoreExpander data-testid="parent-more-fields">
-              <div className="space-y-4 pt-2">
-                {view.mode === 'family' && (
-                  <div className="space-y-1.5">
-                    <FieldLabel htmlFor="people-wizard-family-name" optional className="text-sm">
-                      {t('people.familyName')}
-                    </FieldLabel>
-                    <Input
-                      id="people-wizard-family-name"
-                      type="text"
-                      value={famName}
-                      onChange={(e) => setFamName(e.target.value)}
-                      placeholder="Demo Family"
-                    />
-                  </div>
-                )}
-
+              {view.mode === 'family' && (
                 <div className="space-y-1.5">
-                  <FieldLabel htmlFor="people-wizard-parent-tg" optional className="text-sm">
-                    {t('people.telegramOptional')}
+                  <FieldLabel htmlFor="people-wizard-family-name" optional>
+                    {t('people.familyName')}
                   </FieldLabel>
                   <Input
-                    id="people-wizard-parent-tg"
+                    id="people-wizard-family-name"
                     type="text"
-                    value={famTelegram}
-                    onChange={(e) => setFamTelegram(e.target.value)}
-                    placeholder="@username"
+                    value={famName}
+                    onChange={(e) => setFamName(e.target.value)}
+                    placeholder="Demo Family"
                   />
                 </div>
+              )}
+
+              <div className="space-y-1.5">
+                <FieldLabel htmlFor="people-wizard-parent-tg" optional>
+                  {t('people.telegramOptional')}
+                </FieldLabel>
+                <Input
+                  id="people-wizard-parent-tg"
+                  type="text"
+                  value={famTelegram}
+                  onChange={(e) => setFamTelegram(e.target.value)}
+                  placeholder="@username"
+                />
               </div>
-            </MoreExpander>
+            </Card>
 
             <SaveErrorBanner message={saveError} />
           </div>
@@ -973,11 +968,9 @@ export function PeopleScreen({
             <FieldHint>{t('hint.phoneExample')}</FieldHint>
             <FieldError message={famPhoneErr} />
           </div>
-        </Card>
 
-        <MoreExpander>
-          <div className="space-y-1.5 pt-2">
-            <FieldLabel htmlFor="people-edit-parent-tg" optional className="text-sm">
+          <div className="space-y-1.5">
+            <FieldLabel htmlFor="people-edit-parent-tg" optional>
               {t('people.telegramOptional')}
             </FieldLabel>
             <Input
@@ -988,7 +981,7 @@ export function PeopleScreen({
               placeholder="@username"
             />
           </div>
-        </MoreExpander>
+        </Card>
 
         <SaveErrorBanner message={saveError} />
 
@@ -1195,7 +1188,7 @@ export function PeopleScreen({
               const isOpen = expandedStudentId === student.id;
 
               return (
-                <MoreExpander
+                <Expander
                   key={student.id}
                   data-testid={`student-card-${student.id}`}
                   title={student.name}
@@ -1281,7 +1274,7 @@ export function PeopleScreen({
                       </Button>
                     </div>
                   </div>
-                </MoreExpander>
+                </Expander>
               );
             })}
           </div>
