@@ -1,8 +1,19 @@
 import * as React from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
+import { useBackHandler } from '@/lib/useBackHandler';
 import { cn } from '@/lib/utils';
 
-const Sheet = DialogPrimitive.Root;
+function Sheet({
+  open,
+  onOpenChange,
+  ...props
+}: React.ComponentPropsWithoutRef<typeof DialogPrimitive.Root>) {
+  useBackHandler(Boolean(open), () => {
+    onOpenChange?.(false);
+  });
+
+  return <DialogPrimitive.Root open={open} onOpenChange={onOpenChange} {...props} />;
+}
 const SheetTrigger = DialogPrimitive.Trigger;
 const SheetClose = DialogPrimitive.Close;
 const SheetPortal = DialogPrimitive.Portal;
@@ -31,7 +42,7 @@ const SheetContent = React.forwardRef<
     <DialogPrimitive.Content
       ref={ref}
       className={cn(
-        'glass-sheet fixed inset-x-0 bottom-0 sm:inset-auto sm:left-1/2 sm:top-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 z-50 w-full sm:max-w-lg rounded-t-[28px] sm:rounded-[28px] p-5 pb-7 text-foreground max-h-[90vh] overflow-y-auto focus:outline-none',
+        'glass-sheet safe-bottom-sheet fixed inset-x-0 bottom-0 sm:inset-auto sm:left-1/2 sm:top-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 z-50 w-full sm:max-w-lg rounded-t-[28px] sm:rounded-[28px] p-5 text-foreground max-h-[90dvh] overflow-y-auto focus:outline-none',
         className,
       )}
       {...props}

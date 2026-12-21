@@ -1,3 +1,4 @@
+import { useRef, useState } from 'react';
 import type * as React from 'react';
 import { X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -46,13 +47,24 @@ export function BottomSheet({
   'data-testid': dataTestId,
 }: BottomSheetProps) {
   const { t } = useI18n();
-  const resolvedSaveLabel = saveLabel ?? (saving ? t('common.saving') : t('common.save'));
+  const [internalSaving, setInternalSaving] = useState(false);
+  const savingRef = useRef(false);
+  const isSaving = saving || internalSaving;
+  const resolvedSaveLabel =
+    saveLabel ?? (isSaving ? t('common.saving') : t('common.save'));
   const resolvedCancelLabel = cancelLabel ?? t('common.cancel');
 
-  function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!onSave || saveDisabled || saving) return;
-    void onSave();
+    if (!onSave || saveDisabled || isSaving || savingRef.current) return;
+    savingRef.current = true;
+    setInternalSaving(true);
+    try {
+      await onSave();
+    } finally {
+      savingRef.current = false;
+      setInternalSaving(false);
+    }
   }
 
   const body = (
@@ -91,7 +103,7 @@ export function BottomSheet({
             type="button"
             variant="outline"
             size="lg"
-            disabled={saving}
+            disabled={isSaving}
             onClick={() => onOpenChange(false)}
           >
             {resolvedCancelLabel}
@@ -99,7 +111,7 @@ export function BottomSheet({
           <Button
             type={onSave ? 'submit' : 'button'}
             size="lg"
-            disabled={saveDisabled || saving}
+            disabled={saveDisabled || isSaving}
           >
             {resolvedSaveLabel}
           </Button>

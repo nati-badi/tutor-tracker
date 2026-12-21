@@ -172,6 +172,7 @@ export const am = {
   'history.filter': 'አጣራ',
   'history.filterByStudent': 'በተማሪ አጣራ',
   'history.monthSummaryCompact': '{hours} ሰዓት · {amount} ብር',
+  'history.showMore': 'ተጨማሪ አሳይ ({count})',
 
   // My students
   'people.title': 'የእኔ ተማሪዎች',
@@ -466,6 +467,8 @@ export const am = {
   'restore.restoreFailed': 'መመለስ አልተቻለም። ያለው መረጃ አልተቀየረም።',
   'restore.restoring': 'በመመለስ ላይ...',
   'restore.confirmButton': 'መልስ',
+  'restore.pinTitle': 'ፒንዎን ያስገቡ',
+  'restore.pinBody': 'መረጃውን ከመተካትዎ በፊት የአሁኑን ባለ 4 አሃዝ ፒንዎን ያረጋግጡ።',
 
   // PWA Update Banner
   'pwa.newVersionReady': 'አዲስ ስሪት ዝግጁ ነው',

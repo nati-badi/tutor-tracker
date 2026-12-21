@@ -174,6 +174,7 @@ export const en: Record<keyof typeof am, string> = {
   'history.filter': 'Filter',
   'history.filterByStudent': 'Filter by student',
   'history.monthSummaryCompact': '{hours} hrs · {amount} Birr',
+  'history.showMore': 'Show more ({count})',
 
   // My students
   'people.title': 'My students',
@@ -471,6 +472,8 @@ export const en: Record<keyof typeof am, string> = {
   'restore.restoreFailed': 'Restore failed. Your existing data was not changed.',
   'restore.restoring': 'Restoring...',
   'restore.confirmButton': 'Restore',
+  'restore.pinTitle': 'Enter your PIN',
+  'restore.pinBody': 'Confirm your current 4-digit PIN before replacing your data.',
 
   // PWA Update Banner
   'pwa.newVersionReady': 'New version ready',

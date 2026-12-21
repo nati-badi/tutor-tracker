@@ -1,7 +1,9 @@
+import { useRef, useState } from 'react';
 import type * as React from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/i18n';
+import { useDepthBackHandler } from '@/lib/useBackHandler';
 import { cn } from '@/lib/utils';
 
 export interface StepperProps {
@@ -42,14 +44,26 @@ export function Stepper({
   'data-testid': dataTestId,
 }: StepperProps) {
   const { t } = useI18n();
+  const [internalLoading, setInternalLoading] = useState(false);
+  const submittingRef = useRef(false);
+  const isLoading = nextLoading || internalLoading;
   const resolvedBackLabel = backLabel ?? t('common.back');
   const resolvedNextLabel =
-    nextLabel ?? (nextLoading ? t('common.saving') : t('common.next'));
+    nextLabel ?? (isLoading ? t('common.saving') : t('common.next'));
 
-  function handleSubmit(e: React.FormEvent) {
+  useDepthBackHandler(stepIndex + 1, onBack);
+
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!onNext || nextDisabled || nextLoading) return;
-    void onNext();
+    if (!onNext || nextDisabled || isLoading || submittingRef.current) return;
+    submittingRef.current = true;
+    setInternalLoading(true);
+    try {
+      await onNext();
+    } finally {
+      submittingRef.current = false;
+      setInternalLoading(false);
+    }
   }
 
   const content = (
@@ -112,7 +126,7 @@ export function Stepper({
               type="button"
               variant="outline"
               size="lg"
-              disabled={nextLoading}
+              disabled={isLoading}
               onClick={onBack}
               className="min-h-[54px] text-[16px]"
             >
@@ -123,7 +137,7 @@ export function Stepper({
             <Button
               type={onNext ? 'submit' : 'button'}
               size="lg"
-              disabled={nextDisabled || nextLoading}
+              disabled={nextDisabled || isLoading}
               className="min-h-[54px] text-[16px]"
             >
               {resolvedNextLabel}

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ArrowLeft, ChevronDown, Minus, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -91,6 +91,7 @@ export function LogSessionScreen({
   );
 
   const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
 
   const selectedStudent =
@@ -148,9 +149,15 @@ export function LogSessionScreen({
   }
 
   async function handleSave() {
-    if (!canSave || selectedStudent == null || resolvedPrice == null) {
+    if (
+      savingRef.current ||
+      !canSave ||
+      selectedStudent == null ||
+      resolvedPrice == null
+    ) {
       return;
     }
+    savingRef.current = true;
     setSaving(true);
     setError(null);
     try {
@@ -170,12 +177,14 @@ export function LogSessionScreen({
       await onSave(savedSession);
     } catch {
       setError(t('logSession.saveError'));
+    } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   }
 
   return (
-    <div className="space-y-5 pb-12">
+    <div className="space-y-5 pb-4">
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2 min-w-0">
           <h2 className="text-[20px] font-bold text-foreground leading-tight">
@@ -503,20 +512,26 @@ export function LogSessionScreen({
             </div>
           )}
 
-          {/* Save button */}
-          <Button
-            type="button"
-            size="lg"
-            onClick={handleSave}
-            disabled={!canSave}
-            className="w-full min-h-[56px] text-[17px]"
+          {/* Sticky Save button — stays visible above the keyboard */}
+          <div
+            data-testid="log-session-save-bar"
+            className="sticky bottom-0 z-20 -mx-4 px-4 pt-3 safe-bottom-sticky bg-background/90 backdrop-blur-md border-t border-border/60"
           >
-            {saving
-              ? t('common.saving')
-              : isEditing
-                ? t('common.saveChanges')
-                : t('logSession.saveSession')}
-          </Button>
+            <Button
+              type="button"
+              size="lg"
+              data-testid="log-session-save-button"
+              onClick={handleSave}
+              disabled={!canSave}
+              className="w-full min-h-[56px] text-[17px]"
+            >
+              {saving
+                ? t('common.saving')
+                : isEditing
+                  ? t('common.saveChanges')
+                  : t('logSession.saveSession')}
+            </Button>
+          </div>
         </>
       )}
     </div>

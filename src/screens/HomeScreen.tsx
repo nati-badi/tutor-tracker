@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   BarChart3,
@@ -174,6 +174,7 @@ export function HomeScreen({
   const { lang, t } = useI18n();
   const [confirmRemoveDemo, setConfirmRemoveDemo] = useState(false);
   const [removingDemo, setRemovingDemo] = useState(false);
+  const removingDemoRef = useRef(false);
   const today = getTodayGregorian();
 
   const familyById = useMemo(
@@ -289,11 +290,14 @@ export function HomeScreen({
                   size="sm"
                   disabled={removingDemo}
                   onClick={async () => {
+                    if (removingDemoRef.current) return;
+                    removingDemoRef.current = true;
                     setRemovingDemo(true);
                     try {
                       await onRemoveDemoData();
                       setConfirmRemoveDemo(false);
                     } finally {
+                      removingDemoRef.current = false;
                       setRemovingDemo(false);
                     }
                   }}
@@ -646,7 +650,7 @@ export function HomeScreen({
         type="button"
         onClick={onOpenLogSession}
         aria-label={t('logSession.title')}
-        className="fixed bottom-24 right-4 w-14 h-14 rounded-full bg-primary text-primary-foreground shadow-lg flex items-center justify-center active:scale-95 transition-transform cursor-pointer z-20"
+        className="fixed safe-bottom-fab right-4 w-14 h-14 rounded-full bg-primary text-primary-foreground shadow-lg flex items-center justify-center active:scale-95 transition-transform cursor-pointer z-20"
       >
         <Plus className="w-7 h-7" strokeWidth={2.5} />
       </button>

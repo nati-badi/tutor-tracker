@@ -1,9 +1,9 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import type { Language } from '../db/types';
+import type { Language, Settings } from '../db/types';
 import { useI18n } from '../i18n';
 import type { BackupPayload } from '../logic/backup';
 import {
@@ -22,6 +22,7 @@ import {
 import { RestoreBackupModal } from './RestoreBackupModal';
 
 interface FirstStartScreenProps {
+  settings?: Pick<Settings, 'pinHash' | 'pinSalt'>;
   hasExistingFamilies: boolean;
   initialLanguage: Language;
   initialTeacherName?: string;
@@ -41,6 +42,7 @@ interface FirstStartScreenProps {
 }
 
 export function FirstStartScreen({
+  settings,
   hasExistingFamilies,
   initialLanguage,
   initialTeacherName = '',
@@ -73,6 +75,7 @@ export function FirstStartScreen({
   const [answer, setAnswer] = useState('');
   const [questionError, setQuestionError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
 
   // Step 5: Restore modal
   const [showRestoreModal, setShowRestoreModal] = useState(false);
@@ -112,6 +115,7 @@ export function FirstStartScreen({
 
   async function handleQuestionSave(e: React.FormEvent) {
     e.preventDefault();
+    if (savingRef.current) return;
     const matchedQuestion =
       SECURITY_QUESTIONS.find((q) => q.id === selectedQuestionId) ??
       SECURITY_QUESTIONS[0];
@@ -132,6 +136,7 @@ export function FirstStartScreen({
       return;
     }
 
+    savingRef.current = true;
     setSaving(true);
     setQuestionError(null);
     try {
@@ -160,12 +165,13 @@ export function FirstStartScreen({
         onFinishToHome();
       }
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   }
 
   return (
-    <div className="app-canvas min-h-screen text-foreground flex flex-col justify-center p-4">
+    <div className="app-canvas safe-area-screen min-h-dvh text-foreground flex flex-col justify-center">
       <Card className="max-w-md w-full mx-auto p-6 space-y-6">
         <div className="text-center space-y-2">
           <div className="mx-auto w-12 h-12 rounded-[18px] bg-secondary flex items-center justify-center text-primary dark:text-foreground">
@@ -417,6 +423,7 @@ export function FirstStartScreen({
 
       {showRestoreModal && (
         <RestoreBackupModal
+          settings={settings}
           onConfirmRestore={async (payload) => {
             await onRestoreBackup(payload);
             onFinishToHome();

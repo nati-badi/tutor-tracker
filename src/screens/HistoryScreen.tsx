@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Check, Filter, Pencil, Trash2 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { BottomSheet } from '@/components/ui/bottom-sheet';
@@ -18,6 +18,7 @@ import type {
 } from '../db/types';
 import { getLocalizedName, useI18n, type TranslationKey } from '../i18n';
 import { formatEthiopianDate, getTodayGregorian } from '../logic/dates';
+import { HISTORY_PAGE_SIZE, paginateHistory } from '../logic/historyPaging';
 import {
   calculateFamilyLedger,
   computeSessionEarned,
@@ -91,10 +92,12 @@ export function HistoryScreen({
   const { lang, t } = useI18n();
   const today = getTodayGregorian();
   const [selectedStudentId, setSelectedStudentId] = useState<string>('all');
+  const [visibleCount, setVisibleCount] = useState<number>(HISTORY_PAGE_SIZE);
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
   const [expandedKey, setExpandedKey] = useState<string | null>(null);
   const [confirmDeleteKey, setConfirmDeleteKey] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const deletingRef = useRef(false);
 
   const monthSummaries = useMemo(
     () => getCurrentMonthSummaries({ students, sessions, today, monthResults }),
@@ -179,10 +182,23 @@ export function HistoryScreen({
     return list;
   }, [sessions, payments, selectedStudentId]);
 
+  const { visibleItems, hasMore, nextPageSize } = useMemo(
+    () => paginateHistory(entries, visibleCount, HISTORY_PAGE_SIZE),
+    [entries, visibleCount],
+  );
+
   const selectedStudentName =
     selectedStudentId !== 'all'
       ? studentById.get(selectedStudentId)?.name ?? null
       : null;
+
+  function selectStudentFilter(nextStudentId: string) {
+    setSelectedStudentId(nextStudentId);
+    setVisibleCount(HISTORY_PAGE_SIZE);
+    setExpandedKey(null);
+    setConfirmDeleteKey(null);
+    setFilterSheetOpen(false);
+  }
 
   function toggleExpanded(key: string) {
     setConfirmDeleteKey(null);
@@ -190,6 +206,8 @@ export function HistoryScreen({
   }
 
   async function handleConfirmDelete(entry: HistoryEntry) {
+    if (deletingRef.current) return;
+    deletingRef.current = true;
     setDeleting(true);
     try {
       if (entry.kind === 'session') {
@@ -200,6 +218,7 @@ export function HistoryScreen({
       setConfirmDeleteKey(null);
       setExpandedKey(null);
     } finally {
+      deletingRef.current = false;
       setDeleting(false);
     }
   }
@@ -302,10 +321,7 @@ export function HistoryScreen({
               ) : undefined
             }
             showChevron={false}
-            onClick={() => {
-              setSelectedStudentId('all');
-              setFilterSheetOpen(false);
-            }}
+            onClick={() => selectStudentFilter('all')}
           />
           {students.map((student) => (
             <div key={student.id}>
@@ -318,10 +334,7 @@ export function HistoryScreen({
                   ) : undefined
                 }
                 showChevron={false}
-                onClick={() => {
-                  setSelectedStudentId(student.id);
-                  setFilterSheetOpen(false);
-                }}
+                onClick={() => selectStudentFilter(student.id)}
               />
             </div>
           ))}
@@ -339,8 +352,9 @@ export function HistoryScreen({
           </p>
         </Card>
       ) : (
-        <Card className="overflow-hidden">
-          {entries.map((entry, idx) => {
+        <div className="space-y-3">
+          <Card className="overflow-hidden">
+            {visibleItems.map((entry, idx) => {
             const key = `${entry.kind}:${entry.id}`;
             const isExpanded = expandedKey === key;
             const isConfirmingDelete = confirmDeleteKey === key;
@@ -584,7 +598,23 @@ export function HistoryScreen({
               </article>
             );
           })}
-        </Card>
+          </Card>
+
+          {hasMore && (
+            <Button
+              type="button"
+              variant="secondary"
+              size="lg"
+              data-testid="history-show-more"
+              onClick={() =>
+                setVisibleCount((prev) => prev + HISTORY_PAGE_SIZE)
+              }
+              className="w-full"
+            >
+              {t('history.showMore', { count: nextPageSize })}
+            </Button>
+          )}
+        </div>
       )}
     </div>
   );

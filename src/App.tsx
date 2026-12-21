@@ -64,6 +64,7 @@ import { shouldTriggerWelcomeTour } from './logic/tour';
 import { getLocalizedName, I18nProvider, translate } from './i18n';
 import { Clock, Home, Plus, Settings as SettingsIcon, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { useBackHandler } from '@/lib/useBackHandler';
 import { FirstStartScreen } from './components/FirstStartScreen';
 import { ParentMessageModal } from './components/ParentMessageModal';
 import { PinLockScreen } from './components/PinLockScreen';
@@ -211,6 +212,10 @@ export default function App() {
   const [tab, setTab] = useState<Tab>('home');
   const [modal, setModal] = useState<ModalScreen>({ type: 'none' });
   const [messageFamily, setMessageFamily] = useState<Family | null>(null);
+
+  useBackHandler(modal.type !== 'none', () => {
+    setModal({ type: 'none' });
+  });
   const [repeatingStudentIds, setRepeatingStudentIds] = useState<Set<string>>(
     () => new Set(),
   );
@@ -798,6 +803,7 @@ export default function App() {
 
       {!loading && inFirstStart ? (
         <FirstStartScreen
+          settings={settings}
           hasExistingFamilies={families.length > 0}
           initialLanguage={settings.language ?? 'am'}
           initialTeacherName={settings.teacherName}
@@ -826,9 +832,9 @@ export default function App() {
           onEraseAllData={handleEraseAllData}
         />
       ) : (
-        <div className="app-shell app-canvas min-h-screen text-foreground">
+        <div className="app-shell app-canvas min-h-dvh text-foreground">
           {/* Minimal Top Header */}
-          <header className="px-4 pt-5 pb-2">
+          <header className="px-4 safe-top pb-2">
             <div className="max-w-lg mx-auto flex items-center justify-between gap-3">
               <img
                 src="/icon.svg"
@@ -851,7 +857,11 @@ export default function App() {
           </header>
 
           {/* Main content */}
-          <main className="max-w-lg mx-auto px-4 pt-2 pb-32">
+          <main
+            className={`max-w-lg mx-auto px-4 pt-2 ${
+              modal.type === 'none' ? 'pb-32' : 'pb-4'
+            }`}
+          >
             {loading ? (
               <p className="text-center text-sm text-muted-foreground py-12">
                 {t('common.loading')}
@@ -991,7 +1001,7 @@ export default function App() {
 
           {/* 5-second Undo toast for Repeat last session */}
           {undoBanner && (
-            <div className="fixed bottom-24 left-4 right-4 max-w-lg mx-auto z-30">
+            <div className="fixed safe-bottom-fab left-4 right-4 max-w-lg mx-auto z-30">
               <div className="rounded-[22px] bg-primary text-primary-foreground px-4 py-3 shadow-lg flex items-center justify-between gap-3">
                 <div className="text-sm font-semibold leading-snug">
                   {t('home.undoLogged', {
@@ -1014,7 +1024,7 @@ export default function App() {
 
           {/* Liquid Glass Floating Bottom Tab Bar */}
           {modal.type === 'none' && (
-            <nav className="fixed bottom-3 left-3 right-3 z-20 pointer-events-none">
+            <nav className="fixed safe-bottom-nav left-3 right-3 z-20 pointer-events-none">
               <div className="glass-dock pointer-events-auto max-w-lg mx-auto rounded-[24px] p-1.5 grid grid-cols-4 gap-0.5">
                 {(
                   [

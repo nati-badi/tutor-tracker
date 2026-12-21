@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { AlertTriangle, Download, Trash2, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -34,6 +34,7 @@ export function EraseAllDataModal({
   const [pin, setPin] = useState('');
   const [pinError, setPinError] = useState<string | null>(null);
   const [erasing, setErasing] = useState(false);
+  const erasingRef = useRef(false);
 
   async function handleBackup() {
     setBackupMsg(null);
@@ -74,11 +75,14 @@ export function EraseAllDataModal({
   }
 
   async function handleFinalErase() {
+    if (erasingRef.current) return;
+    erasingRef.current = true;
     setErasing(true);
     try {
       await onConfirmErase();
       onClose();
     } finally {
+      erasingRef.current = false;
       setErasing(false);
     }
   }

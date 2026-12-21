@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -71,6 +71,7 @@ export function AddPaymentScreen({
   );
   const [note, setNote] = useState<string>(initialPayment?.note ?? '');
   const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
 
   const otherPayments =
@@ -110,7 +111,8 @@ export function AddPaymentScreen({
     !saving && selectedFamily != null && isValidAmount && !isFutureDate;
 
   async function handleSave() {
-    if (!canSave || selectedFamily == null) return;
+    if (savingRef.current || !canSave || selectedFamily == null) return;
+    savingRef.current = true;
     setSaving(true);
     setError(null);
     try {
@@ -125,6 +127,8 @@ export function AddPaymentScreen({
       await onSave(payment);
     } catch {
       setError(t('addPayment.saveError'));
+    } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   }
@@ -188,7 +192,7 @@ export function AddPaymentScreen({
   }
 
   return (
-    <div className="space-y-5 pb-12">
+    <div className="space-y-5 pb-4">
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2 min-w-0">
           <h2 className="text-[20px] font-bold text-foreground leading-tight">
@@ -259,7 +263,7 @@ export function AddPaymentScreen({
               </div>
               <Input
                 type="number"
-                inputMode="decimal"
+                inputMode="numeric"
                 min="0"
                 step="any"
                 placeholder="4000"
@@ -320,20 +324,26 @@ export function AddPaymentScreen({
             </div>
           )}
 
-          {/* Save button */}
-          <Button
-            type="button"
-            size="lg"
-            onClick={handleSave}
-            disabled={!canSave}
-            className="w-full min-h-[56px] text-[17px]"
+          {/* Sticky Save button — stays visible above the keyboard */}
+          <div
+            data-testid="add-payment-save-bar"
+            className="sticky bottom-0 z-20 -mx-4 px-4 pt-3 safe-bottom-sticky bg-background/90 backdrop-blur-md border-t border-border/60"
           >
-            {saving
-              ? t('common.saving')
-              : isEditing
-                ? t('common.saveChanges')
-                : t('addPayment.savePayment')}
-          </Button>
+            <Button
+              type="button"
+              size="lg"
+              data-testid="add-payment-save-button"
+              onClick={handleSave}
+              disabled={!canSave}
+              className="w-full min-h-[56px] text-[17px]"
+            >
+              {saving
+                ? t('common.saving')
+                : isEditing
+                  ? t('common.saveChanges')
+                  : t('addPayment.savePayment')}
+            </Button>
+          </div>
         </>
       )}
     </div>

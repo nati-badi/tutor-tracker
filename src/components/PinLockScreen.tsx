@@ -154,7 +154,7 @@ export function PinLockScreen({
   }
 
   return (
-    <div className="app-canvas min-h-screen text-foreground flex flex-col justify-center p-4">
+    <div className="app-canvas safe-area-screen min-h-dvh text-foreground flex flex-col justify-center">
       <Card className="max-w-sm w-full mx-auto p-6 space-y-6">
         <div className="text-center space-y-2">
           <div className="mx-auto w-12 h-12 rounded-[18px] bg-secondary flex items-center justify-center text-primary dark:text-foreground">

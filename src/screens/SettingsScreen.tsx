@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ArrowDown,
   ArrowLeft,
@@ -30,6 +30,7 @@ import { ListRow } from '@/components/ui/list-row';
 import { MoreExpander } from '@/components/ui/more-expander';
 import { Separator } from '@/components/ui/separator';
 import { Textarea } from '@/components/ui/textarea';
+import { useDepthBackHandler } from '@/lib/useBackHandler';
 import { EraseAllDataModal } from '../components/EraseAllDataModal';
 import { HelpButton } from '../components/HelpButton';
 import { RestoreBackupModal } from '../components/RestoreBackupModal';
@@ -203,6 +204,16 @@ export function SettingsScreen({
   const today = getTodayGregorian();
   const [subScreen, setSubScreen] = useState<SettingsSubScreen>('main');
 
+  const subScreenDepth =
+    subScreen === 'main' ? 0 : subScreen === 'recently_deleted' ? 2 : 1;
+  useDepthBackHandler(subScreenDepth, () => {
+    if (subScreen === 'recently_deleted') {
+      setSubScreen('backup_and_data');
+    } else {
+      setSubScreen('main');
+    }
+  });
+
   // Prices & grades state
   const [showHiddenGrades, setShowHiddenGrades] = useState(false);
   const [addGradeOpen, setAddGradeOpen] = useState(false);
@@ -231,10 +242,14 @@ export function SettingsScreen({
     String(settings.defaultHoursPerWeek ?? DEFAULT_HOURS_PER_WEEK),
   );
   const [defaultHoursSaved, setDefaultHoursSaved] = useState(false);
+  const [savingDefaultHours, setSavingDefaultHours] = useState(false);
+  const savingDefaultHoursRef = useRef(false);
   const [backupEveryDays, setBackupEveryDays] = useState(
     String(settings.backupEveryDays),
   );
   const [backupDaysSaved, setBackupDaysSaved] = useState(false);
+  const [savingBackupDays, setSavingBackupDays] = useState(false);
+  const savingBackupDaysRef = useRef(false);
 
   // Profile & parent message note state
   const [profileName, setProfileName] = useState(settings.teacherName ?? '');
@@ -242,8 +257,12 @@ export function SettingsScreen({
     settings.language ?? 'am',
   );
   const [profileSaved, setProfileSaved] = useState(false);
+  const [savingProfile, setSavingProfile] = useState(false);
+  const savingProfileRef = useRef(false);
   const [paymentNote, setPaymentNote] = useState(settings.paymentNote ?? '');
   const [paymentNoteSaved, setPaymentNoteSaved] = useState(false);
+  const [savingPaymentNote, setSavingPaymentNote] = useState(false);
+  const savingPaymentNoteRef = useRef(false);
 
   // Keep form inputs in sync when settings update via liveQuery (e.g. after restore)
   useEffect(() => {
@@ -264,6 +283,8 @@ export function SettingsScreen({
 
   // Backup & restore state
   const [backupStatus, setBackupStatus] = useState<string | null>(null);
+  const [backingUp, setBackingUp] = useState(false);
+  const backingUpRef = useRef(false);
   const [showRestoreModal, setShowRestoreModal] = useState(false);
   const [showProtectionSheet, setShowProtectionSheet] = useState(false);
   const [showEraseModal, setShowEraseModal] = useState(false);
@@ -290,14 +311,22 @@ export function SettingsScreen({
   const [qMsg, setQMsg] = useState<string | null>(null);
 
   async function handleBackupClick() {
+    if (backingUpRef.current) return;
+    backingUpRef.current = true;
+    setBackingUp(true);
     setBackupStatus(null);
-    const result = await onBackupNow();
-    if (result === 'shared') {
-      setBackupStatus(t('settings.backupShared'));
-    } else if (result === 'downloaded') {
-      setBackupStatus(t('settings.backupDownloaded'));
-    } else {
-      setBackupStatus(t('settings.backupCancelled'));
+    try {
+      const result = await onBackupNow();
+      if (result === 'shared') {
+        setBackupStatus(t('settings.backupShared'));
+      } else if (result === 'downloaded') {
+        setBackupStatus(t('settings.backupDownloaded'));
+      } else {
+        setBackupStatus(t('settings.backupCancelled'));
+      }
+    } finally {
+      backingUpRef.current = false;
+      setBackingUp(false);
     }
   }
 
@@ -505,43 +534,75 @@ export function SettingsScreen({
 
   async function handleSaveDefaultHours(e: React.FormEvent) {
     e.preventDefault();
-    await onUpdateSettings({
-      defaultHoursPerWeek: normalizeHoursPerWeek(
-        Number(defaultHoursPerWeek),
-        DEFAULT_HOURS_PER_WEEK,
-      ),
-      defaultDueRule: 'all',
-    });
-    setDefaultHoursSaved(true);
-    window.setTimeout(() => setDefaultHoursSaved(false), 2500);
+    if (savingDefaultHoursRef.current) return;
+    savingDefaultHoursRef.current = true;
+    setSavingDefaultHours(true);
+    try {
+      await onUpdateSettings({
+        defaultHoursPerWeek: normalizeHoursPerWeek(
+          Number(defaultHoursPerWeek),
+          DEFAULT_HOURS_PER_WEEK,
+        ),
+        defaultDueRule: 'all',
+      });
+      setDefaultHoursSaved(true);
+      window.setTimeout(() => setDefaultHoursSaved(false), 2500);
+    } finally {
+      savingDefaultHoursRef.current = false;
+      setSavingDefaultHours(false);
+    }
   }
 
   async function handleSaveBackupDays(e: React.FormEvent) {
     e.preventDefault();
-    await onUpdateSettings({
-      backupEveryDays: Math.max(0, Number(backupEveryDays) || 0),
-    });
-    setBackupDaysSaved(true);
-    window.setTimeout(() => setBackupDaysSaved(false), 2500);
+    if (savingBackupDaysRef.current) return;
+    savingBackupDaysRef.current = true;
+    setSavingBackupDays(true);
+    try {
+      await onUpdateSettings({
+        backupEveryDays: Math.max(0, Number(backupEveryDays) || 0),
+      });
+      setBackupDaysSaved(true);
+      window.setTimeout(() => setBackupDaysSaved(false), 2500);
+    } finally {
+      savingBackupDaysRef.current = false;
+      setSavingBackupDays(false);
+    }
   }
 
   async function handleSaveProfile(e: React.FormEvent) {
     e.preventDefault();
-    await onUpdateSettings({
-      teacherName: profileName.trim() || undefined,
-      language: profileLanguage,
-    });
-    setProfileSaved(true);
-    window.setTimeout(() => setProfileSaved(false), 2500);
+    if (savingProfileRef.current) return;
+    savingProfileRef.current = true;
+    setSavingProfile(true);
+    try {
+      await onUpdateSettings({
+        teacherName: profileName.trim() || undefined,
+        language: profileLanguage,
+      });
+      setProfileSaved(true);
+      window.setTimeout(() => setProfileSaved(false), 2500);
+    } finally {
+      savingProfileRef.current = false;
+      setSavingProfile(false);
+    }
   }
 
   async function handleSavePaymentNote(e: React.FormEvent) {
     e.preventDefault();
-    await onUpdateSettings({
-      paymentNote: paymentNote.trim() || undefined,
-    });
-    setPaymentNoteSaved(true);
-    window.setTimeout(() => setPaymentNoteSaved(false), 2500);
+    if (savingPaymentNoteRef.current) return;
+    savingPaymentNoteRef.current = true;
+    setSavingPaymentNote(true);
+    try {
+      await onUpdateSettings({
+        paymentNote: paymentNote.trim() || undefined,
+      });
+      setPaymentNoteSaved(true);
+      window.setTimeout(() => setPaymentNoteSaved(false), 2500);
+    } finally {
+      savingPaymentNoteRef.current = false;
+      setSavingPaymentNote(false);
+    }
   }
 
   const orderedGrades = sortGrades(grades);
@@ -682,8 +743,17 @@ export function SettingsScreen({
                 </div>
               </div>
 
-              <Button type="submit" size="lg" className="w-full">
-                {profileSaved ? t('common.saved') : t('settings.saveProfile')}
+              <Button
+                type="submit"
+                size="lg"
+                disabled={savingProfile}
+                className="w-full"
+              >
+                {savingProfile
+                  ? t('common.saving')
+                  : profileSaved
+                    ? t('common.saved')
+                    : t('settings.saveProfile')}
               </Button>
             </form>
           </Card>
@@ -702,10 +772,17 @@ export function SettingsScreen({
                   className="text-sm"
                 />
               </div>
-              <Button type="submit" variant="accent" className="w-full">
-                {paymentNoteSaved
-                  ? t('common.saved')
-                  : t('settings.saveMessageSettings')}
+              <Button
+                type="submit"
+                variant="accent"
+                disabled={savingPaymentNote}
+                className="w-full"
+              >
+                {savingPaymentNote
+                  ? t('common.saving')
+                  : paymentNoteSaved
+                    ? t('common.saved')
+                    : t('settings.saveMessageSettings')}
               </Button>
             </form>
           </MoreExpander>
@@ -1011,6 +1088,7 @@ export function SettingsScreen({
                 </label>
                 <Input
                   type="number"
+                  inputMode="decimal"
                   min="0.5"
                   step="0.5"
                   value={defaultHoursPerWeek}
@@ -1035,10 +1113,17 @@ export function SettingsScreen({
                 })()}
               </div>
 
-              <Button type="submit" variant="accent" className="w-full">
-                {defaultHoursSaved
-                  ? t('common.saved')
-                  : t('settings.saveDefaults')}
+              <Button
+                type="submit"
+                variant="accent"
+                disabled={savingDefaultHours}
+                className="w-full"
+              >
+                {savingDefaultHours
+                  ? t('common.saving')
+                  : defaultHoursSaved
+                    ? t('common.saved')
+                    : t('settings.saveDefaults')}
               </Button>
             </form>
           </MoreExpander>
@@ -1061,6 +1146,7 @@ export function SettingsScreen({
                   </label>
                   <Input
                     type="number"
+                    inputMode="numeric"
                     min="1"
                     step="any"
                     value={editPriceBirr}
@@ -1223,6 +1309,7 @@ export function SettingsScreen({
                 </label>
                 <Input
                   type="number"
+                  inputMode="numeric"
                   min="1"
                   step="any"
                   value={newGradePriceBirr}
@@ -1451,11 +1538,12 @@ export function SettingsScreen({
             <Button
               type="button"
               size="lg"
+              disabled={backingUp}
               onClick={() => void handleBackupClick()}
               className="w-full min-h-[56px] text-[17px]"
             >
               <Download className="w-5 h-5" />
-              <span>{t('home.backupNow')}</span>
+              <span>{backingUp ? t('common.loading') : t('home.backupNow')}</span>
             </Button>
 
             <p
@@ -1512,13 +1600,23 @@ export function SettingsScreen({
                 <div className="flex gap-2">
                   <Input
                     type="number"
+                    inputMode="numeric"
                     min="0"
                     value={backupEveryDays}
                     onChange={(e) => setBackupEveryDays(e.target.value)}
                     className="flex-1 px-3 text-sm"
                   />
-                  <Button type="submit" variant="accent" size="sm">
-                    {backupDaysSaved ? t('common.saved') : t('common.save')}
+                  <Button
+                    type="submit"
+                    variant="accent"
+                    size="sm"
+                    disabled={savingBackupDays}
+                  >
+                    {savingBackupDays
+                      ? t('common.saving')
+                      : backupDaysSaved
+                        ? t('common.saved')
+                        : t('common.save')}
                   </Button>
                 </div>
               </form>
@@ -1859,6 +1957,7 @@ export function SettingsScreen({
 
       {showRestoreModal && (
         <RestoreBackupModal
+          settings={settings}
           onConfirmRestore={onRestoreBackup}
           onClose={() => setShowRestoreModal(false)}
         />

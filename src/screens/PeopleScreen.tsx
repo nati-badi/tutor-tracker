@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   ArrowLeft,
   CheckCircle2,
@@ -19,6 +19,7 @@ import { ListRow } from '@/components/ui/list-row';
 import { MoreExpander } from '@/components/ui/more-expander';
 import { Separator } from '@/components/ui/separator';
 import { Stepper } from '@/components/ui/stepper';
+import { useBackHandler, useDepthBackHandler } from '@/lib/useBackHandler';
 import { EthiopianDatePicker } from '../components/EthiopianDatePicker';
 import type {
   Family,
@@ -159,6 +160,40 @@ export function PeopleScreen({
     null,
   );
 
+  // Android Back support for People sub-views (Stepper handles its own steps)
+  const subViewDepth =
+    view.type === 'parent_detail'
+      ? 1
+      : view.type === 'edit_family' ||
+          view.type === 'add_student' ||
+          view.type === 'edit_student'
+        ? view.returnFamilyId
+          ? 2
+          : 1
+        : 0;
+
+  useDepthBackHandler(subViewDepth, () => {
+    if (
+      (view.type === 'edit_family' ||
+        view.type === 'add_student' ||
+        view.type === 'edit_student') &&
+      view.returnFamilyId
+    ) {
+      setView({ type: 'parent_detail', familyId: view.returnFamilyId });
+    } else {
+      setExpandedStudentId(null);
+      setView({ type: 'list' });
+    }
+  });
+
+  // Android Back closes an expanded student card before leaving the parent view
+  useBackHandler(
+    view.type === 'parent_detail' && expandedStudentId !== null,
+    () => {
+      setExpandedStudentId(null);
+    },
+  );
+
   const orderedGrades = sortGrades(grades);
   const activeGrades = orderedGrades.filter((g) => g.active);
   const gradeById = new Map(grades.map((g) => [g.id, g]));
@@ -184,6 +219,7 @@ export function PeopleScreen({
   const [stuPriceOverride, setStuPriceOverride] = useState('');
 
   const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
 
   function resetParentFields() {
     setFamName('');
@@ -273,10 +309,11 @@ export function PeopleScreen({
   }
 
   async function handleWizardStep1Next() {
-    if (view.type !== 'wizard' || !stuName.trim()) return;
+    if (savingRef.current || view.type !== 'wizard' || !stuName.trim()) return;
 
     // If family already created (user tapped "Add another student" from Step 3), save directly to it
     if (view.createdFamilyId) {
+      savingRef.current = true;
       setSaving(true);
       try {
         const student = buildStudentRecord(view.createdFamilyId);
@@ -298,6 +335,7 @@ export function PeopleScreen({
           ],
         });
       } finally {
+        savingRef.current = false;
         setSaving(false);
       }
       return;
@@ -307,9 +345,15 @@ export function PeopleScreen({
   }
 
   async function handleWizardStep2Next() {
-    if (view.type !== 'wizard' || !stuName.trim() || !famParentPhone.trim()) {
+    if (
+      savingRef.current ||
+      view.type !== 'wizard' ||
+      !stuName.trim() ||
+      !famParentPhone.trim()
+    ) {
       return;
     }
+    savingRef.current = true;
     setSaving(true);
     try {
       const resolvedFamilyName =
@@ -349,19 +393,22 @@ export function PeopleScreen({
         ],
       });
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   }
 
   async function handleSubmitEditFamily(e: React.FormEvent) {
     e.preventDefault();
-    if (view.type !== 'edit_family' || !famParentPhone.trim()) return;
+    if (savingRef.current || view.type !== 'edit_family' || !famParentPhone.trim())
+      return;
     const allFamStudents = students.filter((s) => s.familyId === view.family.id);
     const isSingleStudentFamily = allFamStudents.length <= 1;
     const nextName = isSingleStudentFamily
       ? view.family.name
       : famName.trim() || view.family.name;
 
+    savingRef.current = true;
     setSaving(true);
     try {
       const updated: Family = {
@@ -380,6 +427,7 @@ export function PeopleScreen({
         setView({ type: 'list' });
       }
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   }
@@ -387,11 +435,13 @@ export function PeopleScreen({
   async function handleSubmitStandaloneStudent(e: React.FormEvent) {
     e.preventDefault();
     if (
+      savingRef.current ||
       (view.type !== 'add_student' && view.type !== 'edit_student') ||
       !stuName.trim()
     ) {
       return;
     }
+    savingRef.current = true;
     setSaving(true);
     try {
       const familyId =
@@ -416,6 +466,7 @@ export function PeopleScreen({
         setView({ type: 'list' });
       }
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   }
@@ -464,6 +515,7 @@ export function PeopleScreen({
             </label>
             <Input
               type="number"
+              inputMode="decimal"
               min="0.5"
               step="0.5"
               value={stuHoursPerWeek}
@@ -506,6 +558,7 @@ export function PeopleScreen({
               </label>
               <Input
                 type="number"
+                inputMode="numeric"
                 min="0"
                 step="any"
                 value={stuPriceOverride}
@@ -520,6 +573,7 @@ export function PeopleScreen({
               </label>
               <Input
                 type="tel"
+                inputMode="numeric"
                 value={stuPhone}
                 onChange={(e) => setStuPhone(e.target.value)}
                 placeholder="0900000000"
@@ -611,6 +665,7 @@ export function PeopleScreen({
                 </label>
                 <Input
                   type="tel"
+                  inputMode="numeric"
                   required
                   value={famParentPhone}
                   onChange={(e) => setFamParentPhone(e.target.value)}
@@ -786,6 +841,7 @@ export function PeopleScreen({
             </label>
             <Input
               type="tel"
+              inputMode="numeric"
               required
               value={famParentPhone}
               onChange={(e) => setFamParentPhone(e.target.value)}
