@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { HelpCircle, X } from 'lucide-react';
+import { ChevronLeft, HelpCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Sheet,
@@ -25,7 +25,7 @@ export function HelpButton({ titleKey, bodyKeys }: HelpButtonProps) {
         onClick={() => setOpen(true)}
         aria-label={t('help.buttonLabel')}
         title={t('help.buttonLabel')}
-        className="w-8 h-8 rounded-full bg-secondary/80 hover:bg-secondary text-muted-foreground hover:text-foreground inline-flex items-center justify-center shrink-0 cursor-pointer transition-colors"
+        className="min-h-[44px] min-w-[44px] rounded-full bg-surface-subtle hover-surface-subtle text-muted-foreground inline-flex items-center justify-center shrink-0 cursor-pointer press-feedback"
       >
         <HelpCircle className="w-4 h-4" aria-hidden="true" />
       </button>
@@ -33,19 +33,19 @@ export function HelpButton({ titleKey, bodyKeys }: HelpButtonProps) {
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent aria-label={t(titleKey)}>
           <div className="space-y-4">
-            <div className="flex items-start justify-between gap-3">
-              <SheetTitle>{t(titleKey)}</SheetTitle>
+            <div className="flex items-center gap-1">
               <Button
                 type="button"
                 variant="ghost"
                 size="icon"
                 onClick={() => setOpen(false)}
-                aria-label={t('common.close')}
-                title={t('common.close')}
-                className="rounded-full -mr-1 -mt-1"
+                aria-label={t('common.back')}
+                title={t('common.back')}
+                className="rounded-full -ml-3 shrink-0 text-accent-text"
               >
-                <X className="w-5 h-5" aria-hidden="true" />
+                <ChevronLeft className="w-6 h-6" strokeWidth={2.2} aria-hidden="true" />
               </Button>
+              <SheetTitle>{t(titleKey)}</SheetTitle>
             </div>
 
             <SheetDescription className="sr-only">

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { RefreshCw, X } from 'lucide-react';
+import { ChevronLeft, RefreshCw } from 'lucide-react';
 import { useRegisterSW } from 'virtual:pwa-register/react';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '../i18n';
@@ -53,7 +53,7 @@ export function PwaUpdateBanner() {
       aria-live="polite"
       className="sticky top-0 z-50 px-4 pt-3 pb-1"
     >
-      <div className="max-w-lg mx-auto rounded-[20px] bg-money-bg text-money-fg border border-current/20 shadow-md px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div className="max-w-lg mx-auto rounded-[20px] bg-money-bg text-money-fg shadow-md px-4 py-3 flex flex-wrap items-center justify-between gap-3">
         <p className="text-[0.9375rem] font-bold leading-snug break-words">
           {t('pwa.newVersionReady')}
         </p>
@@ -76,9 +76,9 @@ export function PwaUpdateBanner() {
             onClick={() => setNeedRefresh(false)}
             aria-label={t('pwa.closeNotice')}
             title={t('pwa.closeNotice')}
-            className="text-money-fg hover:bg-black/5"
+            className="text-money-fg hover-surface-subtle"
           >
-            <X className="w-4 h-4" aria-hidden="true" />
+            <ChevronLeft className="w-5 h-5" strokeWidth={2.2} aria-hidden="true" />
           </Button>
         </div>
       </div>

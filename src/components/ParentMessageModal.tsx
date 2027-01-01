@@ -150,7 +150,7 @@ export function ParentMessageModal({
             aria-label={t('parentMessage.title')}
             className="min-h-[220px] rounded-[20px] bg-secondary/75 text-[0.9375rem] leading-relaxed"
           />
-          <p className="text-xs text-muted-foreground px-1">
+          <p className="text-xs text-muted-foreground">
             {t('parentMessage.editHint')}
           </p>
         </div>
@@ -158,7 +158,7 @@ export function ParentMessageModal({
         {/* "Show each lesson" switch directly under the message */}
         <div
           data-testid="parent-message-show-lessons"
-          className="rounded-[18px] bg-secondary/45 border border-border/60 px-4 py-3 flex items-center justify-between gap-3"
+          className="rounded-[18px] bg-surface-subtle px-4 py-3 flex items-center justify-between gap-3"
         >
           <span className="text-sm font-semibold text-foreground break-words">
             {t('parentMessage.showEachLesson')}
@@ -174,7 +174,7 @@ export function ParentMessageModal({
             }`}
           >
             <span
-              className={`inline-block h-5 w-5 rounded-full bg-white shadow-xs transition-transform ${
+              className={`inline-block h-5 w-5 rounded-full bg-surface shadow-xs transition-transform ${
                 showEachLesson ? 'translate-x-6' : 'translate-x-1'
               }`}
             />

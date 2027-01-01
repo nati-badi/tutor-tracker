@@ -57,7 +57,7 @@ export function EthiopianDatePicker({
       <button
         type="button"
         onClick={() => setOpen((prev) => !prev)}
-        className="w-full min-h-[54px] rounded-[20px] border border-input bg-white/80 dark:bg-black/25 px-4 py-3 text-left flex flex-wrap items-center justify-between gap-2 active:opacity-85 cursor-pointer transition-colors"
+        className="w-full min-h-[54px] rounded-[20px] border border-input bg-input-bg px-4 py-3 text-left flex flex-wrap items-center justify-between gap-2 press-feedback cursor-pointer"
       >
         <div className="flex items-center gap-3 min-w-0 flex-1">
           <Calendar className="w-5 h-5 text-primary dark:text-foreground shrink-0" aria-hidden="true" />
@@ -95,7 +95,7 @@ export function EthiopianDatePicker({
                 onChange={(e) =>
                   updateParts(eth.year, eth.month, Number(e.target.value))
                 }
-                className="w-full min-h-[48px] rounded-[16px] border border-input bg-white/90 dark:bg-card px-2 text-base text-foreground"
+                className="w-full min-h-[48px] rounded-[16px] border border-input bg-input-bg px-2 text-base text-foreground"
               >
                 {days.map((d) => (
                   <option key={d} value={d}>
@@ -114,7 +114,7 @@ export function EthiopianDatePicker({
                 onChange={(e) =>
                   updateParts(eth.year, Number(e.target.value), eth.day)
                 }
-                className="w-full min-h-[48px] rounded-[16px] border border-input bg-white/90 dark:bg-card px-2 text-base text-foreground"
+                className="w-full min-h-[48px] rounded-[16px] border border-input bg-input-bg px-2 text-base text-foreground"
               >
                 {months.map((name, idx) => (
                   <option key={idx + 1} value={idx + 1}>
@@ -133,7 +133,7 @@ export function EthiopianDatePicker({
                 onChange={(e) =>
                   updateParts(Number(e.target.value), eth.month, eth.day)
                 }
-                className="w-full min-h-[48px] rounded-[16px] border border-input bg-white/90 dark:bg-card px-2 text-base text-foreground"
+                className="w-full min-h-[48px] rounded-[16px] border border-input bg-input-bg px-2 text-base text-foreground"
               >
                 {years.map((y) => (
                   <option key={y} value={y}>

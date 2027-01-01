@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { AlertTriangle, Download, Trash2, X } from 'lucide-react';
+import { AlertTriangle, ChevronLeft, Download, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { FieldError, FieldLabel } from '@/components/ui/field-label';
 import { Input } from '@/components/ui/input';
@@ -92,23 +92,23 @@ export function EraseAllDataModal({
     <Sheet open onOpenChange={(open) => { if (!open && !erasing) onClose(); }}>
       <SheetContent aria-label={t('erase.title')}>
         <div className="space-y-4">
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex items-center gap-2.5">
-              <AlertTriangle className="w-5 h-5 text-due-fg shrink-0" />
-              <SheetTitle>{t('erase.title')}</SheetTitle>
-            </div>
+          <div className="flex items-center gap-1">
             <Button
               type="button"
               variant="ghost"
               size="icon"
               disabled={erasing}
               onClick={onClose}
-              aria-label={t('common.close')}
-              title={t('common.close')}
-              className="rounded-full -mr-1 -mt-1"
+              aria-label={t('common.back')}
+              title={t('common.back')}
+              className="rounded-full -ml-3 shrink-0 text-accent-text"
             >
-              <X className="w-5 h-5" aria-hidden="true" />
+              <ChevronLeft className="w-6 h-6" strokeWidth={2.2} aria-hidden="true" />
             </Button>
+            <div className="flex items-center gap-2 min-w-0">
+              <AlertTriangle className="w-5 h-5 text-due-fg shrink-0" />
+              <SheetTitle>{t('erase.title')}</SheetTitle>
+            </div>
           </div>
 
           {step === 'backup' && (

@@ -57,7 +57,7 @@ export function Expander({
         aria-controls={panelId}
         onClick={handleToggle}
         className={cn(
-          'w-full min-h-[56px] px-4 py-3 flex items-center justify-between gap-3 text-left cursor-pointer hover:bg-secondary/50 active:bg-secondary/75 transition-colors motion-reduce:transition-none',
+          'w-full min-h-[56px] px-4 py-3 flex items-center justify-between gap-3 text-left cursor-pointer hover-surface-subtle press-feedback',
           headerClassName,
         )}
       >

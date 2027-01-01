@@ -215,8 +215,8 @@ export function FirstStartScreen({
                     }}
                     className={`min-h-[56px] rounded-[20px] px-4 py-3 text-center text-base font-bold transition-colors cursor-pointer ${
                       selected
-                        ? 'bg-primary text-primary-foreground shadow-sm'
-                        : 'bg-secondary/75 text-foreground hover:bg-secondary'
+                        ? 'pill-frosted-active font-bold'
+                        : 'bg-surface-subtle text-foreground hover-surface-subtle'
                     }`}
                   >
                     {opt.label}
@@ -340,7 +340,7 @@ export function FirstStartScreen({
                 id="first-start-question"
                 value={selectedQuestionId}
                 onChange={(e) => setSelectedQuestionId(e.target.value)}
-                className="w-full min-h-[48px] px-3.5 rounded-[18px] border border-input bg-white/80 dark:bg-card text-base text-foreground"
+                className="w-full min-h-[48px] px-3.5 rounded-[18px] border border-input bg-input-bg text-base text-foreground"
               >
                 {SECURITY_QUESTIONS.map((q) => (
                   <option key={q.id} value={q.id}>

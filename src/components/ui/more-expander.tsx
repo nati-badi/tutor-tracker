@@ -74,7 +74,7 @@ export function MoreExpander({
       className={cn(
         variant === 'card'
           ? 'glass-card rounded-[20px] overflow-hidden'
-          : 'rounded-[18px] bg-secondary/45 border border-border/60 overflow-hidden',
+          : 'rounded-[18px] bg-surface-subtle overflow-hidden',
         className,
       )}
     >
@@ -84,7 +84,7 @@ export function MoreExpander({
         aria-controls={panelId}
         onClick={handleToggle}
         className={cn(
-          'w-full min-h-[52px] px-4 py-3 flex items-center justify-between gap-3 text-left cursor-pointer hover:bg-secondary/50 active:bg-secondary/75 transition-colors motion-reduce:transition-none',
+          'w-full min-h-[52px] px-4 py-3 flex items-center justify-between gap-3 text-left cursor-pointer hover-surface-subtle press-feedback',
           headerClassName,
         )}
       >

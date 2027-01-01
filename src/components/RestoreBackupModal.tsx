@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { AlertTriangle, Upload, X } from 'lucide-react';
+import { AlertTriangle, ChevronLeft, Upload } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { FieldError, FieldLabel } from '@/components/ui/field-label';
 import { Input } from '@/components/ui/input';
@@ -138,25 +138,25 @@ export function RestoreBackupModal({
     >
       <SheetContent data-testid="restore-backup-sheet" aria-label={t('restore.title')}>
         <div className="space-y-4">
-          <div className="flex items-start justify-between gap-3">
-            <div>
+          <div className="space-y-1">
+            <div className="flex items-center gap-1">
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                disabled={restoring}
+                onClick={onClose}
+                aria-label={t('common.back')}
+                title={t('common.back')}
+                className="rounded-full -ml-3 shrink-0 text-accent-text"
+              >
+                <ChevronLeft className="w-6 h-6" strokeWidth={2.2} aria-hidden="true" />
+              </Button>
               <SheetTitle>{t('restore.title')}</SheetTitle>
-              <SheetDescription className="mt-0.5">
-                {step === 'pin' ? t('restore.pinBody') : t('restore.selectFile')}
-              </SheetDescription>
             </div>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              disabled={restoring}
-              onClick={onClose}
-              aria-label={t('common.close')}
-              title={t('common.close')}
-              className="rounded-full -mr-1 -mt-1"
-            >
-              <X className="w-5 h-5" aria-hidden="true" />
-            </Button>
+            <SheetDescription>
+              {step === 'pin' ? t('restore.pinBody') : t('restore.selectFile')}
+            </SheetDescription>
           </div>
 
           {step === 'file' && (

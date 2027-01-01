@@ -214,7 +214,7 @@ export function PinLockScreen({
                   type="button"
                   disabled={remainingSeconds > 0 || checking}
                   onClick={() => handleDigit(d)}
-                  className="min-h-[60px] rounded-[20px] bg-secondary/80 hover:bg-secondary text-foreground text-2xl font-bold disabled:opacity-40 cursor-pointer active:scale-95 transition-transform tabular-nums"
+                  className="min-h-[60px] rounded-[20px] bg-surface-subtle hover-surface-subtle text-foreground text-2xl font-bold disabled:opacity-40 cursor-pointer press-feedback tabular-nums"
                 >
                   {d}
                 </button>
@@ -224,7 +224,7 @@ export function PinLockScreen({
                 type="button"
                 disabled={remainingSeconds > 0 || checking}
                 onClick={() => handleDigit('0')}
-                className="min-h-[60px] rounded-[20px] bg-secondary/80 hover:bg-secondary text-foreground text-2xl font-bold disabled:opacity-40 cursor-pointer active:scale-95 transition-transform tabular-nums"
+                className="min-h-[60px] rounded-[20px] bg-surface-subtle hover-surface-subtle text-foreground text-2xl font-bold disabled:opacity-40 cursor-pointer press-feedback tabular-nums"
               >
                 0
               </button>
@@ -234,7 +234,7 @@ export function PinLockScreen({
                 onClick={handleBackspace}
                 aria-label={t('pinLock.backspace')}
                 title={t('pinLock.backspace')}
-                className="min-h-[60px] rounded-[20px] bg-white/55 dark:bg-white/[0.06] text-foreground flex items-center justify-center disabled:opacity-35 cursor-pointer active:scale-95 transition-transform"
+                className="min-h-[60px] rounded-[20px] bg-surface-subtle text-foreground flex items-center justify-center disabled:opacity-35 cursor-pointer press-feedback"
               >
                 <Delete className="w-6 h-6" aria-hidden="true" />
               </button>

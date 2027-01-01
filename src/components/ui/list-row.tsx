@@ -1,5 +1,5 @@
 import type * as React from 'react';
-import { ChevronRight } from 'lucide-react';
+import { Check, ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 export interface ListRowProps {
@@ -8,7 +8,9 @@ export interface ListRowProps {
   value?: React.ReactNode;
   onClick?: () => void;
   tone?: 'default' | 'danger';
+  selected?: boolean;
   showChevron?: boolean;
+  role?: React.AriaRole;
   className?: string;
   'aria-label'?: string;
   'data-testid'?: string;
@@ -20,18 +22,19 @@ export function ListRow({
   value,
   onClick,
   tone = 'default',
-  showChevron = Boolean(onClick),
+  selected = false,
+  showChevron = Boolean(onClick) && !selected,
+  role,
   className,
   'aria-label': ariaLabel,
   'data-testid': dataTestId,
 }: ListRowProps) {
   const isDanger = tone === 'danger';
+  // Text color + weight + trailing checkmark communicate selection;
+  // never apply hover/active background fill boxes on touch list rows.
   const baseClass = cn(
-    'w-full min-h-[56px] px-4 py-3 flex items-center justify-between gap-3 text-left transition-colors motion-reduce:transition-none',
-    onClick &&
-      (isDanger
-        ? 'cursor-pointer hover:bg-due-bg/55 active:bg-due-bg/80'
-        : 'cursor-pointer hover:bg-secondary/60 active:bg-secondary/85'),
+    'w-full min-h-[56px] px-0 py-3.5 flex items-center justify-between gap-3 text-left press-feedback',
+    onClick && 'cursor-pointer',
     className,
   );
 
@@ -41,10 +44,10 @@ export function ListRow({
         {icon && (
           <div
             className={cn(
-              'w-9 h-9 rounded-[12px] flex items-center justify-center shrink-0',
+              'w-9 h-9 rounded-[10px] flex items-center justify-center shrink-0',
               isDanger
                 ? 'bg-due-bg text-due-fg'
-                : 'bg-primary/10 text-primary dark:text-foreground',
+                : 'bg-surface-subtle text-accent-text',
             )}
           >
             {icon}
@@ -52,8 +55,12 @@ export function ListRow({
         )}
         <span
           className={cn(
-            'text-[0.9375rem] font-semibold leading-snug break-words',
-            isDanger ? 'text-due-fg' : 'text-foreground',
+            'text-[0.9375rem] leading-snug break-words',
+            isDanger
+              ? 'font-semibold text-due-fg'
+              : selected
+                ? 'font-bold text-accent-text'
+                : 'font-semibold text-foreground',
           )}
         >
           {title}
@@ -65,11 +72,22 @@ export function ListRow({
           <span
             className={cn(
               'text-[0.8125rem] leading-snug break-words text-right',
-              isDanger ? 'text-due-fg/80' : 'text-muted-foreground',
+              isDanger
+                ? 'text-due-fg/80'
+                : selected
+                  ? 'text-accent-text font-semibold'
+                  : 'text-muted-foreground',
             )}
           >
             {value}
           </span>
+        )}
+        {selected && (
+          <Check
+            className="w-4 h-4 shrink-0 text-accent-text"
+            strokeWidth={2.2}
+            aria-hidden="true"
+          />
         )}
         {showChevron && (
           <ChevronRight
@@ -77,6 +95,7 @@ export function ListRow({
               'w-4 h-4 shrink-0',
               isDanger ? 'text-due-fg/75' : 'text-muted-foreground',
             )}
+            strokeWidth={2}
           />
         )}
       </div>
@@ -84,11 +103,18 @@ export function ListRow({
   );
 
   if (onClick) {
+    const ariaState =
+      role === 'radio' || role === 'menuitemradio'
+        ? { 'aria-checked': selected }
+        : { 'aria-pressed': selected || undefined };
+
     return (
       <button
         type="button"
+        role={role}
         onClick={onClick}
         aria-label={ariaLabel}
+        {...ariaState}
         data-testid={dataTestId}
         className={baseClass}
       >
@@ -98,7 +124,7 @@ export function ListRow({
   }
 
   return (
-    <div aria-label={ariaLabel} data-testid={dataTestId} className={baseClass}>
+    <div role={role} aria-label={ariaLabel} data-testid={dataTestId} className={baseClass}>
       {content}
     </div>
   );

@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import type * as React from 'react';
-import { ArrowLeft } from 'lucide-react';
+import { ChevronLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/i18n';
 import { useDepthBackHandler } from '@/lib/useBackHandler';
@@ -69,8 +69,21 @@ export function Stepper({
   const content = (
     <div data-testid={dataTestId} className={cn('space-y-5 pb-12', className)}>
       <div className="space-y-2.5">
-        <div className="flex items-center justify-between gap-3">
-          <div className="min-w-0">
+        <div className="flex items-center gap-1">
+          {!hideBack && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              onClick={onBack}
+              aria-label={resolvedBackLabel}
+              title={resolvedBackLabel}
+              className="rounded-full -ml-3 shrink-0 text-accent-text"
+            >
+              <ChevronLeft className="w-6 h-6" strokeWidth={2.2} aria-hidden="true" />
+            </Button>
+          )}
+          <div className="min-w-0 flex-1">
             <h2 className="text-xl font-bold text-foreground leading-tight break-words">
               {title}
             </h2>
@@ -82,18 +95,6 @@ export function Stepper({
               {stepLabel ? ` · ${stepLabel}` : ''}
             </p>
           </div>
-          {!hideBack && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={onBack}
-              className="shrink-0"
-            >
-              <ArrowLeft className="w-4 h-4" />
-              <span>{resolvedBackLabel}</span>
-            </Button>
-          )}
         </div>
 
         {/* Step progress bars */}
