@@ -60,10 +60,18 @@ import {
   sumHoursInPeriod,
 } from './logic/teachingMonth';
 import { shouldTriggerWelcomeTour } from './logic/tour';
+import {
+  getThemeMetaColor,
+  isDarkResolvedTheme,
+  resolveTheme,
+} from './logic/theme';
 import { getLocalizedName, I18nProvider, translate, type TranslationKey } from './i18n';
 import { CheckCircle2, Clock, Home, Plus, Settings as SettingsIcon, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { useBackHandler } from '@/lib/useBackHandler';
+import { hapticSelection, hapticSuccess } from '@/lib/haptics';
+import { useBackButton } from '@/lib/useBackHandler';
+import { usePullToRefresh } from '@/lib/usePullToRefresh';
+import { useVisualViewport } from '@/lib/useVisualViewport';
 import { FirstStartScreen } from './components/FirstStartScreen';
 import { ParentMessageModal } from './components/ParentMessageModal';
 import { PinLockScreen } from './components/PinLockScreen';
@@ -77,6 +85,34 @@ import { PeopleScreen } from './screens/PeopleScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
 
 type Tab = 'home' | 'history' | 'people' | 'settings';
+const TAB_ORDER: readonly Tab[] = ['home', 'history', 'people', 'settings'];
+
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
+}
+
+function shouldIgnoreTabSwipeTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof Element)) return false;
+  if (
+    target.closest(
+      'input, textarea, select, [role="slider"], [contenteditable="true"], [role="dialog"], .bottom-nav',
+    )
+  ) {
+    return true;
+  }
+  let el: Element | null = target;
+  while (el && el !== document.body) {
+    if (el.scrollWidth > el.clientWidth + 2) {
+      const style = window.getComputedStyle(el);
+      if (style.overflowX === 'auto' || style.overflowX === 'scroll') {
+        return true;
+      }
+    }
+    el = el.parentElement;
+  }
+  return false;
+}
 type ModalScreen =
   | { type: 'none' }
   | { type: 'log_session'; session?: Session }
@@ -209,10 +245,55 @@ export default function App() {
   const [seeding, setSeeding] = useState(false);
   const [showTour, setShowTour] = useState(false);
   const [tab, setTab] = useState<Tab>('home');
+  const [inSubView, setInSubView] = useState(false);
+  const [tabSwipeDir, setTabSwipeDir] = useState<'left' | 'right' | null>(null);
+  const tabTouchStartRef = useRef<{ x: number; y: number; time: number } | null>(null);
+  const tabScrollRef = useRef<Partial<Record<Tab, number>>>({});
+  const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [modal, setModal] = useState<ModalScreen>({ type: 'none' });
   const [messageFamily, setMessageFamily] = useState<Family | null>(null);
 
-  useBackHandler(modal.type !== 'none', () => {
+  useEffect(() => {
+    const onBeforeInstall = (e: Event) => {
+      e.preventDefault();
+      setInstallPrompt(e as BeforeInstallPromptEvent);
+    };
+    const onAppInstalled = () => setInstallPrompt(null);
+    window.addEventListener('beforeinstallprompt', onBeforeInstall);
+    window.addEventListener('appinstalled', onAppInstalled);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', onBeforeInstall);
+      window.removeEventListener('appinstalled', onAppInstalled);
+    };
+  }, []);
+
+  async function handleInstallApp() {
+    if (!installPrompt) return;
+    await installPrompt.prompt();
+    const choice = await installPrompt.userChoice;
+    if (choice.outcome === 'accepted') {
+      setInstallPrompt(null);
+    }
+  }
+
+  function handleSelectTab(nextTab: Tab, swipeDir: 'left' | 'right' | null = null) {
+    if (nextTab === tab && !inSubView && modal.type === 'none') {
+      hapticSelection();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    hapticSelection();
+    if (!inSubView && modal.type === 'none') {
+      tabScrollRef.current[tab] = window.scrollY;
+    }
+    setTabSwipeDir(swipeDir);
+    setInSubView(false);
+    setTab(nextTab);
+    const savedY = tabScrollRef.current[nextTab] ?? 0;
+    requestAnimationFrame(() => window.scrollTo({ top: savedY }));
+  }
+
+  useBackButton(modal.type !== 'none', () => {
     setModal({ type: 'none' });
   });
   const [repeatingStudentIds, setRepeatingStudentIds] = useState<Set<string>>(
@@ -249,6 +330,63 @@ export default function App() {
     livePayments === undefined ||
     liveMonthResults === undefined ||
     liveSettings === undefined;
+
+  const canSwipeTabs =
+    !loading &&
+    !inFirstStart &&
+    unlocked &&
+    modal.type === 'none' &&
+    !inSubView &&
+    !messageFamily &&
+    !showTour;
+
+  function handleAppTouchStart(e: React.TouchEvent<HTMLDivElement>) {
+    if (!canSwipeTabs || e.touches.length !== 1) {
+      tabTouchStartRef.current = null;
+      return;
+    }
+    if (shouldIgnoreTabSwipeTarget(e.target)) {
+      tabTouchStartRef.current = null;
+      return;
+    }
+    tabTouchStartRef.current = {
+      x: e.touches[0].clientX,
+      y: e.touches[0].clientY,
+      time: performance.now(),
+    };
+  }
+
+  function handleAppTouchEnd(e: React.TouchEvent<HTMLDivElement>) {
+    const start = tabTouchStartRef.current;
+    tabTouchStartRef.current = null;
+    if (!start || !canSwipeTabs || e.changedTouches.length !== 1) return;
+
+    const dx = e.changedTouches[0].clientX - start.x;
+    const dy = e.changedTouches[0].clientY - start.y;
+    const dt = Math.max(1, performance.now() - start.time);
+    const absDx = Math.abs(dx);
+    const absDy = Math.abs(dy);
+
+    const isHorizontalSwipe =
+      absDx > absDy * 1.4 && (absDx > 56 || (absDx > 36 && absDx / dt > 0.35));
+    if (!isHorizontalSwipe) return;
+
+    const currentIdx = TAB_ORDER.indexOf(tab);
+    if (currentIdx < 0) return;
+
+    if (dx < 0 && currentIdx < TAB_ORDER.length - 1) {
+      handleSelectTab(TAB_ORDER[currentIdx + 1], 'left');
+    } else if (dx > 0 && currentIdx > 0) {
+      handleSelectTab(TAB_ORDER[currentIdx - 1], 'right');
+    }
+  }
+
+  const { pullDistance, refreshing } = usePullToRefresh(
+    async () => {
+      await syncMonthResults();
+    },
+    !loading && !inFirstStart && unlocked && modal.type === 'none',
+  );
 
   useEffect(() => {
     let active = true;
@@ -396,6 +534,7 @@ export default function App() {
       await db.students.update(session.studentId, { monthStart: session.date });
     }
     await syncMonthResults();
+    hapticSuccess();
     setModal({ type: 'none' });
     if (!isEdit) {
       setTab('home');
@@ -406,6 +545,7 @@ export default function App() {
   async function handleSavePayment(payment: Payment) {
     const isEdit = modal.type === 'add_payment' && modal.payment != null;
     await db.payments.put(payment);
+    hapticSuccess();
     setModal({ type: 'none' });
     if (!isEdit) {
       setTab('home');
@@ -515,14 +655,30 @@ export default function App() {
     await syncMonthResults();
   }
 
+  useVisualViewport();
+
   useEffect(() => {
     const theme = settings.theme;
     const root = document.documentElement;
     const mq = window.matchMedia('(prefers-color-scheme: dark)');
 
     function applyTheme() {
-      const isDark = theme === 'dark' || (theme === 'auto' && mq.matches);
+      const resolved = resolveTheme(theme, mq.matches);
+      const isDark = isDarkResolvedTheme(resolved);
+      const themeHex = getThemeMetaColor(resolved);
+      root.dataset.theme = resolved;
       root.classList.toggle('dark', isDark);
+      root.style.colorScheme = isDark ? 'dark' : 'light';
+      root.style.backgroundColor = themeHex;
+      document.body.style.backgroundColor = themeHex;
+      let metaTheme = document.querySelector('meta[name="theme-color"]');
+      if (!metaTheme) {
+        metaTheme = document.createElement('meta');
+        metaTheme.setAttribute('name', 'theme-color');
+        document.head.appendChild(metaTheme);
+      }
+      metaTheme.removeAttribute('media');
+      metaTheme.setAttribute('content', themeHex);
     }
 
     applyTheme();
@@ -531,6 +687,10 @@ export default function App() {
       return () => mq.removeEventListener('change', applyTheme);
     }
   }, [settings.theme]);
+
+  useEffect(() => {
+    document.documentElement.dataset.amFont = settings.amharicFont ?? 'default';
+  }, [settings.amharicFont]);
 
   async function handleSaveFamily(family: Family) {
     await db.families.put(family);
@@ -840,40 +1000,87 @@ export default function App() {
           onEraseAllData={handleEraseAllData}
         />
       ) : (
-        <div className="app-shell app-canvas min-h-dvh text-foreground">
-          {/* Minimal Top Header */}
-          <header className="px-4 safe-top pb-2">
-            <div className="max-w-lg mx-auto flex items-center justify-between gap-3">
-              <img
-                src="/icon.svg"
-                alt={t('app.name')}
-                className="w-10 h-10 rounded-[14px] shadow-xs shrink-0"
+        <div
+          className="app-shell app-canvas min-h-dvh text-foreground"
+          onTouchStart={handleAppTouchStart}
+          onTouchEnd={handleAppTouchEnd}
+          onTouchCancel={() => {
+            tabTouchStartRef.current = null;
+          }}
+        >
+          {/* Pull-to-refresh indicator */}
+          {(pullDistance > 6 || refreshing) && (
+            <div
+              aria-live="polite"
+              aria-hidden="true"
+              className={`pull-refresh-indicator ${refreshing ? 'is-refreshing' : ''}`}
+              style={{
+                transform: `translate3d(-50%, ${Math.round(
+                  refreshing ? 16 : Math.min(48, pullDistance * 0.7),
+                )}px, 0)`,
+                opacity: refreshing ? 1 : Math.min(1, pullDistance / 36),
+              }}
+            >
+              <span
+                className="pull-refresh-spinner"
+                style={
+                  refreshing
+                    ? undefined
+                    : { transform: `rotate(${Math.round(pullDistance * 4)}deg)` }
+                }
               />
-              {modal.type === 'none' && tab === 'home' && families.length > 0 && (
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => setModal({ type: 'add_payment' })}
-                  className="shrink-0 px-4"
-                >
-                  <Plus className="w-4 h-4" />
-                  <span>{t('home.paymentShort')}</span>
-                </Button>
-              )}
             </div>
-          </header>
+          )}
+
+          {/* Consistent Sticky Root TopBar (hidden when a modal or sub-view renders its own SubViewTopBar) */}
+          {modal.type === 'none' && !inSubView && (
+            <header className="sticky top-0 z-20 top-bar-sticky safe-top">
+              <div className="max-w-lg mx-auto px-4 min-h-[60px] flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <img
+                    src="/icon.svg"
+                    alt={t('app.name')}
+                    className="w-8 h-8 rounded-[10px] shrink-0"
+                  />
+                  <span className="text-[1.0625rem] font-bold tracking-tight text-foreground truncate">
+                    {t('app.name')}
+                  </span>
+                </div>
+                {tab === 'home' && families.length > 0 && (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => setModal({ type: 'add_payment' })}
+                    className="shrink-0 px-3.5"
+                  >
+                    <Plus className="w-4 h-4" strokeWidth={2.1} />
+                    <span>{t('home.paymentShort')}</span>
+                  </Button>
+                )}
+              </div>
+            </header>
+          )}
 
           {/* Main content */}
           <main
-            className={`max-w-lg mx-auto px-4 pt-2 ${
-              modal.type === 'none' ? 'pb-32' : 'pb-4'
+            className={`max-w-lg mx-auto px-4 ${
+              modal.type === 'none' && !inSubView ? 'pt-3 pb-24' : 'pt-0 pb-24'
             }`}
           >
             {loading ? (
-              <p className="text-center text-sm text-muted-foreground py-12">
-                {t('common.loading')}
-              </p>
+              <div
+                className="skeleton-list"
+                aria-busy="true"
+                aria-label={t('common.loading')}
+              >
+                {Array.from({ length: 6 }, (_, i) => (
+                  <div key={i} className="skeleton-row">
+                    <div className="skeleton-line skeleton-title" />
+                    <div className="skeleton-line skeleton-sub" />
+                  </div>
+                ))}
+              </div>
             ) : modal.type === 'log_session' ? (
               <LogSessionScreen
                 students={students}
@@ -896,98 +1103,110 @@ export default function App() {
                 onSave={handleSavePayment}
                 onCancel={() => setModal({ type: 'none' })}
               />
-            ) : tab === 'home' ? (
-              <HomeScreen
-                families={families}
-                students={students}
-                subjects={subjects}
-                sessions={activeSessions}
-                payments={activePayments}
-                monthResults={monthResults}
-                repeatingStudentIds={repeatingStudentIds}
-                seeding={seeding}
-                showDemoBanner={showDemoBanner}
-                backupReminder={backupReminder}
-                onBackupNow={async () => {
-                  await handleBackupNow();
-                }}
-                onDismissBackupReminder={handleDismissBackupReminder}
-                onLoadDemoData={
-                  import.meta.env.DEV ? handleLoadDemoData : undefined
-                }
-                onRemoveDemoData={handleRemoveDemoData}
-                onOpenLogSession={() => setModal({ type: 'log_session' })}
-                onGoToPeople={() => setTab('people')}
-                onOpenAddPayment={(familyId) =>
-                  setModal({ type: 'add_payment', familyId })
-                }
-                onOpenParentMessage={(family) => setMessageFamily(family)}
-                onRepeatLastSession={handleRepeatLastSession}
-              />
-            ) : tab === 'history' ? (
-              <HistoryScreen
-                families={families}
-                students={students}
-                subjects={subjects}
-                sessions={activeSessions}
-                payments={activePayments}
-                monthResults={monthResults}
-                onOpenLogSession={() => setModal({ type: 'log_session' })}
-                onEditSession={(session) =>
-                  setModal({ type: 'log_session', session })
-                }
-                onDeleteSession={handleDeleteSession}
-                onEditPayment={(payment) =>
-                  setModal({ type: 'add_payment', payment })
-                }
-                onDeletePayment={handleDeletePayment}
-              />
-            ) : tab === 'settings' ? (
-              <SettingsScreen
-                families={families}
-                students={students}
-                grades={grades}
-                gradePrices={gradePrices}
-                studentGrades={studentGrades}
-                sessions={sessions}
-                payments={payments}
-                subjects={subjects}
-                settings={settings}
-                storageStatus={storageStatus}
-                seeding={seeding}
-                onAddGrade={handleAddGrade}
-                onRenameGrade={handleRenameGrade}
-                onToggleGradeActive={handleToggleGradeActive}
-                onDeleteGrade={handleDeleteGrade}
-                onSetGradePrice={handleSetGradePrice}
-                onAddSubject={handleAddSubject}
-                onRenameSubject={handleRenameSubject}
-                onToggleSubjectActive={handleToggleSubjectActive}
-                onUpdateSettings={handleUpdateSettings}
-                onLoadDemoData={
-                  import.meta.env.DEV ? handleLoadDemoData : undefined
-                }
-                onBackupNow={handleBackupNow}
-                onRestoreBackup={handleRestoreBackup}
-                onRestoreSession={handleRestoreSession}
-                onRestorePayment={handleRestorePayment}
-                onEraseAllData={handleEraseAllData}
-                onLockNow={handleLockNow}
-                onShowTour={() => setShowTour(true)}
-              />
             ) : (
-              <PeopleScreen
-                families={families}
-                students={students}
-                grades={grades}
-                studentGrades={studentGrades}
-                sessions={activeSessions}
-                settings={settings}
-                onSaveFamily={handleSaveFamily}
-                onToggleFamilyActive={handleToggleFamilyActive}
-                onSaveStudent={handleSaveStudent}
-                onToggleStudentActive={handleToggleStudentActive}
-              />
+              <div
+                key={tab}
+                className={`tab-swipe-panel ${tabSwipeDir ? `tab-swipe-${tabSwipeDir}` : ''}`}
+                onAnimationEnd={() => setTabSwipeDir(null)}
+              >
+                {tab === 'home' ? (
+                  <HomeScreen
+                    families={families}
+                    students={students}
+                    subjects={subjects}
+                    sessions={activeSessions}
+                    payments={activePayments}
+                    monthResults={monthResults}
+                    repeatingStudentIds={repeatingStudentIds}
+                    seeding={seeding}
+                    showDemoBanner={showDemoBanner}
+                    backupReminder={backupReminder}
+                    onBackupNow={async () => {
+                      await handleBackupNow();
+                    }}
+                    onDismissBackupReminder={handleDismissBackupReminder}
+                    onLoadDemoData={
+                      import.meta.env.DEV ? handleLoadDemoData : undefined
+                    }
+                    onRemoveDemoData={handleRemoveDemoData}
+                    onOpenLogSession={() => setModal({ type: 'log_session' })}
+                    onGoToPeople={() => handleSelectTab('people')}
+                    onOpenAddPayment={(familyId) =>
+                      setModal({ type: 'add_payment', familyId })
+                    }
+                    onOpenParentMessage={(family) => setMessageFamily(family)}
+                    onRepeatLastSession={handleRepeatLastSession}
+                  />
+                ) : tab === 'history' ? (
+                  <HistoryScreen
+                    families={families}
+                    students={students}
+                    subjects={subjects}
+                    sessions={activeSessions}
+                    payments={activePayments}
+                    monthResults={monthResults}
+                    onOpenLogSession={() => setModal({ type: 'log_session' })}
+                    onEditSession={(session) =>
+                      setModal({ type: 'log_session', session })
+                    }
+                    onDeleteSession={handleDeleteSession}
+                    onEditPayment={(payment) =>
+                      setModal({ type: 'add_payment', payment })
+                    }
+                    onDeletePayment={handleDeletePayment}
+                  />
+                ) : tab === 'settings' ? (
+                  <SettingsScreen
+                    families={families}
+                    students={students}
+                    grades={grades}
+                    gradePrices={gradePrices}
+                    studentGrades={studentGrades}
+                    sessions={sessions}
+                    payments={payments}
+                    subjects={subjects}
+                    settings={settings}
+                    storageStatus={storageStatus}
+                    seeding={seeding}
+                    onAddGrade={handleAddGrade}
+                    onRenameGrade={handleRenameGrade}
+                    onToggleGradeActive={handleToggleGradeActive}
+                    onDeleteGrade={handleDeleteGrade}
+                    onSetGradePrice={handleSetGradePrice}
+                    onAddSubject={handleAddSubject}
+                    onRenameSubject={handleRenameSubject}
+                    onToggleSubjectActive={handleToggleSubjectActive}
+                    onUpdateSettings={handleUpdateSettings}
+                    onLoadDemoData={
+                      import.meta.env.DEV ? handleLoadDemoData : undefined
+                    }
+                    onBackupNow={handleBackupNow}
+                    onRestoreBackup={handleRestoreBackup}
+                    onRestoreSession={handleRestoreSession}
+                    onRestorePayment={handleRestorePayment}
+                    onEraseAllData={handleEraseAllData}
+                    onLockNow={handleLockNow}
+                    onShowTour={() => setShowTour(true)}
+                    onSubViewChange={setInSubView}
+                    canInstallApp={Boolean(installPrompt)}
+                    onInstallApp={() => void handleInstallApp()}
+                  />
+                ) : (
+                  <PeopleScreen
+                    families={families}
+                    students={students}
+                    grades={grades}
+                    studentGrades={studentGrades}
+                    sessions={activeSessions}
+                    settings={settings}
+                    onSaveFamily={handleSaveFamily}
+                    onToggleFamilyActive={handleToggleFamilyActive}
+                    onSaveStudent={handleSaveStudent}
+                    onToggleStudentActive={handleToggleStudentActive}
+                    onSubViewChange={setInSubView}
+                  />
+                )}
+              </div>
             )}
           </main>
 
@@ -1016,7 +1235,7 @@ export default function App() {
               data-testid="success-toast"
               className="fixed safe-bottom-fab left-4 right-20 max-w-lg mx-auto z-30 pointer-events-none"
             >
-              <div className="inline-flex items-center gap-2 rounded-[20px] bg-paid-bg text-paid-fg border border-paid-fg/20 px-4 py-3 shadow-lg text-sm font-semibold leading-snug">
+              <div className="inline-flex items-center gap-2 rounded-[20px] bg-paid-bg text-paid-fg px-4 py-3 shadow-lg text-sm font-semibold leading-snug">
                 <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>{t(successToastKey)}</span>
               </div>
@@ -1038,7 +1257,7 @@ export default function App() {
                   type="button"
                   size="sm"
                   onClick={handleUndoRepeat}
-                  className="bg-money-bg text-money-fg hover:opacity-90 shrink-0 rounded-[16px]"
+                  className="bg-money-bg text-money-fg shrink-0 rounded-[16px]"
                 >
                   {t('common.undo')}
                 </Button>
@@ -1046,10 +1265,10 @@ export default function App() {
             </div>
           )}
 
-          {/* Liquid Glass Floating Bottom Tab Bar */}
+          {/* Docked Full-Width BottomNav */}
           {modal.type === 'none' && (
-            <nav className="fixed safe-bottom-nav left-3 right-3 z-20 pointer-events-none">
-              <div className="glass-dock pointer-events-auto max-w-lg mx-auto rounded-[24px] p-1.5 grid grid-cols-4 gap-0.5">
+            <nav aria-label={t('app.name')} className="bottom-nav">
+              <div className="bottom-nav-inner">
                 {(
                   [
                     { id: 'home', labelKey: 'nav.home', badge: dueCount, Icon: Home },
@@ -1069,29 +1288,30 @@ export default function App() {
                     <button
                       key={id}
                       type="button"
-                      onClick={() => setTab(id)}
+                      data-active={active ? 'true' : 'false'}
+                      aria-current={active ? 'page' : undefined}
+                      onClick={() => handleSelectTab(id)}
                       aria-label={
                         badge > 0
                           ? `${tabLabel} (${badge} ${t('status.due')})`
                           : tabLabel
                       }
-                      className={`min-h-[56px] min-w-0 rounded-[18px] py-1.5 px-1 flex flex-col items-center justify-center gap-0.5 relative cursor-pointer transition-colors motion-reduce:transition-none ${
-                        active
-                          ? 'bg-primary text-primary-foreground font-bold shadow-xs'
-                          : 'text-muted-foreground hover:text-foreground'
-                      }`}
+                      className="bottom-nav-item"
                     >
                       <Icon
                         className="w-5 h-5 shrink-0"
-                        strokeWidth={active ? 2.25 : 1.85}
+                        strokeWidth={active ? 2.2 : 1.85}
+                        fill={active ? 'currentColor' : 'none'}
+                        fillOpacity={active ? 0.16 : 0}
+                        aria-hidden="true"
                       />
-                      <span className="text-[0.6875rem] leading-tight whitespace-normal text-center break-words max-w-full">
+                      <span className="bottom-nav-label leading-none">
                         {tabLabel}
                       </span>
                       {badge > 0 && (
                         <span
                           aria-hidden="true"
-                          className="absolute top-1 right-1.5 min-w-[1.125rem] h-[1.125rem] rounded-full bg-destructive text-destructive-foreground text-[0.625rem] font-bold flex items-center justify-center px-1 shadow-xs"
+                          className="absolute top-1 right-1 min-w-[1.125rem] h-[1.125rem] rounded-full bg-destructive text-destructive-foreground text-[0.625rem] font-bold flex items-center justify-center px-1 tabular-nums"
                         >
                           {badge}
                         </span>

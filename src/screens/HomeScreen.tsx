@@ -226,6 +226,18 @@ export function HomeScreen({
     return { done, target };
   }, [dashboard.weeklyProgress]);
 
+  const monthTotals = useMemo(() => {
+    const done = dashboard.monthlyProgress.reduce(
+      (sum, item) => sum + item.doneHours,
+      0,
+    );
+    const target = dashboard.monthlyProgress.reduce(
+      (sum, item) => sum + item.expectedHours,
+      0,
+    );
+    return { done, target };
+  }, [dashboard.monthlyProgress]);
+
   const visibleInsights = dashboard.insights.slice(0, 2);
 
   function renderInsightText(insight: DashboardInsight): string {
@@ -268,7 +280,7 @@ export function HomeScreen({
                 variant="outline"
                 size="sm"
                 onClick={() => setConfirmRemoveDemo(true)}
-                className="shrink-0 bg-white/80 dark:bg-card text-foreground border-current/20"
+                className="shrink-0 bg-surface text-foreground"
               >
                 {t('home.removeDemoData')}
               </Button>
@@ -286,7 +298,7 @@ export function HomeScreen({
                   size="sm"
                   disabled={removingDemo}
                   onClick={() => setConfirmRemoveDemo(false)}
-                  className="bg-white/80 dark:bg-card text-foreground"
+                  className="bg-surface text-foreground"
                 >
                   {t('common.cancel')}
                 </Button>
@@ -409,7 +421,7 @@ export function HomeScreen({
                     >
                       <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" aria-hidden="true" />
                       <div className="min-w-0 space-y-1">
-                        <Badge variant="due" className="border border-due-fg/25">
+                        <Badge variant="due">
                           {t('status.due')}
                         </Badge>
                         <div className="text-[0.9375rem] font-bold leading-snug break-words">
@@ -433,7 +445,7 @@ export function HomeScreen({
                     >
                       <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5" aria-hidden="true" />
                       <div className="min-w-0 space-y-1">
-                        <Badge variant="money" className="border border-money-fg/25">
+                        <Badge variant="money">
                           {t('status.late')}
                         </Badge>
                         <div className="text-sm font-semibold leading-snug break-words">
@@ -565,7 +577,7 @@ export function HomeScreen({
                                 onClick={() => void onRepeatLastSession(student)}
                                 aria-label={`${t('home.repeatLast')}: ${item.studentName}${lastSubject ? ` · ${getLocalizedName(lastSubject, lang)}` : ''}`}
                                 title={t('home.repeatLast')}
-                                className="min-h-[36px] px-2.5 py-1 rounded-full bg-secondary/80 hover:bg-secondary text-primary dark:text-foreground inline-flex items-center justify-center gap-1 text-xs font-semibold shrink-0 active:scale-95 disabled:opacity-45 cursor-pointer transition-colors"
+                                className="min-h-[36px] px-2.5 py-1 rounded-full bg-surface-subtle hover-surface-subtle text-accent-text inline-flex items-center justify-center gap-1 text-xs font-semibold shrink-0 press-feedback disabled:opacity-45 cursor-pointer"
                               >
                                 <RotateCcw className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                                 <span>{t('home.repeatShort')}</span>
@@ -578,6 +590,90 @@ export function HomeScreen({
                           className="h-3"
                           indicatorClassName={
                             item.isComplete ? 'bg-paid-fg' : 'bg-primary'
+                          }
+                        />
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </Expander>
+
+          {/* 2b) Monthly assessment — current month only, no carryover */}
+          <Expander
+            data-testid="home-block-month"
+            icon={<CalendarClock className="w-4 h-4" />}
+            title={t('home.monthlyAssessmentTitle')}
+            value={t('home.weeklyHoursProgress', {
+              done: formatDashboardHours(monthTotals.done),
+              target: formatDashboardHours(monthTotals.target),
+            })}
+          >
+            <div className="space-y-4 pt-1">
+              {dashboard.monthlyProgress.length === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  {t('home.noStudentsYet')}
+                </p>
+              ) : (
+                <div className="space-y-4">
+                  {dashboard.monthlyProgress.map((item) => {
+                    const isComplete =
+                      item.expectedHours > 0 &&
+                      item.doneHours >= item.expectedHours;
+                    return (
+                      <div key={item.studentId} className="space-y-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex items-center gap-2 min-w-0 flex-wrap">
+                            <span className="text-[0.9375rem] font-bold text-foreground break-words min-w-0">
+                              {item.studentName}
+                            </span>
+                            {item.status === 'on_track' && (
+                              <Badge variant="paid">
+                                <CheckCircle2 className="w-3 h-3 shrink-0" aria-hidden="true" />
+                                <span>{t('history.monthOnTrack')}</span>
+                              </Badge>
+                            )}
+                            {item.status === 'early' && (
+                              <Badge variant="paid">
+                                <CheckCircle2 className="w-3 h-3 shrink-0" aria-hidden="true" />
+                                <span>
+                                  {t('history.monthEarly', {
+                                    hours: formatDashboardHours(item.earlyHours),
+                                  })}
+                                </span>
+                              </Badge>
+                            )}
+                            {item.status === 'late' && (
+                              <Badge variant="money">
+                                <span>
+                                  {t('history.monthLate', {
+                                    hours: formatDashboardHours(item.lateHours),
+                                  })}
+                                </span>
+                              </Badge>
+                            )}
+                          </div>
+                          <span className="text-[0.9375rem] font-bold tabular-nums text-foreground shrink-0">
+                            {t('home.weeklyHoursProgress', {
+                              done: formatDashboardHours(item.doneHours),
+                              target: formatDashboardHours(item.expectedHours),
+                            })}
+                          </span>
+                        </div>
+                        <div className="text-xs font-medium text-muted-foreground">
+                          {t('home.thisWeekRange', {
+                            from: formatEthiopianMonthDay(item.monthStart, lang),
+                            to: formatEthiopianMonthDay(item.monthEnd, lang),
+                          })}{' '}
+                          ·{' '}
+                          {t('home.monthlyDaysLeft', { days: item.daysLeft })}
+                        </div>
+                        <Progress
+                          value={item.progressPct}
+                          className="h-3"
+                          indicatorClassName={
+                            isComplete ? 'bg-paid-fg' : 'bg-primary'
                           }
                         />
                       </div>
@@ -627,6 +723,38 @@ export function HomeScreen({
                         </Badge>
                       )}
                     </div>
+
+                    {parent.students.length > 0 && (
+                      <div className="space-y-1.5">
+                        {parent.students.map((st) => (
+                          <div
+                            key={st.studentId}
+                            className="flex flex-wrap items-center justify-between gap-2 text-xs"
+                          >
+                            <span className="font-semibold text-foreground break-words min-w-0">
+                              {st.studentName} ·{' '}
+                              <span className="tabular-nums text-muted-foreground">
+                                {t('home.weeklyHoursProgress', {
+                                  done: formatDashboardHours(st.unpaidHours),
+                                  target: formatDashboardHours(st.expectedHours),
+                                })}
+                              </span>
+                            </span>
+                            {st.hasFinishedCycle ? (
+                              <Badge variant="due" className="text-[0.6875rem] px-2 py-0.5 shrink-0">
+                                {t('home.paycheckDue')}
+                              </Badge>
+                            ) : (
+                              <span className="font-medium text-muted-foreground tabular-nums shrink-0">
+                                {t('home.paycheckHoursLeft', {
+                                  hours: formatDashboardHours(st.hoursLeft),
+                                })}
+                              </span>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    )}
 
                     {family && (
                       <div className="grid grid-cols-2 gap-2.5">
@@ -742,7 +870,7 @@ export function HomeScreen({
         onClick={onOpenLogSession}
         aria-label={t('logSession.title')}
         title={t('logSession.title')}
-        className="fixed safe-bottom-fab right-4 w-14 h-14 rounded-full bg-primary text-primary-foreground shadow-lg flex items-center justify-center active:scale-95 transition-transform cursor-pointer z-20"
+        className="fixed safe-bottom-fab right-4 w-14 h-14 rounded-full btn-frosted-primary flex items-center justify-center press-feedback cursor-pointer z-20"
       >
         <Plus className="w-7 h-7" strokeWidth={2.5} aria-hidden="true" />
       </button>

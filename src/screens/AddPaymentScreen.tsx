@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
-import { ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { SubViewTopBar } from '@/components/ui/top-bar';
 import {
   FieldError,
   FieldHint,
@@ -205,21 +205,17 @@ export function AddPaymentScreen({
 
   return (
     <div className="space-y-5 pb-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2 min-w-0">
-          <h2 className="text-xl font-bold text-foreground leading-tight break-words">
-            {isEditing ? t('addPayment.editTitle') : t('addPayment.title')}
-          </h2>
+      <SubViewTopBar
+        title={isEditing ? t('addPayment.editTitle') : t('addPayment.title')}
+        onBack={onCancel}
+        backLabel={t('common.back')}
+        rightAction={
           <HelpButton
             titleKey="help.addPaymentTitle"
             bodyKeys={['help.addPaymentP1', 'help.addPaymentP2']}
           />
-        </div>
-        <Button type="button" variant="outline" size="sm" onClick={onCancel}>
-          <ArrowLeft className="w-4 h-4 shrink-0" aria-hidden="true" />
-          <span>{t('common.back')}</span>
-        </Button>
-      </div>
+        }
+      />
 
       {activeFamilies.length === 0 ? (
         <Card className="p-6 text-center space-y-1.5">
@@ -249,8 +245,8 @@ export function AddPaymentScreen({
                       onClick={() => setFamilyId(family.id)}
                       className={`w-full min-h-[52px] rounded-[20px] px-4 py-3 text-left text-base font-semibold leading-snug break-words transition-colors cursor-pointer ${
                         selected
-                          ? 'bg-primary text-primary-foreground shadow-sm'
-                          : 'bg-secondary/75 text-foreground hover:bg-secondary'
+                          ? 'pill-frosted-active font-bold'
+                          : 'bg-surface-subtle text-foreground hover-surface-subtle'
                       }`}
                     >
                       {label}

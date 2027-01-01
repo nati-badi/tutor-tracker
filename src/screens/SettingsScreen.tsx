@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  ArrowLeft,
   BookOpen,
   Clock,
   Compass,
@@ -33,12 +32,19 @@ import {
 import { Input } from '@/components/ui/input';
 import { ListRow } from '@/components/ui/list-row';
 import { Separator } from '@/components/ui/separator';
+import { SubViewTopBar } from '@/components/ui/top-bar';
+import {
+  getDateSectionHeader,
+  getWordSectionHeader,
+} from '../logic/scrollIndex';
 import { Textarea } from '@/components/ui/textarea';
+import { hapticSelection } from '@/lib/haptics';
 import { useDepthBackHandler } from '@/lib/useBackHandler';
 import { EraseAllDataModal } from '../components/EraseAllDataModal';
 import { HelpButton } from '../components/HelpButton';
 import { RestoreBackupModal } from '../components/RestoreBackupModal';
 import type {
+  AmharicFont,
   Family,
   Grade,
   GradePrice,
@@ -129,6 +135,9 @@ export interface SettingsScreenProps {
   onEraseAllData: () => Promise<void>;
   onLockNow: () => void;
   onShowTour: () => void;
+  onSubViewChange?: (inSubView: boolean) => void;
+  canInstallApp?: boolean;
+  onInstallApp?: () => void;
 }
 
 function SubScreenHeader({
@@ -143,24 +152,12 @@ function SubScreenHeader({
   extra?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <div className="flex items-center gap-2 min-w-0">
-        <h2 className="text-xl font-bold text-foreground leading-tight break-words">
-          {title}
-        </h2>
-        {extra}
-      </div>
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        onClick={onBack}
-        className="shrink-0"
-      >
-        <ArrowLeft className="w-4 h-4 shrink-0" aria-hidden="true" />
-        <span>{backLabel}</span>
-      </Button>
-    </div>
+    <SubViewTopBar
+      title={title}
+      onBack={onBack}
+      backLabel={backLabel}
+      rightAction={extra}
+    />
   );
 }
 
@@ -193,10 +190,18 @@ export function SettingsScreen({
   onEraseAllData,
   onLockNow,
   onShowTour,
+  onSubViewChange,
+  canInstallApp,
+  onInstallApp,
 }: SettingsScreenProps) {
   const { lang, t } = useI18n();
   const today = getTodayGregorian();
   const [subScreen, setSubScreen] = useState<SettingsSubScreen>('main');
+
+  useEffect(() => {
+    onSubViewChange?.(subScreen !== 'main');
+    return () => onSubViewChange?.(false);
+  }, [subScreen, onSubViewChange]);
 
   const subScreenDepth =
     subScreen === 'main' ? 0 : subScreen === 'recently_deleted' ? 2 : 1;
@@ -696,7 +701,11 @@ export function SettingsScreen({
       ? t('settings.themeLight')
       : settings.theme === 'dark'
         ? t('settings.themeDark')
-        : t('settings.themeAuto');
+        : settings.theme === 'sage'
+          ? t('settings.themeSage')
+          : settings.theme === 'indigo'
+            ? t('settings.themeIndigo')
+            : t('settings.themeAuto');
   const backupRowValue = settings.lastBackupAt
     ? formatEthiopianDate(settings.lastBackupAt.slice(0, 10), lang)
     : t('settings.backupNotYet');
@@ -789,8 +798,8 @@ export function SettingsScreen({
                         onClick={() => setProfileLanguage(opt.id)}
                         className={`min-h-[48px] rounded-[18px] px-3 py-2 text-center text-[0.9375rem] font-semibold transition-colors motion-reduce:transition-none cursor-pointer ${
                           selected
-                            ? 'bg-primary text-primary-foreground shadow-xs'
-                            : 'bg-secondary/75 text-foreground hover:bg-secondary'
+                            ? 'pill-frosted-active font-bold'
+                            : 'bg-surface-subtle text-foreground hover-surface-subtle'
                         }`}
                       >
                         {opt.label}
@@ -860,7 +869,7 @@ export function SettingsScreen({
             backLabel={t('common.back')}
           />
 
-          <Card className="overflow-hidden">
+          <div className="bg-transparent">
             <ListRow
               data-testid="security-row-pin"
               icon={<KeyRound className="w-4 h-4" />}
@@ -884,7 +893,7 @@ export function SettingsScreen({
               value={t('settings.changeAction')}
               onClick={openSecurityQuestionSheet}
             />
-          </Card>
+          </div>
 
           {securityStatus && (
             <p
@@ -1011,8 +1020,8 @@ export function SettingsScreen({
                       onClick={() => setDraftLockAfter(opt.value)}
                       className={`min-h-[48px] rounded-[18px] px-3 py-2 text-center text-sm font-semibold leading-snug break-words transition-colors motion-reduce:transition-none cursor-pointer ${
                         selected
-                          ? 'bg-primary text-primary-foreground shadow-xs'
-                          : 'bg-secondary/75 text-foreground hover:bg-secondary'
+                          ? 'pill-frosted-active font-bold'
+                          : 'bg-surface-subtle text-foreground hover-surface-subtle'
                       }`}
                     >
                       {t(opt.labelKey)}
@@ -1060,7 +1069,7 @@ export function SettingsScreen({
                   id="settings-q-select"
                   value={qSelectedId}
                   onChange={(e) => setQSelectedId(e.target.value)}
-                  className="w-full min-h-[48px] rounded-[18px] border border-input bg-white/80 dark:bg-card px-3.5 text-sm text-foreground"
+                  className="w-full min-h-[48px] rounded-[18px] border border-input bg-input-bg px-3.5 text-sm text-foreground"
                 >
                   {SECURITY_QUESTIONS.map((q) => (
                     <option key={q.id} value={q.id}>
@@ -1169,7 +1178,7 @@ export function SettingsScreen({
               </p>
             </Card>
           ) : (
-            <Card className="overflow-hidden">
+            <div className="bg-transparent">
               {visibleGrades.map((grade, idx) => {
                 const currentPrice = getCurrentGradePrice(
                   gradePrices,
@@ -1197,7 +1206,7 @@ export function SettingsScreen({
                   </div>
                 );
               })}
-            </Card>
+            </div>
           )}
 
           <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -1221,14 +1230,66 @@ export function SettingsScreen({
                 onClick={() => setShowHiddenGrades((prev) => !prev)}
                 className={`inline-flex items-center rounded-full px-3.5 py-2 min-h-[44px] text-[0.8125rem] font-semibold transition-colors motion-reduce:transition-none cursor-pointer ${
                   effectiveShowHiddenGrades
-                    ? 'bg-primary text-primary-foreground shadow-xs'
-                    : 'bg-secondary/75 text-muted-foreground hover:bg-secondary'
+                    ? 'pill-frosted-active font-bold'
+                    : 'bg-surface-subtle text-muted-foreground hover-surface-subtle'
                 }`}
               >
                 {t('common.hiddenCount', { count: hiddenGradesCount })}
               </button>
             )}
           </div>
+
+          {gradePrices.length > 0 && (() => {
+            const sortedPriceHistory = [...gradePrices].sort((a, b) =>
+              b.fromDate.localeCompare(a.fromDate),
+            );
+            const gradeById = new Map(grades.map((g) => [g.id, g]));
+            return (
+              <div className="space-y-2 pt-2">
+                <div className="text-xs font-bold uppercase tracking-[0.07em] text-muted-foreground">
+                  {t('nav.history')}
+                </div>
+                <div className="bg-transparent">
+                  {sortedPriceHistory.map((gp, idx) => {
+                    const matchedGrade = gradeById.get(gp.gradeId);
+                    const section = getDateSectionHeader(gp.fromDate, lang);
+                    const prevSectionKey =
+                      idx > 0
+                        ? getDateSectionHeader(
+                            sortedPriceHistory[idx - 1].fromDate,
+                            lang,
+                          ).key
+                        : null;
+                    const showSectionHeader = section.key !== prevSectionKey;
+                    return (
+                      <div key={gp.id}>
+                        {showSectionHeader ? (
+                          <div
+                            className={`pb-1.5 text-[0.9375rem] font-bold text-accent-text ${
+                              idx === 0 ? 'pt-1' : 'pt-5'
+                            }`}
+                          >
+                            {section.label}
+                          </div>
+                        ) : (
+                          <Separator />
+                        )}
+                        <ListRow
+                          title={
+                            matchedGrade
+                              ? getLocalizedName(matchedGrade, lang)
+                              : gp.gradeId
+                          }
+                          value={`${formatBirr(gp.pricePerHour)} ${t('common.birr')} · ${formatEthiopianDate(gp.fromDate, lang)}`}
+                          showChevron={false}
+                        />
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })()}
 
           {/* Edit grade sheet: Name, Price, and a small Hide text button */}
           <BottomSheet
@@ -1453,20 +1514,41 @@ export function SettingsScreen({
             </p>
           )}
 
-          <Card className="overflow-hidden">
-            {visibleSubjects.map((subject, idx) => (
-              <div key={subject.id}>
-                {idx > 0 && <Separator />}
-                <ListRow
-                  data-testid={`subject-row-${subject.id}`}
-                  title={getLocalizedName(subject, lang)}
-                  value={!subject.active ? t('common.hidden') : undefined}
-                  onClick={() => openEditSubjectSheet(subject)}
-                  className={!subject.active ? 'opacity-65' : undefined}
-                />
-              </div>
-            ))}
-          </Card>
+          <div className="bg-transparent">
+            {visibleSubjects.map((subject, idx) => {
+              const name = getLocalizedName(subject, lang);
+              const section = getWordSectionHeader(name);
+              const prevSectionKey =
+                idx > 0
+                  ? getWordSectionHeader(
+                      getLocalizedName(visibleSubjects[idx - 1], lang),
+                    ).key
+                  : null;
+              const showSectionHeader = section.key !== prevSectionKey;
+              return (
+                <div key={subject.id}>
+                  {showSectionHeader ? (
+                    <div
+                      className={`pb-1.5 text-[0.9375rem] font-bold text-accent-text ${
+                        idx === 0 ? 'pt-1' : 'pt-5'
+                      }`}
+                    >
+                      {section.label}
+                    </div>
+                  ) : (
+                    <Separator />
+                  )}
+                  <ListRow
+                    data-testid={`subject-row-${subject.id}`}
+                    title={name}
+                    value={!subject.active ? t('common.hidden') : undefined}
+                    onClick={() => openEditSubjectSheet(subject)}
+                    className={!subject.active ? 'opacity-65' : undefined}
+                  />
+                </div>
+              );
+            })}
+          </div>
 
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <Button
@@ -1489,8 +1571,8 @@ export function SettingsScreen({
                 onClick={() => setShowHiddenSubjects((prev) => !prev)}
                 className={`inline-flex items-center rounded-full px-3.5 py-2 min-h-[44px] text-[0.8125rem] font-semibold transition-colors motion-reduce:transition-none cursor-pointer ${
                   effectiveShowHiddenSubjects
-                    ? 'bg-primary text-primary-foreground shadow-xs'
-                    : 'bg-secondary/75 text-muted-foreground hover:bg-secondary'
+                    ? 'pill-frosted-active font-bold'
+                    : 'bg-surface-subtle text-muted-foreground hover-surface-subtle'
                 }`}
               >
                 {t('common.hiddenCount', { count: hiddenSubjectsCount })}
@@ -1647,7 +1729,7 @@ export function SettingsScreen({
             <SaveErrorBanner message={formError} className="text-left" />
           </Card>
 
-          <Card className="overflow-hidden">
+          <div className="bg-transparent">
             <ListRow
               data-testid="backup-row-restore"
               icon={<Upload className="w-4 h-4" />}
@@ -1676,7 +1758,7 @@ export function SettingsScreen({
               }
               onClick={() => setSubScreen('recently_deleted')}
             />
-          </Card>
+          </div>
 
           <Card className="p-5 space-y-4">
             <form onSubmit={handleSaveBackupDays} className="space-y-2" noValidate>
@@ -1801,10 +1883,10 @@ export function SettingsScreen({
                     data-testid={`deleted-group-${group.day}`}
                     className="space-y-2"
                   >
-                    <h3 className="text-[0.8125rem] font-bold text-muted-foreground px-1">
+                    <h3 className="text-[0.9375rem] font-bold text-accent-text pt-2">
                       {dayHeader}
                     </h3>
-                    <Card className="overflow-hidden">
+                    <div className="bg-transparent">
                       {group.entries.map((entry, idx) => {
                         if (entry.kind === 'session') {
                           const { session } = entry;
@@ -1819,7 +1901,7 @@ export function SettingsScreen({
                           return (
                             <div key={`session:${entry.id}`}>
                               {idx > 0 && <Separator />}
-                              <div className="px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+                              <div className="py-3 flex flex-wrap items-center justify-between gap-3">
                                 <span className="text-[0.9375rem] font-semibold text-foreground break-words min-w-0 flex-1">
                                   {label}
                                 </span>
@@ -1869,7 +1951,7 @@ export function SettingsScreen({
                           </div>
                         );
                       })}
-                    </Card>
+                    </div>
                   </section>
                 );
               })}
@@ -1881,45 +1963,193 @@ export function SettingsScreen({
 
     // 6. Appearance
     if (subScreen === 'appearance') {
+      const themeOptions = [
+        {
+          id: 'auto',
+          labelKey: 'settings.themeAuto',
+          bg: 'linear-gradient(135deg, #F2F5F4 50%, #0E1416 50%)',
+          surface: 'linear-gradient(135deg, #FFFFFF 50%, #161E21 50%)',
+          accent: '#3B96A1',
+        },
+        {
+          id: 'light',
+          labelKey: 'settings.themeLight',
+          bg: '#F2F5F4',
+          surface: '#FFFFFF',
+          accent: '#1A6068',
+        },
+        {
+          id: 'dark',
+          labelKey: 'settings.themeDark',
+          bg: '#0E1416',
+          surface: '#202B2F',
+          accent: '#6EC6D0',
+        },
+        {
+          id: 'sage',
+          labelKey: 'settings.themeSage',
+          bg: '#F3F6F1',
+          surface: '#FFFFFF',
+          accent: '#2E6D4D',
+        },
+        {
+          id: 'indigo',
+          labelKey: 'settings.themeIndigo',
+          bg: '#10111A',
+          surface: '#232638',
+          accent: '#A09EF6',
+        },
+      ] as const satisfies ReadonlyArray<{
+        id: ThemeMode;
+        labelKey:
+          | 'settings.themeAuto'
+          | 'settings.themeLight'
+          | 'settings.themeDark'
+          | 'settings.themeSage'
+          | 'settings.themeIndigo';
+        bg: string;
+        surface: string;
+        accent: string;
+      }>;
+
+      const currentAmFont: AmharicFont = settings.amharicFont ?? 'default';
+      const fontOptions: ReadonlyArray<{ id: AmharicFont; label: string }> = [
+        { id: 'default', label: t('settings.fontDefault') },
+        { id: 'balderasu', label: 'Balderasu' },
+        { id: 'nokia', label: 'Nokia' },
+        { id: 'chiret', label: 'Chiret' },
+      ];
+      const currentFontLabel =
+        fontOptions.find((f) => f.id === currentAmFont)?.label ??
+        t('settings.fontDefault');
+
       return (
-        <div className="space-y-5 pb-12">
+        <div className="space-y-4 pb-12">
           <SubScreenHeader
             title={t('settings.appearance')}
             onBack={() => setSubScreen('main')}
             backLabel={t('common.back')}
           />
 
-          <Card className="p-5 space-y-3">
-            <div className="text-sm font-semibold text-foreground">
-              {t('settings.theme')}
+          {/* Language segmented control */}
+          <Card className="p-4 flex items-center justify-between gap-3">
+            <span className="text-[0.9375rem] font-semibold text-foreground">
+              {t('settings.language')}
+            </span>
+            <div
+              className="segmented-control"
+              role="group"
+              aria-label={t('settings.language')}
+            >
+              <button
+                type="button"
+                className="seg-btn"
+                data-active={settings.language === 'en' ? 'true' : 'false'}
+                aria-pressed={settings.language === 'en'}
+                onClick={() => {
+                  hapticSelection();
+                  void onUpdateSettings({ language: 'en' });
+                }}
+              >
+                English
+              </button>
+              <button
+                type="button"
+                className="seg-btn"
+                data-active={settings.language === 'am' ? 'true' : 'false'}
+                aria-pressed={settings.language === 'am'}
+                onClick={() => {
+                  hapticSelection();
+                  void onUpdateSettings({ language: 'am' });
+                }}
+              >
+                አማርኛ
+              </button>
             </div>
-            <div className="grid grid-cols-3 gap-2">
-              {(
-                [
-                  { id: 'light', labelKey: 'settings.themeLight' },
-                  { id: 'dark', labelKey: 'settings.themeDark' },
-                  { id: 'auto', labelKey: 'settings.themeAuto' },
-                ] as const satisfies ReadonlyArray<{
-                  id: ThemeMode;
-                  labelKey:
-                    | 'settings.themeLight'
-                    | 'settings.themeDark'
-                    | 'settings.themeAuto';
-                }>
-              ).map((opt) => {
+          </Card>
+
+          {/* 5-column Visual Theme Preview Cards */}
+          <Card className="p-4 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[0.9375rem] font-semibold text-foreground">
+                {t('settings.theme')}
+              </span>
+              <span className="text-xs font-semibold text-accent-text">
+                {currentThemeLabel}
+              </span>
+            </div>
+            <div
+              className="theme-card-grid"
+              role="radiogroup"
+              aria-label={t('settings.theme')}
+            >
+              {themeOptions.map((opt) => {
                 const selected = settings.theme === opt.id;
                 return (
                   <button
                     key={opt.id}
                     type="button"
-                    onClick={() => void onUpdateSettings({ theme: opt.id })}
-                    className={`min-h-[48px] rounded-[18px] px-2 py-2 text-center text-sm font-semibold leading-snug break-words transition-colors motion-reduce:transition-none cursor-pointer ${
-                      selected
-                        ? 'bg-primary text-primary-foreground shadow-xs'
-                        : 'bg-secondary/75 text-foreground hover:bg-secondary'
-                    }`}
+                    role="radio"
+                    aria-checked={selected}
+                    data-active={selected ? 'true' : 'false'}
+                    className="theme-card-btn"
+                    onClick={() => {
+                      hapticSelection();
+                      void onUpdateSettings({ theme: opt.id });
+                    }}
                   >
-                    {t(opt.labelKey)}
+                    <span
+                      className="theme-card-preview"
+                      style={{ background: opt.bg }}
+                      aria-hidden="true"
+                    >
+                      <span
+                        className="theme-card-bar"
+                        style={{ background: opt.surface }}
+                      >
+                        <span
+                          className="theme-card-accent"
+                          style={{ background: opt.accent }}
+                        />
+                      </span>
+                    </span>
+                    <span className="theme-card-label">{t(opt.labelKey)}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </Card>
+
+          {/* Amharic Font Picker */}
+          <Card className="p-4 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[0.9375rem] font-semibold text-foreground">
+                {t('settings.amharicFont')}
+              </span>
+              <span className="text-xs font-semibold text-accent-text">
+                {currentFontLabel}
+              </span>
+            </div>
+            <div
+              className="appearance-font-pills"
+              role="group"
+              aria-label={t('settings.amharicFont')}
+            >
+              {fontOptions.map((f) => {
+                const selected = currentAmFont === f.id;
+                return (
+                  <button
+                    key={f.id}
+                    type="button"
+                    className="appearance-font-pill"
+                    data-active={selected ? 'true' : 'false'}
+                    aria-pressed={selected}
+                    onClick={() => {
+                      hapticSelection();
+                      void onUpdateSettings({ amharicFont: f.id });
+                    }}
+                  >
+                    {f.label}
                   </button>
                 );
               })}
@@ -1963,6 +2193,21 @@ export function SettingsScreen({
             </div>
             <p className="text-sm text-muted-foreground leading-relaxed break-words">
               {t('settings.privacyLine')}
+            </p>
+          </Card>
+
+          <Card className="p-5 space-y-2">
+            <h3 className="text-[0.9375rem] font-bold text-foreground">
+              {t('settings.aboutTitle')}
+            </h3>
+            <p className="text-sm text-foreground/90 leading-relaxed break-words">
+              {t('settings.aboutDescription')}
+            </p>
+            <p className="text-sm text-muted-foreground leading-relaxed break-words">
+              {t('settings.aboutPrivacy')}
+            </p>
+            <p className="text-xs font-semibold text-accent-text pt-1">
+              {t('settings.aboutCredit')}
             </p>
           </Card>
         </div>
@@ -2026,7 +2271,28 @@ export function SettingsScreen({
           {t('settings.title')}
         </h2>
 
-        <Card className="overflow-hidden">
+        {canInstallApp && onInstallApp && (
+          <Card className="p-4 flex items-center justify-between gap-3">
+            <div className="min-w-0 space-y-0.5">
+              <div className="text-[0.9375rem] font-bold text-foreground">
+                {t('settings.installTitle')}
+              </div>
+              <p className="text-xs text-muted-foreground leading-snug">
+                {t('settings.installSubtitle')}
+              </p>
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              onClick={onInstallApp}
+              className="shrink-0"
+            >
+              {t('settings.installButton')}
+            </Button>
+          </Card>
+        )}
+
+        <div className="bg-transparent">
           {mainRows.map((row, idx) => (
             <div key={row.id}>
               {idx > 0 && <Separator />}
@@ -2039,14 +2305,14 @@ export function SettingsScreen({
               />
             </div>
           ))}
-        </Card>
+        </div>
 
         {/* Danger zone */}
         <div className="space-y-2 pt-2">
-          <div className="text-xs font-bold uppercase tracking-wide text-due-fg px-1">
+          <div className="text-xs font-bold uppercase tracking-wide text-due-fg">
             {t('settings.dangerZone')}
           </div>
-          <Card className="overflow-hidden border-due-fg/25">
+          <div className="bg-transparent">
             <ListRow
               data-testid="settings-row-danger-erase"
               tone="danger"
@@ -2054,7 +2320,7 @@ export function SettingsScreen({
               title={t('settings.eraseAllData')}
               onClick={() => setShowEraseModal(true)}
             />
-          </Card>
+          </div>
         </div>
       </div>
     );

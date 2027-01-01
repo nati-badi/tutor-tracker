@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react';
-import { ArrowLeft, ChevronDown, Minus, Plus } from 'lucide-react';
+import { ChevronDown, Minus, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { SubViewTopBar } from '@/components/ui/top-bar';
 import {
   FieldError,
   FieldHint,
@@ -194,21 +195,17 @@ export function LogSessionScreen({
 
   return (
     <div className="space-y-5 pb-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2 min-w-0">
-          <h2 className="text-xl font-bold text-foreground leading-tight break-words">
-            {isEditing ? t('logSession.editTitle') : t('logSession.title')}
-          </h2>
+      <SubViewTopBar
+        title={isEditing ? t('logSession.editTitle') : t('logSession.title')}
+        onBack={onCancel}
+        backLabel={t('common.back')}
+        rightAction={
           <HelpButton
             titleKey="help.logSessionTitle"
             bodyKeys={['help.logSessionP1', 'help.logSessionP2']}
           />
-        </div>
-        <Button type="button" variant="outline" size="sm" onClick={onCancel}>
-          <ArrowLeft className="w-4 h-4 shrink-0" aria-hidden="true" />
-          <span>{t('common.back')}</span>
-        </Button>
-      </div>
+        }
+      />
 
       {selectableStudents.length === 0 ? (
         <Card className="p-6 text-center space-y-1.5">
@@ -240,8 +237,8 @@ export function LogSessionScreen({
                       }}
                       className={`min-h-[52px] rounded-[20px] px-3.5 py-2.5 text-base font-semibold leading-snug break-words transition-colors cursor-pointer ${
                         selected
-                          ? 'bg-primary text-primary-foreground shadow-sm'
-                          : 'bg-secondary/75 text-foreground hover:bg-secondary'
+                          ? 'pill-frosted-active font-bold'
+                          : 'bg-surface-subtle text-foreground hover-surface-subtle'
                       }`}
                     >
                       {student.name}
@@ -264,7 +261,7 @@ export function LogSessionScreen({
                     type="button"
                     aria-expanded={lastTimeExpanded}
                     onClick={() => setLastTimeExpanded((prev) => !prev)}
-                    className="w-full px-3 py-2.5 flex items-center justify-between gap-2 text-left text-xs leading-snug text-foreground cursor-pointer hover:bg-secondary/80 transition-colors"
+                    className="w-full px-3 py-2.5 flex items-center justify-between gap-2 text-left text-xs leading-snug text-foreground cursor-pointer hover-surface-subtle press-feedback"
                   >
                     <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 min-w-0">
                       <span className="font-bold text-primary dark:text-foreground shrink-0">
@@ -341,8 +338,8 @@ export function LogSessionScreen({
                       onClick={() => setSubjectId(subject.id)}
                       className={`min-h-[48px] rounded-[18px] px-4 py-2 text-[0.9375rem] font-semibold leading-snug break-words transition-colors cursor-pointer ${
                         selected
-                          ? 'bg-accent text-accent-foreground shadow-xs'
-                          : 'bg-secondary/75 text-foreground hover:bg-secondary'
+                          ? 'pill-frosted-active font-bold'
+                          : 'bg-surface-subtle text-foreground hover-surface-subtle'
                       }`}
                     >
                       {getLocalizedName(subject, lang)}
@@ -445,8 +442,8 @@ export function LogSessionScreen({
                       }
                       className={`min-h-[48px] rounded-[16px] font-bold text-[1.0625rem] transition-colors cursor-pointer ${
                         selected
-                          ? 'bg-accent text-accent-foreground shadow-xs'
-                          : 'bg-secondary/75 text-foreground hover:bg-secondary'
+                          ? 'pill-frosted-active font-bold'
+                          : 'bg-surface-subtle text-foreground hover-surface-subtle'
                       }`}
                     >
                       {level}
@@ -471,8 +468,8 @@ export function LogSessionScreen({
                       }
                       className={`min-h-[48px] rounded-[16px] px-2 py-2 text-center text-sm font-semibold leading-snug break-words transition-colors cursor-pointer ${
                         selected
-                          ? 'bg-accent text-accent-foreground shadow-xs'
-                          : 'bg-secondary/75 text-foreground hover:bg-secondary'
+                          ? 'pill-frosted-active font-bold'
+                          : 'bg-surface-subtle text-foreground hover-surface-subtle'
                       }`}
                     >
                       {t(opt.labelKey)}

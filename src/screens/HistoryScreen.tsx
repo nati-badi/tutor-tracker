@@ -3,7 +3,6 @@ import {
   AlertCircle,
   AlertTriangle,
   BookOpen,
-  Check,
   CheckCircle2,
   Clock,
   Filter,
@@ -19,6 +18,8 @@ import { Card } from '@/components/ui/card';
 import { ListRow } from '@/components/ui/list-row';
 import { Expander } from '@/components/ui/expander';
 import { Separator } from '@/components/ui/separator';
+import { hapticSelection } from '@/lib/haptics';
+import { getDateSectionHeader } from '../logic/scrollIndex';
 import type {
   Family,
   HomeworkStatus,
@@ -252,8 +253,8 @@ export function HistoryScreen({
             onClick={() => setFilterSheetOpen(true)}
             className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 min-h-[38px] text-[0.8125rem] font-semibold transition-colors motion-reduce:transition-none cursor-pointer shrink-0 max-w-full ${
               selectedStudentId !== 'all'
-                ? 'bg-primary text-primary-foreground shadow-xs'
-                : 'bg-white/70 dark:bg-white/[0.08] text-foreground hover:bg-white/90 dark:hover:bg-white/[0.14] border border-border'
+                ? 'pill-frosted-active font-bold'
+                : 'bg-surface-subtle text-foreground hover-surface-subtle'
             }`}
           >
             <Filter className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -333,33 +334,31 @@ export function HistoryScreen({
         title={t('history.filterByStudent')}
         data-testid="history-filter-sheet"
       >
-        <Card className="overflow-hidden">
+        <div className="bg-transparent">
           <ListRow
             title={t('history.all')}
-            value={
-              selectedStudentId === 'all' ? (
-                <Check className="w-4 h-4 text-primary" />
-              ) : undefined
-            }
+            selected={selectedStudentId === 'all'}
             showChevron={false}
-            onClick={() => selectStudentFilter('all')}
+            onClick={() => {
+              hapticSelection();
+              selectStudentFilter('all');
+            }}
           />
           {students.map((student) => (
             <div key={student.id}>
               <Separator />
               <ListRow
                 title={student.name}
-                value={
-                  selectedStudentId === student.id ? (
-                    <Check className="w-4 h-4 text-primary" />
-                  ) : undefined
-                }
+                selected={selectedStudentId === student.id}
                 showChevron={false}
-                onClick={() => selectStudentFilter(student.id)}
+                onClick={() => {
+                  hapticSelection();
+                  selectStudentFilter(student.id);
+                }}
               />
             </div>
           ))}
-        </Card>
+        </div>
       </BottomSheet>
 
       {/* Compact history list */}
@@ -392,11 +391,24 @@ export function HistoryScreen({
         </Card>
       ) : (
         <div className="space-y-3">
-          <Card className="overflow-hidden">
+          <div className="bg-transparent">
             {visibleItems.map((entry, idx) => {
             const key = `${entry.kind}:${entry.id}`;
             const isExpanded = expandedKey === key;
             const isConfirmingDelete = confirmDeleteKey === key;
+            const entryDate =
+              entry.kind === 'session' ? entry.session.date : entry.payment.date;
+            const section = getDateSectionHeader(entryDate, lang);
+            const prevEntry = idx > 0 ? visibleItems[idx - 1] : null;
+            const prevSectionKey = prevEntry
+              ? getDateSectionHeader(
+                  prevEntry.kind === 'session'
+                    ? prevEntry.session.date
+                    : prevEntry.payment.date,
+                  lang,
+                ).key
+              : null;
+            const showSectionHeader = section.key !== prevSectionKey;
 
             if (entry.kind === 'session') {
               const { session } = entry;
@@ -422,13 +434,26 @@ export function HistoryScreen({
               );
 
               return (
-                <article key={key} data-testid={`history-row-${session.id}`}>
-                  {idx > 0 && <Separator />}
+                <article
+                  key={key}
+                  data-testid={`history-row-${session.id}`}
+                >
+                  {showSectionHeader ? (
+                    <div
+                      className={`pb-1.5 text-[0.9375rem] font-bold text-accent-text ${
+                        idx === 0 ? 'pt-1' : 'pt-5'
+                      }`}
+                    >
+                      {section.label}
+                    </div>
+                  ) : (
+                    <Separator />
+                  )}
                   <button
                     type="button"
                     aria-expanded={isExpanded}
                     onClick={() => toggleExpanded(key)}
-                    className="w-full px-4 py-3.5 text-left flex items-center justify-between gap-3 cursor-pointer hover:bg-secondary/35 transition-colors"
+                    className="w-full py-3.5 text-left flex items-center justify-between gap-3 cursor-pointer press-feedback"
                   >
                     <div className="min-w-0">
                       <div className="text-[0.9375rem] font-bold text-foreground leading-snug break-words">
@@ -448,7 +473,7 @@ export function HistoryScreen({
                   </button>
 
                   {isExpanded && (
-                    <div className="px-4 pb-4 pt-1 space-y-3 border-t border-border/60">
+                    <div className="pb-4 pt-2 space-y-3 border-t border-border/60">
                       <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[0.8125rem]">
                         <span className="font-semibold text-foreground break-words">
                           {subject
@@ -559,13 +584,26 @@ export function HistoryScreen({
             const family = familyById.get(payment.familyId);
 
             return (
-              <article key={key} data-testid={`history-row-${payment.id}`}>
-                {idx > 0 && <Separator />}
+              <article
+                key={key}
+                data-testid={`history-row-${payment.id}`}
+              >
+                {showSectionHeader ? (
+                  <div
+                    className={`pb-1.5 text-[0.9375rem] font-bold text-accent-text ${
+                      idx === 0 ? 'pt-1' : 'pt-5'
+                    }`}
+                  >
+                    {section.label}
+                  </div>
+                ) : (
+                  <Separator />
+                )}
                 <button
                   type="button"
                   aria-expanded={isExpanded}
                   onClick={() => toggleExpanded(key)}
-                  className="w-full px-4 py-3.5 text-left flex items-center justify-between gap-3 cursor-pointer hover:bg-secondary/35 transition-colors"
+                  className="w-full py-3.5 text-left flex items-center justify-between gap-3 cursor-pointer press-feedback"
                 >
                   <div className="min-w-0">
                     <div className="text-[0.9375rem] font-bold text-paid-fg leading-snug break-words">
@@ -584,7 +622,7 @@ export function HistoryScreen({
                 </button>
 
                 {isExpanded && (
-                  <div className="px-4 pb-4 pt-2 space-y-3 border-t border-border/60">
+                  <div className="pb-4 pt-2 space-y-3 border-t border-border/60">
                     {payment.note && (
                       <div className="rounded-[14px] bg-secondary/65 px-3.5 py-2 text-[0.8125rem] text-foreground break-words">
                         {payment.note}
@@ -644,7 +682,7 @@ export function HistoryScreen({
               </article>
             );
           })}
-          </Card>
+          </div>
 
           {hasMore && (
             <Button

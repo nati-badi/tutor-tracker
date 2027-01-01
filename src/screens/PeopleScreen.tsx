@@ -1,7 +1,7 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
-  ArrowLeft,
   CheckCircle2,
+  ChevronLeft,
   MessageCircle,
   Pencil,
   Phone,
@@ -26,7 +26,9 @@ import { ListRow } from '@/components/ui/list-row';
 import { Expander } from '@/components/ui/expander';
 import { MoreExpander } from '@/components/ui/more-expander';
 import { Separator } from '@/components/ui/separator';
+import { getWordSectionHeader } from '../logic/scrollIndex';
 import { Stepper } from '@/components/ui/stepper';
+import { SubViewTopBar } from '@/components/ui/top-bar';
 import { useBackHandler, useDepthBackHandler } from '@/lib/useBackHandler';
 import { EthiopianDatePicker } from '../components/EthiopianDatePicker';
 import type {
@@ -78,6 +80,7 @@ export interface PeopleScreenProps {
       | { mode: 'change'; gradeId: string },
   ) => Promise<void>;
   onToggleStudentActive: (studentId: string, active: boolean) => Promise<void>;
+  onSubViewChange?: (inSubView: boolean) => void;
 }
 
 interface AddedStudentSummary {
@@ -121,7 +124,7 @@ function ContactButtons({
       {callUrl && (
         <a
           href={callUrl}
-          className="min-h-[44px] px-3 rounded-[16px] bg-secondary/80 hover:bg-secondary text-secondary-foreground text-[0.8125rem] font-semibold inline-flex items-center gap-1.5 transition-colors motion-reduce:transition-none"
+          className="min-h-[44px] px-3 rounded-[16px] bg-surface-subtle hover-surface-subtle press-feedback text-secondary-foreground text-[0.8125rem] font-semibold inline-flex items-center gap-1.5"
         >
           <Phone className="w-4 h-4 shrink-0" aria-hidden="true" />
           <span>{t('people.call')}</span>
@@ -132,7 +135,7 @@ function ContactButtons({
           href={waUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="min-h-[44px] px-3 rounded-[16px] bg-secondary/80 hover:bg-secondary text-secondary-foreground text-[0.8125rem] font-semibold inline-flex items-center gap-1.5 transition-colors motion-reduce:transition-none"
+          className="min-h-[44px] px-3 rounded-[16px] bg-surface-subtle hover-surface-subtle press-feedback text-secondary-foreground text-[0.8125rem] font-semibold inline-flex items-center gap-1.5"
         >
           <MessageCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
           <span>{t('people.whatsapp')}</span>
@@ -143,7 +146,7 @@ function ContactButtons({
           href={tgUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="min-h-[44px] px-3 rounded-[16px] bg-secondary/80 hover:bg-secondary text-secondary-foreground text-[0.8125rem] font-semibold inline-flex items-center gap-1.5 transition-colors motion-reduce:transition-none"
+          className="min-h-[44px] px-3 rounded-[16px] bg-surface-subtle hover-surface-subtle press-feedback text-secondary-foreground text-[0.8125rem] font-semibold inline-flex items-center gap-1.5"
         >
           <Send className="w-4 h-4 shrink-0" aria-hidden="true" />
           <span>{t('people.telegram')}</span>
@@ -162,6 +165,7 @@ export function PeopleScreen({
   onToggleFamilyActive,
   onSaveStudent,
   onToggleStudentActive,
+  onSubViewChange,
 }: PeopleScreenProps) {
   const { lang, t } = useI18n();
   const today = getTodayGregorian();
@@ -171,6 +175,11 @@ export function PeopleScreen({
   const [expandedStudentId, setExpandedStudentId] = useState<string | null>(
     null,
   );
+
+  useEffect(() => {
+    onSubViewChange?.(view.type !== 'list');
+    return () => onSubViewChange?.(false);
+  }, [view.type, onSubViewChange]);
 
   // Android Back support for People sub-views (Stepper handles its own steps)
   const subViewDepth =
@@ -581,7 +590,7 @@ export function PeopleScreen({
               id="people-student-grade"
               value={stuGradeId}
               onChange={(e) => setStuGradeId(e.target.value)}
-              className="w-full min-h-[48px] rounded-[18px] border border-input bg-white/80 dark:bg-card px-3.5 text-base text-foreground"
+              className="w-full min-h-[48px] rounded-[18px] border border-input bg-input-bg px-3.5 text-base text-foreground"
             >
               {selectableGrades.map((g) => (
                 <option key={g.id} value={g.id}>
@@ -892,30 +901,22 @@ export function PeopleScreen({
 
     return (
       <form onSubmit={handleSubmitEditFamily} className="space-y-5 pb-12" noValidate>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-xl font-bold text-foreground break-words">
-            {isSingleStudentFamily
+        <SubViewTopBar
+          title={
+            isSingleStudentFamily
               ? t('people.editParent')
-              : t('people.editFamily')}
-          </h2>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() =>
-              view.returnFamilyId
-                ? setView({
-                    type: 'parent_detail',
-                    familyId: view.returnFamilyId,
-                  })
-                : setView({ type: 'list' })
-            }
-            className="shrink-0"
-          >
-            <ArrowLeft className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span>{t('common.back')}</span>
-          </Button>
-        </div>
+              : t('people.editFamily')
+          }
+          onBack={() =>
+            view.returnFamilyId
+              ? setView({
+                  type: 'parent_detail',
+                  familyId: view.returnFamilyId,
+                })
+              : setView({ type: 'list' })
+          }
+          backLabel={t('common.back')}
+        />
 
         <Card className="p-5 space-y-5">
           {!isSingleStudentFamily && (
@@ -1018,30 +1019,22 @@ export function PeopleScreen({
         className="space-y-5 pb-12"
         noValidate
       >
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-xl font-bold text-foreground break-words">
-            {view.type === 'add_student'
+        <SubViewTopBar
+          title={
+            view.type === 'add_student'
               ? t('people.newStudentTitle')
-              : t('people.editStudentTitle')}
-          </h2>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() =>
-              view.returnFamilyId
-                ? setView({
-                    type: 'parent_detail',
-                    familyId: view.returnFamilyId,
-                  })
-                : setView({ type: 'list' })
-            }
-            className="shrink-0"
-          >
-            <ArrowLeft className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span>{t('common.back')}</span>
-          </Button>
-        </div>
+              : t('people.editStudentTitle')
+          }
+          onBack={() =>
+            view.returnFamilyId
+              ? setView({
+                  type: 'parent_detail',
+                  familyId: view.returnFamilyId,
+                })
+              : setView({ type: 'list' })
+          }
+          backLabel={t('common.back')}
+        />
 
         {renderStudentFieldsCard()}
 
@@ -1076,12 +1069,14 @@ export function PeopleScreen({
         <div className="space-y-4 pb-12">
           <Button
             type="button"
-            variant="outline"
-            size="sm"
+            variant="ghost"
+            size="icon"
             onClick={() => setView({ type: 'list' })}
+            aria-label={t('common.back')}
+            title={t('common.back')}
+            className="rounded-full -ml-3 text-accent-text"
           >
-            <ArrowLeft className="w-4 h-4" />
-            <span>{t('common.back')}</span>
+            <ChevronLeft className="w-6 h-6" strokeWidth={2.2} aria-hidden="true" />
           </Button>
         </div>
       );
@@ -1094,21 +1089,11 @@ export function PeopleScreen({
 
     return (
       <div className="space-y-5 pb-12">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-xl font-bold text-foreground break-words">
-            {parentDisplayName}
-          </h2>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => setView({ type: 'list' })}
-            className="shrink-0"
-          >
-            <ArrowLeft className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span>{t('common.back')}</span>
-          </Button>
-        </div>
+        <SubViewTopBar
+          title={parentDisplayName}
+          onBack={() => setView({ type: 'list' })}
+          backLabel={t('common.back')}
+        />
 
         {/* Parent or guardian contact card */}
         <Card className={`p-4 space-y-3.5 ${!family.active ? 'opacity-70' : ''}`}>
@@ -1331,7 +1316,7 @@ export function PeopleScreen({
         title={t('people.addMenuTitle')}
         data-testid="people-add-sheet"
       >
-        <Card className="overflow-hidden">
+        <div className="bg-transparent">
           <ListRow
             data-testid="add-student-option"
             icon={<UserPlus className="w-4 h-4" />}
@@ -1345,7 +1330,7 @@ export function PeopleScreen({
             title={t('people.addFamilyOption')}
             onClick={() => startWizard('family')}
           />
-        </Card>
+        </div>
       </BottomSheet>
 
       {parentRows.length === 0 ? (
@@ -1372,19 +1357,37 @@ export function PeopleScreen({
           </Button>
         </Card>
       ) : (
-        <Card className="overflow-hidden">
-          {parentRows.map(({ family, studentNamesLabel, isHidden }, idx) => (
-            <div key={family.id}>
-              {idx > 0 && <Separator />}
-              <ListRow
-                data-testid={`parent-row-${family.id}`}
-                title={studentNamesLabel}
-                onClick={() => openParentDetail(family.id)}
-                className={isHidden ? 'opacity-65' : undefined}
-              />
-            </div>
-          ))}
-        </Card>
+        <div className="bg-transparent">
+          {parentRows.map(({ family, studentNamesLabel, isHidden }, idx) => {
+            const section = getWordSectionHeader(studentNamesLabel);
+            const prevSectionKey =
+              idx > 0
+                ? getWordSectionHeader(parentRows[idx - 1].studentNamesLabel).key
+                : null;
+            const showSectionHeader = section.key !== prevSectionKey;
+            return (
+              <div key={family.id}>
+                {showSectionHeader ? (
+                  <div
+                    className={`pb-1.5 text-[0.9375rem] font-bold text-accent-text ${
+                      idx === 0 ? 'pt-1' : 'pt-5'
+                    }`}
+                  >
+                    {section.label}
+                  </div>
+                ) : (
+                  <Separator />
+                )}
+                <ListRow
+                  data-testid={`parent-row-${family.id}`}
+                  title={studentNamesLabel}
+                  onClick={() => openParentDetail(family.id)}
+                  className={isHidden ? 'opacity-65' : undefined}
+                />
+              </div>
+            );
+          })}
+        </div>
       )}
 
       {/* Small Hidden (n) chip at the bottom of the list — shown only when n > 0 */}
@@ -1397,8 +1400,8 @@ export function PeopleScreen({
             onClick={() => setShowHidden((prev) => !prev)}
             className={`inline-flex items-center rounded-full px-3.5 py-1.5 min-h-[36px] text-[0.8125rem] font-semibold transition-colors motion-reduce:transition-none cursor-pointer ${
               effectiveShowHidden
-                ? 'bg-primary text-primary-foreground shadow-xs'
-                : 'bg-white/65 dark:bg-white/[0.07] text-muted-foreground hover:bg-white/85 dark:hover:bg-white/[0.12] border border-border'
+                ? 'pill-frosted-active font-bold'
+                : 'bg-surface-subtle text-muted-foreground hover-surface-subtle'
             }`}
           >
             {t('common.hiddenCount', { count: hiddenCount })}
@@ -1413,7 +1416,7 @@ export function PeopleScreen({
         onClick={() => setAddMenuOpen(true)}
         aria-label={t('people.add')}
         title={t('people.add')}
-        className="fixed safe-bottom-fab right-4 w-14 h-14 rounded-full bg-primary text-primary-foreground shadow-lg flex items-center justify-center active:scale-95 transition-transform cursor-pointer z-20"
+        className="fixed safe-bottom-fab right-4 w-14 h-14 rounded-full btn-frosted-primary flex items-center justify-center press-feedback cursor-pointer z-20"
       >
         <Plus className="w-7 h-7" strokeWidth={2.5} aria-hidden="true" />
       </button>
