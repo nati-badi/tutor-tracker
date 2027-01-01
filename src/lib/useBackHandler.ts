@@ -2,10 +2,11 @@ import { useEffect, useRef } from 'react';
 import { appBackStack } from '@/logic/backStack';
 
 /**
- * Registers a single history entry while `active` is true.
- * When the user presses Android/browser Back, `onBack` is called instead of leaving the app.
+ * Registers a single LIFO history entry while `active` is true.
+ * When the user presses Android/browser Back or iOS edge-swipe Back,
+ * `onBack` is called instead of leaving the app.
  */
-export function useBackHandler(active: boolean, onBack: () => void): void {
+export function useBackButton(active: boolean, onBack: () => void): void {
   const onBackRef = useRef(onBack);
   onBackRef.current = onBack;
 
@@ -23,6 +24,9 @@ export function useBackHandler(active: boolean, onBack: () => void): void {
     };
   }, [active]);
 }
+
+/** Alias kept for existing callers */
+export const useBackHandler = useBackButton;
 
 /**
  * Maintains `depth` history entries (e.g. `stepIndex + 1` for a Stepper or

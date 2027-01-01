@@ -20,6 +20,7 @@ export interface BackStackWindow {
 }
 
 const BACK_DEPTH_KEY = '__ttBackDepth';
+const BACK_TOP_ID_KEY = '__ttBackTopId';
 
 function readBackDepth(state: unknown): number {
   if (
@@ -33,7 +34,11 @@ function readBackDepth(state: unknown): number {
   return 0;
 }
 
-function makeHistoryState(baseState: unknown, depth: number): Record<string, unknown> {
+function makeHistoryState(
+  baseState: unknown,
+  depth: number,
+  topId: number | null,
+): Record<string, unknown> {
   const base =
     baseState != null && typeof baseState === 'object'
       ? { ...(baseState as Record<string, unknown>) }
@@ -41,6 +46,7 @@ function makeHistoryState(baseState: unknown, depth: number): Record<string, unk
   return {
     ...base,
     [BACK_DEPTH_KEY]: depth,
+    [BACK_TOP_ID_KEY]: topId,
   };
 }
 
@@ -54,11 +60,15 @@ export interface BackStackManager {
 }
 
 /**
- * Manages a stack of open UI layers (sheets, expanded cards, stepper steps)
- * synchronized with `window.history` so Android's Back button closes the top
- * layer or steps back without leaving the app.
+ * Single global LIFO overlay stack synchronized with `window.history` so Android
+ * hardware Back, browser Back, and iOS edge-swipe Back close the top layer.
  *
- * When nothing is open (depth 0), no history entry is held so Back behaves normally.
+ * Both overlay opens and closes are batched into a single `queueMicrotask` flush:
+ * - When one overlay closes and another opens in the same render, the existing
+ *   history slot is reused via `history.replaceState` (preventing `history.go(-1)`
+ *   from racing and popping the newly opened view).
+ * - When multiple overlays close together, they are popped in one `history.go(-N)`.
+ * - When nothing is open (depth 0), no history entry is held so Back behaves normally.
  */
 export function createBackStackManager(
   win: BackStackWindow | undefined = typeof window !== 'undefined'
@@ -69,22 +79,47 @@ export function createBackStackManager(
   let stack: BackStackEntry[] = [];
   let pushedDepth = 0;
   let syncScheduled = false;
+  let dirtyTop = false;
 
-  function schedulePopSync() {
+  function flushSync() {
+    syncScheduled = false;
+    if (!win) return;
+
+    const targetDepth = stack.length;
+    const topId = targetDepth > 0 ? stack[targetDepth - 1].id : null;
+
+    try {
+      if (targetDepth > pushedDepth) {
+        for (let depth = pushedDepth + 1; depth <= targetDepth; depth += 1) {
+          const entryId = stack[depth - 1]?.id ?? null;
+          win.history.pushState(
+            makeHistoryState(win.history.state, depth, entryId),
+            '',
+          );
+        }
+        pushedDepth = targetDepth;
+      } else if (targetDepth < pushedDepth) {
+        const delta = targetDepth - pushedDepth;
+        pushedDepth = targetDepth;
+        win.history.go(delta);
+      } else if (dirtyTop && targetDepth > 0) {
+        // Same depth after a close + open swap in the same tick: reuse the history slot.
+        win.history.replaceState(
+          makeHistoryState(win.history.state, targetDepth, topId),
+          '',
+        );
+      }
+    } catch {
+      // Ignore history navigation errors in restricted environments
+    } finally {
+      dirtyTop = false;
+    }
+  }
+
+  function scheduleSync() {
     if (syncScheduled || !win) return;
     syncScheduled = true;
-    queueMicrotask(() => {
-      syncScheduled = false;
-      if (stack.length < pushedDepth) {
-        const delta = stack.length - pushedDepth;
-        pushedDepth = stack.length;
-        try {
-          win.history.go(delta);
-        } catch {
-          // Ignore history navigation errors in restricted environments
-        }
-      }
-    });
+    queueMicrotask(flushSync);
   }
 
   function handlePopState(event: PopStateEvent) {
@@ -109,27 +144,8 @@ export function createBackStackManager(
     push(onBack: () => void): number {
       const id = nextId++;
       stack.push({ id, onBack });
-
-      if (win) {
-        const targetDepth = stack.length;
-        try {
-          if (pushedDepth < targetDepth) {
-            win.history.pushState(
-              makeHistoryState(win.history.state, targetDepth),
-              '',
-            );
-            pushedDepth = targetDepth;
-          } else {
-            win.history.replaceState(
-              makeHistoryState(win.history.state, targetDepth),
-              '',
-            );
-          }
-        } catch {
-          // Ignore history errors in restricted environments
-        }
-      }
-
+      dirtyTop = true;
+      scheduleSync();
       return id;
     },
 
@@ -137,9 +153,8 @@ export function createBackStackManager(
       const index = stack.findIndex((entry) => entry.id === id);
       if (index === -1) return;
       stack.splice(index, 1);
-      if (stack.length < pushedDepth) {
-        schedulePopSync();
-      }
+      dirtyTop = true;
+      scheduleSync();
     },
 
     getDepth(): number {
@@ -154,6 +169,7 @@ export function createBackStackManager(
       stack = [];
       pushedDepth = 0;
       syncScheduled = false;
+      dirtyTop = false;
     },
 
     destroy(): void {
@@ -163,6 +179,7 @@ export function createBackStackManager(
       stack = [];
       pushedDepth = 0;
       syncScheduled = false;
+      dirtyTop = false;
     },
   };
 }
