@@ -18,7 +18,10 @@ import {
   type FamilyLedgerSummary,
 } from './money';
 import { filterActiveRecords } from './softDelete';
-import { getCurrentTeachingMonth } from './teachingMonth';
+import {
+  getCurrentTeachingMonth,
+  type TeachingMonthStatus,
+} from './teachingMonth';
 
 export const NO_LESSON_ALERT_AFTER_DAYS = 7;
 export const TREND_WEEK_COUNT = 8;
@@ -71,6 +74,30 @@ export interface StudentWeeklyProgress {
   lastSession: Session | null;
 }
 
+export interface StudentMonthlyProgress {
+  studentId: string;
+  studentName: string;
+  familyId: string;
+  monthStart: string;
+  monthEnd: string;
+  doneHours: number;
+  expectedHours: number;
+  progressPct: number;
+  status: TeachingMonthStatus;
+  lateHours: number;
+  earlyHours: number;
+  daysLeft: number;
+}
+
+export interface StudentPaycheckProgress {
+  studentId: string;
+  studentName: string;
+  unpaidHours: number;
+  expectedHours: number;
+  hoursLeft: number;
+  hasFinishedCycle: boolean;
+}
+
 export interface ParentOwedSummary {
   familyId: string;
   familyName: string;
@@ -79,6 +106,7 @@ export interface ParentOwedSummary {
   creditSantim: number;
   totalPaidSantim: number;
   isDue: boolean;
+  students: StudentPaycheckProgress[];
 }
 
 export interface DashboardMoneySummary {
@@ -129,6 +157,7 @@ export interface DashboardData {
   weekRange: WeekRange;
   alerts: DashboardAlert[];
   weeklyProgress: StudentWeeklyProgress[];
+  monthlyProgress: StudentMonthlyProgress[];
   money: DashboardMoneySummary;
   trend: WeeklyTrendSummary;
   insights: DashboardInsight[];
@@ -219,6 +248,54 @@ export function calculateWeeklyProgress(params: {
 }
 
 /**
+ * Calculates each active student's independent current-month assessment
+ * (only hours logged in the current 28-day teaching month; never carries over
+ * unfinished hours from previous months).
+ */
+export function calculateMonthlyProgress(params: {
+  students: readonly Student[];
+  sessions: readonly Session[];
+  monthResults: readonly MonthResult[];
+  today: string;
+}): StudentMonthlyProgress[] {
+  const { students, sessions, monthResults, today } = params;
+  const activeSessions = filterActiveRecords(sessions);
+
+  return students
+    .filter((student) => student.active)
+    .map((student) => {
+      const studentMonthResults = monthResults.filter(
+        (mr) => mr.studentId === student.id,
+      );
+      const currentMonth = getCurrentTeachingMonth(
+        student,
+        activeSessions,
+        today,
+        studentMonthResults,
+      );
+      const progressPct =
+        currentMonth.expectedHours > 0
+          ? Math.min(100, (currentMonth.doneHours / currentMonth.expectedHours) * 100)
+          : 0;
+
+      return {
+        studentId: student.id,
+        studentName: student.name,
+        familyId: student.familyId,
+        monthStart: currentMonth.monthStart,
+        monthEnd: currentMonth.monthEnd,
+        doneHours: currentMonth.doneHours,
+        expectedHours: currentMonth.expectedHours,
+        progressPct,
+        status: currentMonth.status,
+        lateHours: currentMonth.lateHours,
+        earlyHours: currentMonth.earlyHours,
+        daysLeft: currentMonth.daysLeft,
+      };
+    });
+}
+
+/**
  * Calculates total money collected (whole santim) in the current Ethiopian month.
  */
 export function calculateCollectedThisEthiopianMonth(params: {
@@ -264,6 +341,8 @@ export function calculateMoneySummary(params: {
   const activeSessions = filterActiveRecords(sessions);
   const activePayments = filterActiveRecords(payments);
 
+  const studentNameById = new Map(students.map((s) => [s.id, s.name]));
+
   const parents: ParentOwedSummary[] = families
     .filter((f) => f.active)
     .map((family) => {
@@ -276,6 +355,19 @@ export function calculateMoneySummary(params: {
           payments: activePayments,
         });
 
+      const studentPaychecks: StudentPaycheckProgress[] = ledger.students
+        .filter((s) => s.active)
+        .map((s) => ({
+          studentId: s.studentId,
+          studentName: studentNameById.get(s.studentId) ?? '',
+          unpaidHours: s.unpaidHours,
+          expectedHours: s.expectedHours,
+          hoursLeft: s.hasFinishedCycle
+            ? 0
+            : Math.max(0, Math.round((s.expectedHours - s.unpaidHours) * 100) / 100),
+          hasFinishedCycle: s.hasFinishedCycle,
+        }));
+
       return {
         familyId: family.id,
         familyName: family.name,
@@ -284,6 +376,7 @@ export function calculateMoneySummary(params: {
         creditSantim: ledger.credit,
         totalPaidSantim: ledger.totalPaid,
         isDue: ledger.isDue,
+        students: studentPaychecks,
       };
     });
 
@@ -556,6 +649,14 @@ export function buildDashboardData(input: BuildDashboardInput): DashboardData {
     today,
   });
 
+  // 2b) Monthly assessment (current 28-day teaching month only, no carryover)
+  const monthlyProgress = calculateMonthlyProgress({
+    students,
+    sessions: activeSessions,
+    monthResults,
+    today,
+  });
+
   // 3) Money
   const money = calculateMoneySummary({
     families,
@@ -588,6 +689,7 @@ export function buildDashboardData(input: BuildDashboardInput): DashboardData {
     weekRange: weekly.weekRange,
     alerts,
     weeklyProgress: weekly.items,
+    monthlyProgress,
     money,
     trend,
     insights,

@@ -3,7 +3,14 @@ import type { LockAfterMinutes } from '../logic/security';
 
 export type HomeworkStatus = 'done' | 'partly' | 'not_done';
 
-export type ThemeMode = 'light' | 'dark' | 'auto';
+export type ThemeMode =
+  | 'light'
+  | 'dark'
+  | 'auto'
+  | 'sage'
+  | 'indigo';
+
+export type AmharicFont = 'default' | 'balderasu' | 'nokia' | 'chiret';
 
 export type Language = 'am' | 'en';
 
@@ -101,6 +108,7 @@ export interface Settings {
   securityAnswerSalt?: string;
   lockAfterMinutes: LockAfterMinutes;
   theme: ThemeMode;
+  amharicFont?: AmharicFont;
   language: Language;
   backupEveryDays: number;
   backupReminderDismissedUntil?: string;

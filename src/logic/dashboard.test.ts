@@ -6,6 +6,7 @@ import {
   buildDashboardInsights,
   calculateCollectedThisEthiopianMonth,
   calculateMoneySummary,
+  calculateMonthlyProgress,
   calculateWeeklyProgress,
   calculateWeeklyTrend,
   getMondayOfWeek,
@@ -450,6 +451,107 @@ describe('dashboard logic', () => {
         'student_behind_month',
         'parent_owes',
         'no_lesson_recently',
+      ]);
+    });
+  });
+
+  describe('calculateMonthlyProgress', () => {
+    it('evaluates only the current teaching month without carrying over unfinished hours from last month', () => {
+      // Month 1: 2026-01-01 to 2026-01-28 (expected 12 hrs, only 6 hrs done -> 6 hrs unfinished)
+      // Month 2: 2026-01-29 to 2026-02-25 (expected 12 hrs, 4 hrs done so far)
+      const student: Student = {
+        ...STUDENT_A,
+        monthStart: '2026-01-01',
+        hoursPerWeek: 3,
+      };
+      const sessions: Session[] = [
+        {
+          id: 's-prev-1',
+          studentId: student.id,
+          subjectId: 'sub-1',
+          date: '2026-01-10',
+          hours: 6,
+          pricePerHour: birrToSantim(450),
+          createdAt: '2026-01-10T10:00:00.000Z',
+        },
+        {
+          id: 's-curr-1',
+          studentId: student.id,
+          subjectId: 'sub-1',
+          date: '2026-02-02',
+          hours: 4,
+          pricePerHour: birrToSantim(450),
+          createdAt: '2026-02-02T10:00:00.000Z',
+        },
+      ];
+
+      const result = calculateMonthlyProgress({
+        students: [student],
+        sessions,
+        monthResults: [],
+        today: '2026-02-05',
+      });
+
+      expect(result).toHaveLength(1);
+      expect(result[0]).toMatchObject({
+        studentId: student.id,
+        monthStart: '2026-01-29',
+        monthEnd: '2026-02-25',
+        doneHours: 4,
+        expectedHours: 12,
+        status: 'late',
+        lateHours: 8,
+        earlyHours: 0,
+      });
+    });
+  });
+
+  describe('paycheck progress in calculateMoneySummary', () => {
+    it('tracks unpaid hours across months toward paycheck target', () => {
+      const student: Student = {
+        ...STUDENT_A,
+        monthStart: '2026-01-01',
+        hoursPerWeek: 3, // 12 hrs/cycle
+      };
+      const sessions: Session[] = [
+        {
+          id: 's-1',
+          studentId: student.id,
+          subjectId: 'sub-1',
+          date: '2026-01-10',
+          hours: 6,
+          pricePerHour: birrToSantim(450),
+          createdAt: '2026-01-10T10:00:00.000Z',
+        },
+        {
+          id: 's-2',
+          studentId: student.id,
+          subjectId: 'sub-1',
+          date: '2026-02-02',
+          hours: 4,
+          pricePerHour: birrToSantim(450),
+          createdAt: '2026-02-02T10:00:00.000Z',
+        },
+      ];
+
+      const summary = calculateMoneySummary({
+        families: [DEMO_FAMILY],
+        students: [student],
+        sessions,
+        payments: [],
+        today: '2026-02-05',
+      });
+
+      expect(summary.parents).toHaveLength(1);
+      expect(summary.parents[0].students).toEqual([
+        {
+          studentId: student.id,
+          studentName: student.name,
+          unpaidHours: 10,
+          expectedHours: 12,
+          hoursLeft: 2,
+          hasFinishedCycle: false,
+        },
       ]);
     });
   });
