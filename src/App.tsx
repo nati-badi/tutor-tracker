@@ -1038,7 +1038,7 @@ export default function App() {
               <div className="max-w-lg mx-auto px-4 min-h-[60px] flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <img
-                    src="/icon.svg"
+                    src={`${import.meta.env.BASE_URL}icon.svg`}
                     alt={t('app.name')}
                     className="w-8 h-8 rounded-[10px] shrink-0"
                   />

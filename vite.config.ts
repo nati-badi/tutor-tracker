@@ -3,7 +3,10 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
+const base = process.env.GITHUB_PAGES === 'true' ? '/tutor-tracker/' : '/';
+
 export default defineConfig({
+  base,
   resolve: {
     alias: {
       '@': '/src',
@@ -23,7 +26,8 @@ export default defineConfig({
         background_color: '#EBF3F3',
         display: 'standalone',
         orientation: 'portrait',
-        start_url: '/',
+        start_url: base,
+        scope: base,
         icons: [
           {
             src: 'pwa-192x192.png',
